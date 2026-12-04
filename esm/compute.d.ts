@@ -221,6 +221,31 @@ export class TemporalSuperResolution {
 export const foveatedQualityWGSL: string;
 export const temporalSuperResolutionWGSL: string;
 
+export class GPUOpticalFlowEstimator {
+  width: number; height: number; searchRadius: number; flowTexture: any; flowView: any; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { searchRadius?: number; errorScale?: number });
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, options?: any): this;
+  bindings(): { flow: any; flowTexture: any };
+  report(): any;
+  dispose(): this;
+}
+
+export class ArtifactGatedFrameInterpolator {
+  width: number; height: number; outputTexture: any; outputView: any; artifactTexture: any; artifactView: any; stats: Record<string, number | boolean>;
+  constructor(deviceOrRenderer: any, options?: { confidenceThreshold?: number; differenceThreshold?: number; reactiveThreshold?: number });
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
+  execute(inputs: any, options?: any): this;
+  bindings(): { output: any; outputTexture: any; artifactMap: any; artifactTexture: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const opticalFlowWGSL: string;
+export const frameInterpolationWGSL: string;
+
 export class AdaptiveHybridReflections {
   device: any;
   outputTexture: any;

@@ -52,11 +52,21 @@ The second v9 renderer milestone adds:
 
 The current radiance volumes store diffuse RGB radiance. They do not yet propagate radiance between voxels and do not store directional lobes. The SVO is rebuilt on the CPU and uses fixed-step traversal. It does not yet provide dynamic GPU voxelization or cone tracing. Layered physical properties are weighted parameter blends; spectral thin-film interference, layered normal compositing, and energy compensation remain future renderer integrations.
 
+## Milestone 3: temporal reconstruction research
+
+The third v9 renderer milestone extends the existing `TemporalSuperResolution` path with:
+
+- `GPUOpticalFlowEstimator`, a bounded local luminance block matcher that writes normalized backward flow, match confidence, and a static-frame difference signal to a readable `rgba16float` texture. Its flow view can also be supplied as `TemporalSuperResolution.velocityView`.
+- `ArtifactGatedFrameInterpolator`, which synthesizes an intermediate frame from previous and current color plus optical flow, while rejecting low-confidence, high-difference, or reactive pixels to the nearest source frame.
+- A readable artifact map carrying confidence, difference, reactive response, and the rejection decision for each output pixel.
+- Statistics, bindings, idempotent lifecycle handling, exports, TypeScript declarations, deterministic mock coverage, and live Chromium WebGPU readback validation.
+
+This is a conservative research implementation, not a claim of production-quality frame generation. Flow is local and luminance based, interpolation uses one backward-flow field, and rejected regions fall back to a source frame. Bidirectional consistency, learned flow, disocclusion inpainting, presentation pacing, and latency policy remain future work.
+
 ## Planned renderer milestones
 
-1. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
-2. WebGPU timestamp-driven frame budgets and configurable quality policies.
-3. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+1. WebGPU timestamp-driven frame budgets and configurable quality policies.
+2. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
 
 ## Broader v9 program
 

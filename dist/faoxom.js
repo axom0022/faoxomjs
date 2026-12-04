@@ -21986,6 +21986,49 @@ class VirtualShadowMap {
 }
 
 
+const opticalFlowWGSL = `
+struct Parameters { dimensions: vec4<u32>, settings: vec4<f32> };
+@group(0) @binding(0) var<uniform> parameters: Parameters;
+@group(0) @binding(1) var previousColor: texture_2d<f32>;
+@group(0) @binding(2) var currentColor: texture_2d<f32>;
+@group(0) @binding(3) var outputFlow: texture_storage_2d<rgba16float,write>;
+fn luminance(value: vec3<f32>) -> f32 { return dot(value,vec3<f32>(0.2126,0.7152,0.0722)); }
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){
+ if(id.x>=parameters.dimensions.x||id.y>=parameters.dimensions.y){return;} let pixel=vec2<i32>(id.xy);let size=vec2<i32>(parameters.dimensions.xy);let radius=i32(parameters.dimensions.z);var bestError=1e20;var secondError=1e20;var best=vec2<i32>(0);let current=luminance(textureLoad(currentColor,pixel,0).rgb);
+ for(var y=-4;y<=4;y++){if(abs(y)>radius){continue;}for(var x=-4;x<=4;x++){if(abs(x)>radius){continue;}let offset=vec2<i32>(x,y);var error=0.0;for(var py=-1;py<=1;py++){for(var px=-1;px<=1;px++){let local=vec2<i32>(px,py);let a=luminance(textureLoad(currentColor,clamp(pixel+local,vec2<i32>(0),size-1),0).rgb);let b=luminance(textureLoad(previousColor,clamp(pixel+offset+local,vec2<i32>(0),size-1),0).rgb);error+=abs(a-b);}}if(error<bestError){secondError=bestError;bestError=error;best=offset;}else if(error<secondError){secondError=error;}}}
+ let normalizedError=bestError/9.0;let uniqueness=clamp((secondError-bestError)/max(secondError,0.0001),0.0,1.0);let confidence=exp(-normalizedError*parameters.settings.x)*uniqueness;let flow=vec2<f32>(best)/vec2<f32>(parameters.dimensions.xy);let staticDifference=abs(current-luminance(textureLoad(previousColor,pixel,0).rgb));textureStore(outputFlow,pixel,vec4<f32>(flow,confidence,staticDifference));}`;
+
+const frameInterpolationWGSL = `
+struct Parameters { dimensions: vec4<u32>, settings: vec4<f32> };
+@group(0) @binding(0) var<uniform> parameters: Parameters;
+@group(0) @binding(1) var previousColor: texture_2d<f32>;
+@group(0) @binding(2) var currentColor: texture_2d<f32>;
+@group(0) @binding(3) var flowTexture: texture_2d<f32>;
+@group(0) @binding(4) var reactiveTexture: texture_2d<f32>;
+@group(0) @binding(5) var linearSampler: sampler;
+@group(0) @binding(6) var outputColor: texture_storage_2d<rgba16float,write>;
+@group(0) @binding(7) var artifactMap: texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){if(id.x>=parameters.dimensions.x||id.y>=parameters.dimensions.y){return;}let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(parameters.dimensions.xy);let flow=textureLoad(flowTexture,vec2<i32>(id.xy),0);let reactive=textureSampleLevel(reactiveTexture,linearSampler,uv,0.0).r;let t=parameters.settings.x;let previousUv=clamp(uv+flow.xy*t,vec2<f32>(0.0),vec2<f32>(1.0));let currentUv=clamp(uv-flow.xy*(1.0-t),vec2<f32>(0.0),vec2<f32>(1.0));let previous=textureSampleLevel(previousColor,linearSampler,previousUv,0.0).rgb;let current=textureSampleLevel(currentColor,linearSampler,currentUv,0.0).rgb;let rejected=flow.z<parameters.settings.y||flow.w>parameters.settings.z||reactive>parameters.settings.w;let synthesized=mix(previous,current,t);let nearest=select(previous,current,t>=0.5);let result=select(synthesized,nearest,rejected);textureStore(outputColor,vec2<i32>(id.xy),vec4<f32>(result,1.0));textureStore(artifactMap,vec2<i32>(id.xy),vec4<f32>(flow.z,flow.w,reactive,select(0.0,1.0,rejected)));}`;
+
+class GPUOpticalFlowEstimator {
+ constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUOpticalFlowEstimator requires a WebGPU device or renderer");this.searchRadius=Math.max(1,Math.min(4,options.searchRadius||2));this.errorScale=options.errorScale||8;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.stats={frames:0,pixels:0,candidateComparisons:0,resizes:0};}
+ assertAlive(){if(this.disposed)throw new Error("GPUOpticalFlowEstimator has been disposed");}
+ resize(width,height){this.assertAlive();width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.flowTexture&&width===this.width&&height===this.height)return this;if(this.flowTexture)this.flowTexture.destroy();this.flowTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC});this.flowView=this.flowTexture.createView();this.width=width;this.height=height;this.stats.resizes++;return this;}
+ ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:opticalFlowWGSL}),entryPoint:"main"}});}
+ encode(encoder,inputs,options={}){this.assertAlive();if(!inputs.previousColorView||!inputs.currentColorView)throw new Error("GPUOpticalFlowEstimator requires previousColorView and currentColorView");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const data=new ArrayBuffer(32),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.width;u[1]=this.height;u[2]=this.searchRadius;f[4]=this.errorScale;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:inputs.previousColorView},{binding:2,resource:inputs.currentColorView},{binding:3,resource:this.flowView}]}),pass=encoder.beginComputePass({label:"optical flow estimation"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;this.stats.candidateComparisons=this.stats.pixels*Math.pow(this.searchRadius*2+1,2)*9;return this;}
+ execute(inputs,options){const encoder=this.device.createCommandEncoder({label:"optical flow"});this.encode(encoder,inputs,options);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{flow:this.flowView,flowTexture:this.flowTexture};}report(){return{width:this.width,height:this.height,searchRadius:this.searchRadius,stats:{...this.stats},limitations:{flow:"Local luminance block matching with a bounded search radius. This is not neural optical flow and does not infer motion beyond the search window."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const r of [this.uniformBuffer,this.flowTexture])if(r&&r.destroy)r.destroy();this.pipeline=this.flowView=null;return this;}
+}
+
+class ArtifactGatedFrameInterpolator {
+ constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("ArtifactGatedFrameInterpolator requires a WebGPU device or renderer");this.confidenceThreshold=options.confidenceThreshold===undefined?.15:options.confidenceThreshold;this.differenceThreshold=options.differenceThreshold===undefined?.35:options.differenceThreshold;this.reactiveThreshold=options.reactiveThreshold===undefined?.5:options.reactiveThreshold;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.sampler=this.device.createSampler({magFilter:"linear",minFilter:"linear"});this.fallbackReactive=this.device.createTexture({size:[1,1],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});this.device.queue.writeTexture({texture:this.fallbackReactive},new Uint8Array([0]),{bytesPerRow:1},[1,1]);this.stats={frames:0,pixels:0,resizes:0,artifactGating:true};}
+ assertAlive(){if(this.disposed)throw new Error("ArtifactGatedFrameInterpolator has been disposed");}resize(width,height){this.assertAlive();width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.outputTexture&&width===this.width&&height===this.height)return this;for(const r of [this.outputTexture,this.artifactTexture])if(r)r.destroy();const usage=GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC;this.outputTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage});this.artifactTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage});this.outputView=this.outputTexture.createView();this.artifactView=this.artifactTexture.createView();this.width=width;this.height=height;this.stats.resizes++;return this;}ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:frameInterpolationWGSL}),entryPoint:"main"}});}
+ encode(encoder,inputs,options={}){this.assertAlive();if(!inputs.previousColorView||!inputs.currentColorView||!inputs.flowView)throw new Error("ArtifactGatedFrameInterpolator requires previous, current, and flow views");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const t=Math.max(0,Math.min(1,options.interpolation===undefined?.5:options.interpolation)),data=new ArrayBuffer(32),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.width;u[1]=this.height;f[4]=t;f[5]=this.confidenceThreshold;f[6]=this.differenceThreshold;f[7]=this.reactiveThreshold;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:inputs.previousColorView},{binding:2,resource:inputs.currentColorView},{binding:3,resource:inputs.flowView},{binding:4,resource:inputs.reactiveView||this.fallbackReactive.createView()},{binding:5,resource:this.sampler},{binding:6,resource:this.outputView},{binding:7,resource:this.artifactView}]}),pass=encoder.beginComputePass({label:"artifact-gated frame interpolation"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;this.stats.interpolation=t;return this;}
+ execute(inputs,options){const encoder=this.device.createCommandEncoder({label:"frame interpolation"});this.encode(encoder,inputs,options);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{output:this.outputView,outputTexture:this.outputTexture,artifactMap:this.artifactView,artifactTexture:this.artifactTexture};}report(){return{width:this.width,height:this.height,thresholds:{confidence:this.confidenceThreshold,difference:this.differenceThreshold,reactive:this.reactiveThreshold},stats:{...this.stats},limitations:{synthesis:"Single backward-flow interpolation with conservative fallback to a source frame. Bidirectional flow, learned inpainting, and presentation pacing are not implemented."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const r of [this.uniformBuffer,this.fallbackReactive,this.outputTexture,this.artifactTexture])if(r&&r.destroy)r.destroy();this.pipeline=this.outputView=this.artifactView=null;return this;}
+}
+
+
 class HDRTexture extends Texture {
     constructor(zavaa, zavab) {
         super(null, zavab);
@@ -57798,6 +57841,10 @@ FaoxomJs.VirtualShadowMap = VirtualShadowMap;
 
 FaoxomJs.TemporalSuperResolution = TemporalSuperResolution;
 
+FaoxomJs.GPUOpticalFlowEstimator = GPUOpticalFlowEstimator;
+
+FaoxomJs.ArtifactGatedFrameInterpolator = ArtifactGatedFrameInterpolator;
+
 FaoxomJs.FoveatedQualityRegions = FoveatedQualityRegions;
 
 FaoxomJs.AdaptiveHybridReflections = AdaptiveHybridReflections;
@@ -58106,6 +58153,10 @@ FAOXOM["VirtualShadowMap"] = VirtualShadowMap;
 FAOXOM["virtualShadowCasterWGSL"] = virtualShadowCasterWGSL;
 FAOXOM["virtualShadowFXOMWGSL"] = virtualShadowFXOMWGSL;
 FAOXOM["virtualShadowFeedbackWGSL"] = virtualShadowFeedbackWGSL;
+FAOXOM["GPUOpticalFlowEstimator"] = GPUOpticalFlowEstimator;
+FAOXOM["ArtifactGatedFrameInterpolator"] = ArtifactGatedFrameInterpolator;
+FAOXOM["opticalFlowWGSL"] = opticalFlowWGSL;
+FAOXOM["frameInterpolationWGSL"] = frameInterpolationWGSL;
 FAOXOM["HDRTexture"] = HDRTexture;
 FAOXOM["CompressedCubeTexture"] = CompressedCubeTexture;
 FAOXOM["CompressedTextureArray"] = CompressedTextureArray;

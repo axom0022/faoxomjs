@@ -153,6 +153,7 @@ export * from "./VirtualGeometryGPUHierarchy.js";
 export * from "./VirtualShadowMap.js";
 
 export * from "./TemporalSuperResolution.js";
+export * from "./TemporalFrameSynthesis.js";
 
 export * from "./AdvancedLighting.js";
 
