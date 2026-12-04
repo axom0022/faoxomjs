@@ -478,14 +478,32 @@ export class PersistentGPUScene {
   dispose(): this;
 }
 
+export class QuantizedVertexCodec {
+  positionBits: number;
+  normalBits: number;
+  uvBits: number;
+  stride: number;
+  constructor(options?: { clampUV?: boolean });
+  encode(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; uvs?: ArrayLike<number>; uv?: ArrayLike<number> }): { bytes: Uint8Array; vertexCount: number; stride: number; format: string; offset: number[]; scale: number[]; bounds: { minimum: number[]; maximum: number[] }; sourceBytes: number; encodedBytes: number };
+  decode(encoded: any): { positions: Float32Array; normals: Float32Array; uvs: Float32Array };
+}
+
+export const QUANTIZED_VERTEX_FORMAT: "quantized-v1";
+export const QUANTIZED_VERTEX_STRIDE: 20;
+export const QUANTIZED_GEOMETRY_FLAG: 1;
+export const quantizedVertexDecodeWGSL: string;
+
 export class GPUBufferArena {
   device: any;
   vertexStride: number;
   vertexCount: number;
   indexCount: number;
-  records: Array<{ id: number; indexCount: number; firstIndex: number; baseVertex: number; flags: number; nextLOD: number; lodThreshold: number; subpixelThreshold: number; meshletGroup: number }>;
-  constructor(device?: any, options?: { vertexStride?: number; vertexCapacity?: number; indexCapacity?: number });
+  vertexFormat: string;
+  records: Array<{ id: number; indexCount: number; firstIndex: number; baseVertex: number; flags: number; nextLOD: number; lodThreshold: number; subpixelThreshold: number; meshletGroup: number; quantOffset: number[]; quantScale: number[] }>;
+  constructor(device?: any, options?: { vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; quantizedCodec?: QuantizedVertexCodec });
   addGeometry(vertexBytes: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number; nextLOD?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }): number;
+  addQuantizedGeometry(attributes: { positions: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number> }, indices: ArrayLike<number>, options?: any): number;
+  addQuantizedLODChain(levels: any[]): { root: number; levels: number[] };
   setLOD(id: number, nextLOD: number | null, threshold?: number): this;
   addLODChain(levels: Array<{ vertices: ArrayBufferView | ArrayBuffer; indices: ArrayLike<number>; flags?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }>): { root: number; levels: number[] };
   addMeshletSet(meshlets: any[]): Array<{ root: number; levels: number[]; meshletGroup: number }>;
@@ -506,8 +524,10 @@ export class GPUDrivenWorldPipeline {
   reverseDepth: boolean;
   subpixelThreshold: number;
   maxLODSteps: number;
-  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean; subpixelThreshold?: number; maxLODSteps?: number });
+  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean; subpixelThreshold?: number; maxLODSteps?: number; quantizedCodec?: QuantizedVertexCodec });
   registerGeometry(vertices: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number; nextLOD?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }): number;
+  registerQuantizedGeometry(attributes: { positions: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number> }, indices: ArrayLike<number>, options?: any): number;
+  registerQuantizedLODChain(levels: any[]): { root: number; levels: number[] };
   registerLODChain(levels: any[]): { root: number; levels: number[] };
   registerMeshletSet(meshlets: any[]): Array<{ root: number; levels: number[]; meshletGroup: number }>;
   createMeshletInstances(meshletSet: Array<{ root: number }>, values?: any | ((meshlet: any, index: number) => any)): number[];
@@ -549,6 +569,7 @@ export class GPUDrivenVisibilityBuffer {
 }
 
 export const gpuDrivenVisibilityWGSL: string;
+export const gpuDrivenQuantizedVisibilityWGSL: string;
 export const gpuDrivenVisibilityShadeWGSL: string;
 
 export class VirtualTexturePageCodec {

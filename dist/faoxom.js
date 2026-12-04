@@ -20105,6 +20105,56 @@ class PersistentGPUScene {
 }
 
 
+const QUANTIZED_VERTEX_FORMAT = "quantized-v1";
+const QUANTIZED_VERTEX_STRIDE = 20;
+const QUANTIZED_GEOMETRY_FLAG = 1;
+
+const quantizedVertexDecodeWGSL = `
+struct QuantizedVertex {
+    position: vec4<i32>,
+    normal: vec4<f32>,
+    uv: vec2<f32>,
+};
+fn decodeQuantizedPosition(value: vec4<i32>, offset: vec3<f32>, scale: vec3<f32>) -> vec3<f32> {
+    return offset + clamp(vec3<f32>(value.xyz) / 32767.0, vec3<f32>(-1.0), vec3<f32>(1.0)) * scale;
+}
+fn decodeQuantizedNormal(value: vec4<f32>) -> vec3<f32> {
+    return normalize(value.xyz);
+}`;
+
+class QuantizedVertexCodec {
+    constructor(options = {}) { this.positionBits = 16; this.normalBits = 16; this.uvBits = 16; this.stride = QUANTIZED_VERTEX_STRIDE; this.clampUV = options.clampUV !== false; }
+    array(value, name) { if (!value || value.length === undefined) throw new Error("QuantizedVertexCodec requires " + name); return value; }
+    encode(attributes) {
+        const positions = this.array(attributes.positions || attributes.position, "positions");
+        if (positions.length % 3) throw new Error("Quantized positions must contain xyz triples");
+        const count = positions.length / 3, normals = attributes.normals || attributes.normal || null, uvs = attributes.uvs || attributes.uv || null;
+        if (normals && normals.length < count * 3) throw new Error("Quantized normals do not match position count");
+        if (uvs && uvs.length < count * 2) throw new Error("Quantized UVs do not match position count");
+        const minimum = [Infinity, Infinity, Infinity], maximum = [-Infinity, -Infinity, -Infinity];
+        for (let vertex = 0; vertex < count; vertex++) for (let axis = 0; axis < 3; axis++) { const value = Number(positions[vertex * 3 + axis]); if (!Number.isFinite(value)) throw new Error("Quantized positions must be finite"); minimum[axis] = Math.min(minimum[axis], value); maximum[axis] = Math.max(maximum[axis], value); }
+        const offset = minimum.map((value, axis) => (value + maximum[axis]) * 0.5), scale = minimum.map((value, axis) => Math.max((maximum[axis] - value) * 0.5, 1e-20));
+        const bytes = new Uint8Array(count * this.stride), view = new DataView(bytes.buffer);
+        for (let vertex = 0; vertex < count; vertex++) {
+            const base = vertex * this.stride;
+            for (let axis = 0; axis < 3; axis++) view.setInt16(base + axis * 2, Math.max(-32767, Math.min(32767, Math.round((positions[vertex * 3 + axis] - offset[axis]) / scale[axis] * 32767))), true);
+            view.setInt16(base + 6, 0, true);
+            let nx = normals ? Number(normals[vertex * 3]) : 0, ny = normals ? Number(normals[vertex * 3 + 1]) : 0, nz = normals ? Number(normals[vertex * 3 + 2]) : 1;
+            const length = Math.hypot(nx, ny, nz) || 1; nx /= length; ny /= length; nz /= length;
+            view.setInt16(base + 8, Math.round(Math.max(-1, Math.min(1, nx)) * 32767), true); view.setInt16(base + 10, Math.round(Math.max(-1, Math.min(1, ny)) * 32767), true); view.setInt16(base + 12, Math.round(Math.max(-1, Math.min(1, nz)) * 32767), true); view.setInt16(base + 14, 0, true);
+            let u = uvs ? Number(uvs[vertex * 2]) : 0, v = uvs ? Number(uvs[vertex * 2 + 1]) : 0; if (this.clampUV) { u = Math.max(0, Math.min(1, u)); v = Math.max(0, Math.min(1, v)); }
+            view.setUint16(base + 16, Math.round(Math.max(0, Math.min(1, u)) * 65535), true); view.setUint16(base + 18, Math.round(Math.max(0, Math.min(1, v)) * 65535), true);
+        }
+        return { bytes, vertexCount: count, stride: this.stride, format: QUANTIZED_VERTEX_FORMAT, offset: [...offset, 0], scale: [...scale, 1], bounds: { minimum, maximum }, sourceBytes: (positions.byteLength ?? positions.length * 4) + (normals ? (normals.byteLength ?? normals.length * 4) : 0) + (uvs ? (uvs.byteLength ?? uvs.length * 4) : 0), encodedBytes: bytes.byteLength };
+    }
+    decode(encoded) {
+        const bytes = encoded.bytes || encoded, offset = encoded.offset || [0, 0, 0], scale = encoded.scale || [1, 1, 1], count = Math.floor(bytes.byteLength / this.stride), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), positions = new Float32Array(count * 3), normals = new Float32Array(count * 3), uvs = new Float32Array(count * 2);
+        for (let vertex = 0; vertex < count; vertex++) { const base = vertex * this.stride; for (let axis = 0; axis < 3; axis++) { positions[vertex * 3 + axis] = offset[axis] + view.getInt16(base + axis * 2, true) / 32767 * scale[axis]; normals[vertex * 3 + axis] = view.getInt16(base + 8 + axis * 2, true) / 32767; } uvs[vertex * 2] = view.getUint16(base + 16, true) / 65535; uvs[vertex * 2 + 1] = view.getUint16(base + 18, true) / 65535; }
+        return { positions, normals, uvs };
+    }
+}
+
+
 const gpuDrivenWorldCullWGSL = `
 struct Uniforms {
     planes: array<vec4<f32>, 6>,
@@ -20129,6 +20179,8 @@ struct GeometryRecord {
     lodThreshold: f32,
     subpixelThreshold: f32,
     meshletGroup: u32,
+    quantOffset: vec4<f32>,
+    quantScale: vec4<f32>,
 };
 struct Counter {
     visible: atomic<u32>,
@@ -20256,7 +20308,9 @@ fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
 class GPUBufferArena {
     constructor(device, options = {}) {
         this.device = device && device.device ? device.device : device || null;
-        this.vertexStride = Math.max(4, options.vertexStride || 32);
+        this.vertexFormat = options.vertexFormat || "float32-position";
+        this.vertexStride = this.vertexFormat === QUANTIZED_VERTEX_FORMAT ? QUANTIZED_VERTEX_STRIDE : Math.max(4, options.vertexStride || 32);
+        this.quantizedCodec = options.quantizedCodec || new QuantizedVertexCodec(options);
         this.vertexCapacity = Math.max(1024, options.vertexCapacity || 65536);
         this.indexCapacity = Math.max(1024, options.indexCapacity || 196608);
         this.vertices = new Uint8Array(this.vertexCapacity * this.vertexStride);
@@ -20264,7 +20318,7 @@ class GPUBufferArena {
         this.vertexCount = 0; this.indexCount = 0; this.records = [];
         this.vertexBuffer = null; this.indexBuffer = null; this.geometryBuffer = null;
         this.vertexDirty = null; this.indexDirty = null; this.geometryDirty = false;
-        this.stats = { geometries: 0, uploads: 0, uploadedBytes: 0, resizes: 0 };
+        this.stats = { geometries: 0, uploads: 0, uploadedBytes: 0, resizes: 0, quantizedGeometries: 0, quantizedSourceBytes: 0, quantizedBytes: 0 };
     }
     usage(kind) {
         const usage = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
@@ -20286,8 +20340,10 @@ class GPUBufferArena {
         this.vertexCount+=vertexCount; this.indexCount+=indexData.length;
         this.vertexDirty={start:this.vertexDirty?Math.min(this.vertexDirty.start,firstVertex):firstVertex,end:this.vertexCount};
         this.indexDirty={start:this.indexDirty?Math.min(this.indexDirty.start,firstIndex):firstIndex,end:this.indexCount};
-        const id=this.records.length; this.records.push({id,indexCount:indexData.length,firstIndex,baseVertex:firstVertex,flags:options.flags||0,nextLOD:options.nextLOD??0xffffffff,lodThreshold:Math.max(0,options.lodThreshold||0),subpixelThreshold:Math.max(0,options.subpixelThreshold||0),meshletGroup:options.meshletGroup||0}); this.geometryDirty=true; this.stats.geometries=this.records.length; return id;
+        const id=this.records.length; this.records.push({id,indexCount:indexData.length,firstIndex,baseVertex:firstVertex,flags:options.flags||0,nextLOD:options.nextLOD??0xffffffff,lodThreshold:Math.max(0,options.lodThreshold||0),subpixelThreshold:Math.max(0,options.subpixelThreshold||0),meshletGroup:options.meshletGroup||0,quantOffset:options.quantOffset||[0,0,0,0],quantScale:options.quantScale||[1,1,1,1]}); this.geometryDirty=true; this.stats.geometries=this.records.length; return id;
     }
+    addQuantizedGeometry(attributes,indices,options={}){if(this.vertexFormat!==QUANTIZED_VERTEX_FORMAT)throw new Error("GPUBufferArena quantized geometry requires vertexFormat quantized-v1");const encoded=this.quantizedCodec.encode(attributes),id=this.addGeometry(encoded.bytes,indices,{...options,flags:(options.flags||0)|QUANTIZED_GEOMETRY_FLAG,quantOffset:encoded.offset,quantScale:encoded.scale});this.stats.quantizedGeometries++;this.stats.quantizedSourceBytes+=encoded.sourceBytes;this.stats.quantizedBytes+=encoded.encodedBytes;return id;}
+    addQuantizedLODChain(levels){if(!Array.isArray(levels)||!levels.length)throw new Error("GPUBufferArena quantized LOD chain requires levels");let next=null;const handles=new Array(levels.length);for(let n=levels.length-1;n>=0;n--){const level=levels[n];handles[n]=this.addQuantizedGeometry(level.attributes||level,level.indices,{...level,nextLOD:next??0xffffffff});next=handles[n];}return{root:handles[0],levels:handles};}
     setLOD(id,nextLOD,threshold=0){const record=this.records[id];if(!record)throw new Error("GPUBufferArena unknown geometry "+id);if(nextLOD!==null&&nextLOD!==undefined&&!this.records[nextLOD])throw new Error("GPUBufferArena unknown LOD geometry "+nextLOD);record.nextLOD=nextLOD===null||nextLOD===undefined?0xffffffff:nextLOD;record.lodThreshold=Math.max(0,threshold);this.geometryDirty=true;return this;}
     addLODChain(levels){if(!Array.isArray(levels)||levels.length===0)throw new Error("GPUBufferArena LOD chain requires at least one level");let next=null;const handles=new Array(levels.length);for(let n=levels.length-1;n>=0;n--){const level=levels[n];handles[n]=this.addGeometry(level.vertices,level.indices,{...level,nextLOD:next??0xffffffff});next=handles[n];}return{root:handles[0],levels:handles};}
     addMeshletSet(meshlets){if(!Array.isArray(meshlets))throw new Error("GPUBufferArena meshlet set must be an array");return meshlets.map((meshlet,index)=>{const group=meshlet.meshletGroup??index+1;if(meshlet.levels){const chain=this.addLODChain(meshlet.levels.map(level=>({...level,meshletGroup:group})));return{...chain,meshletGroup:group};}const root=this.addGeometry(meshlet.vertices,meshlet.indices,{...meshlet,meshletGroup:group});return{root,levels:[root],meshletGroup:group};});}
@@ -20295,17 +20351,17 @@ class GPUBufferArena {
         if (!this.device) return;
         if (!this.vertexBuffer) this.vertexBuffer=this.device.createBuffer({size:Math.max(4,this.vertices.byteLength),usage:this.usage("vertex")});
         if (!this.indexBuffer) this.indexBuffer=this.device.createBuffer({size:Math.max(4,this.indices.byteLength),usage:this.usage("index")});
-        if (!this.geometryBuffer) this.geometryBuffer=this.device.createBuffer({size:Math.max(32,this.records.length*32),usage:this.usage("geometry")});
+        if (!this.geometryBuffer) this.geometryBuffer=this.device.createBuffer({size:Math.max(64,this.records.length*64),usage:this.usage("geometry")});
     }
     upload() {
         if (!this.device || !this.device.queue) return 0; this.ensureBuffers(); let bytes=0;
         if(this.vertexDirty){const start=this.vertexDirty.start*this.vertexStride,end=this.vertexDirty.end*this.vertexStride,view=this.vertices.subarray(start,end);this.device.queue.writeBuffer(this.vertexBuffer,start,view);bytes+=view.byteLength;this.vertexDirty=null;}
         if(this.indexDirty){const start=this.indexDirty.start,end=this.indexDirty.end,view=this.indices.subarray(start,end);this.device.queue.writeBuffer(this.indexBuffer,start*4,view);bytes+=view.byteLength;this.indexDirty=null;}
-        if(this.geometryDirty){if(this.geometryBuffer&&this.geometryBuffer.size<this.records.length*32){this.geometryBuffer.destroy();this.geometryBuffer=null;this.ensureBuffers();}const data=new ArrayBuffer(this.records.length*32),u=new Uint32Array(data),i=new Int32Array(data),f=new Float32Array(data);for(let n=0;n<this.records.length;n++){const r=this.records[n],o=n*8;u[o]=r.indexCount;u[o+1]=r.firstIndex;i[o+2]=r.baseVertex;u[o+3]=r.flags;u[o+4]=r.nextLOD;f[o+5]=r.lodThreshold;f[o+6]=r.subpixelThreshold;u[o+7]=r.meshletGroup;}if(data.byteLength)this.device.queue.writeBuffer(this.geometryBuffer,0,data);bytes+=data.byteLength;this.geometryDirty=false;}
+        if(this.geometryDirty){if(this.geometryBuffer&&this.geometryBuffer.size<this.records.length*64){this.geometryBuffer.destroy();this.geometryBuffer=null;this.ensureBuffers();}const data=new ArrayBuffer(this.records.length*64),u=new Uint32Array(data),i=new Int32Array(data),f=new Float32Array(data);for(let n=0;n<this.records.length;n++){const r=this.records[n],o=n*16;u[o]=r.indexCount;u[o+1]=r.firstIndex;i[o+2]=r.baseVertex;u[o+3]=r.flags;u[o+4]=r.nextLOD;f[o+5]=r.lodThreshold;f[o+6]=r.subpixelThreshold;u[o+7]=r.meshletGroup;f.set(r.quantOffset,o+8);f.set(r.quantScale,o+12);}if(data.byteLength)this.device.queue.writeBuffer(this.geometryBuffer,0,data);bytes+=data.byteLength;this.geometryDirty=false;}
         this.stats.uploads++;this.stats.uploadedBytes+=bytes;return bytes;
     }
     destroyBuffers(){for(const name of ["vertexBuffer","indexBuffer","geometryBuffer"]){if(this[name]&&this[name].destroy)this[name].destroy();this[name]=null;}}
-    report(){return{vertexStride:this.vertexStride,vertexCount:this.vertexCount,indexCount:this.indexCount,vertexCapacity:this.vertexCapacity,indexCapacity:this.indexCapacity,stats:{...this.stats}};}
+    report(){return{vertexFormat:this.vertexFormat,vertexStride:this.vertexStride,vertexCount:this.vertexCount,indexCount:this.indexCount,vertexCapacity:this.vertexCapacity,indexCapacity:this.indexCapacity,stats:{...this.stats}};}
     dispose(){this.destroyBuffers();return this;}
 }
 
@@ -20320,6 +20376,8 @@ class GPUDrivenWorldPipeline {
         this.stats={frames:0,cullDispatches:0,bundleBuilds:0,bundleExecutions:0,visible:0,frustumCulled:0,dead:0,invalidGeometry:0,occlusionCulled:0,subpixelCulled:0,lodTransitions:0,uploadedBytes:0};
     }
     registerGeometry(vertices,indices,options){this.assertAlive();const id=this.arena.addGeometry(vertices,indices,options);this.bindGroup=null;this.bundle=null;return id;}
+    registerQuantizedGeometry(attributes,indices,options){this.assertAlive();const id=this.arena.addQuantizedGeometry(attributes,indices,options);this.bindGroup=null;this.bundle=null;return id;}
+    registerQuantizedLODChain(levels){this.assertAlive();const chain=this.arena.addQuantizedLODChain(levels);this.bindGroup=null;this.bundle=null;return chain;}
     registerLODChain(levels){this.assertAlive();const chain=this.arena.addLODChain(levels);this.bindGroup=null;this.bundle=null;return chain;}
     registerMeshletSet(meshlets){this.assertAlive();const set=this.arena.addMeshletSet(meshlets);this.bindGroup=null;this.bundle=null;return set;}
     createMeshletInstances(meshletSet,values={}){this.assertAlive();return meshletSet.map((meshlet,index)=>this.createInstance(meshlet.root,typeof values==="function"?values(meshlet,index):values));}
@@ -20360,6 +20418,8 @@ struct GeometryRecord {
     lodThreshold: f32,
     subpixelThreshold: f32,
     meshletGroup: u32,
+    quantOffset: vec4<f32>,
+    quantScale: vec4<f32>,
 };
 struct VisibilityRecord { objectId: u32, geometryId: u32, lodFactor: f32, flags: u32 };
 struct VertexOutput {
@@ -20393,6 +20453,10 @@ fn vertexMain(@location(0) position: vec3<f32>, @builtin(instance_index) compact
 fn fragmentMain(input: VertexOutput) -> @location(0) vec4<u32> {
     return vec4<u32>(input.materialId, input.meshletId, input.objectId, input.geometryId);
 }`;
+
+const gpuDrivenQuantizedVisibilityWGSL = gpuDrivenVisibilityWGSL
+    .replace("fn vertexMain(@location(0) position: vec3<f32>", "fn vertexMain(@location(0) quantizedPosition: vec4<i32>")
+    .replace("vec4<f32>(position, 1.0)", "vec4<f32>(geometry[geometryId].quantOffset.xyz + clamp(vec3<f32>(quantizedPosition.xyz) / 32767.0, vec3<f32>(-1.0), vec3<f32>(1.0)) * geometry[geometryId].quantScale.xyz, 1.0)");
 
 const gpuDrivenVisibilityShadeWGSL = `
 struct MaterialRecord { baseColor: vec4<f32>, emissiveRoughness: vec4<f32> };
@@ -20498,13 +20562,13 @@ class GPUDrivenVisibilityBuffer {
     }
     ensurePipelines() {
         this.assertAlive();
-        if (!this.visibilityPipeline) this.visibilityPipeline = this.device.createRenderPipeline({
+        if (!this.visibilityPipeline) { const quantized = this.world.arena.vertexFormat === "quantized-v1", shader = quantized ? gpuDrivenQuantizedVisibilityWGSL : gpuDrivenVisibilityWGSL; this.visibilityPipeline = this.device.createRenderPipeline({
             layout: "auto",
-            vertex: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }] },
-            fragment: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
+            vertex: { module: this.device.createShaderModule({ code: shader }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: quantized ? "sint16x4" : "float32x3" }] }] },
+            fragment: { module: this.device.createShaderModule({ code: shader }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
             primitive: { topology: "triangle-list", cullMode: "back" },
             depthStencil: { format: this.depthFormat, depthWriteEnabled: true, depthCompare: this.reverseDepth ? "greater" : "less" }
-        });
+        }); }
         if (!this.shadePipeline) this.shadePipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityShadeWGSL }), entryPoint: "main" } });
     }
     ensureBindGroups() {
@@ -57025,6 +57089,8 @@ FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
 
 FaoxomJs.GPUDrivenVisibilityBuffer = GPUDrivenVisibilityBuffer;
 
+FaoxomJs.QuantizedVertexCodec = QuantizedVertexCodec;
+
 FaoxomJs.BindlessMaterialTable = BindlessMaterialTable;
 
 FaoxomJs.TextureHandleHeap = TextureHandleHeap;
@@ -57751,11 +57817,17 @@ FAOXOM["passParity"] = passParity;
 FAOXOM["passes"] = passes;
 FAOXOM["registerPass"] = registerPass;
 FAOXOM["PersistentGPUScene"] = PersistentGPUScene;
+FAOXOM["QuantizedVertexCodec"] = QuantizedVertexCodec;
+FAOXOM["QUANTIZED_VERTEX_FORMAT"] = QUANTIZED_VERTEX_FORMAT;
+FAOXOM["QUANTIZED_VERTEX_STRIDE"] = QUANTIZED_VERTEX_STRIDE;
+FAOXOM["QUANTIZED_GEOMETRY_FLAG"] = QUANTIZED_GEOMETRY_FLAG;
+FAOXOM["quantizedVertexDecodeWGSL"] = quantizedVertexDecodeWGSL;
 FAOXOM["GPUBufferArena"] = GPUBufferArena;
 FAOXOM["GPUDrivenWorldPipeline"] = GPUDrivenWorldPipeline;
 FAOXOM["gpuDrivenWorldCullWGSL"] = gpuDrivenWorldCullWGSL;
 FAOXOM["GPUDrivenVisibilityBuffer"] = GPUDrivenVisibilityBuffer;
 FAOXOM["gpuDrivenVisibilityWGSL"] = gpuDrivenVisibilityWGSL;
+FAOXOM["gpuDrivenQuantizedVisibilityWGSL"] = gpuDrivenQuantizedVisibilityWGSL;
 FAOXOM["gpuDrivenVisibilityShadeWGSL"] = gpuDrivenVisibilityShadeWGSL;
 FAOXOM["BindlessMaterialTable"] = BindlessMaterialTable;
 FAOXOM["TextureHandleHeap"] = TextureHandleHeap;

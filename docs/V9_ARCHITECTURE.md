@@ -28,6 +28,7 @@ The initial v9 implementation adds:
 - An integer visibility buffer carrying material, meshlet, instance, and selected-geometry IDs.
 - Compute-based material resolve into an HDR `rgba16float` target, with a GPU material table and explicit resource bindings for later lighting stages.
 - Virtual-texture page tables, a physical atlas, GPU atomic feedback, coarse-mip fallback sampling, bounded asynchronous streaming, LRU physical residency, and a budgeted compressed CPU page cache.
+- An optional 20-byte quantized vertex format with signed 16-bit positions and normals, unsigned 16-bit UVs, per-geometry decode bounds, quantized LOD chains, and vertex-shader decoding.
 - One cached render bundle execution per frame, avoiding a per-frame JavaScript mesh loop.
 - Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation, including a real occlusion rejection test.
 
@@ -40,12 +41,11 @@ Virtual-texture cache compression is currently a lossless CPU-side page codec. P
 ## Planned renderer milestones
 
 1. Hi-Z temporal confidence and two-stage late-visibility refinement.
-2. Quantized vertex formats with shader decode.
-3. GPU animation, skinning, morphing, and crowd pose evaluation.
-4. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
-5. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
-6. WebGPU timestamp-driven frame budgets and configurable quality policies.
-7. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+2. GPU animation, skinning, morphing, and crowd pose evaluation.
+3. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
+4. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
+5. WebGPU timestamp-driven frame budgets and configurable quality policies.
+6. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
 
 ## Broader v9 program
 

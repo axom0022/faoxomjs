@@ -16,6 +16,8 @@ struct GeometryRecord {
     lodThreshold: f32,
     subpixelThreshold: f32,
     meshletGroup: u32,
+    quantOffset: vec4<f32>,
+    quantScale: vec4<f32>,
 };
 struct VisibilityRecord { objectId: u32, geometryId: u32, lodFactor: f32, flags: u32 };
 struct VertexOutput {
@@ -49,6 +51,10 @@ fn vertexMain(@location(0) position: vec3<f32>, @builtin(instance_index) compact
 fn fragmentMain(input: VertexOutput) -> @location(0) vec4<u32> {
     return vec4<u32>(input.materialId, input.meshletId, input.objectId, input.geometryId);
 }`;
+
+const gpuDrivenQuantizedVisibilityWGSL = gpuDrivenVisibilityWGSL
+    .replace("fn vertexMain(@location(0) position: vec3<f32>", "fn vertexMain(@location(0) quantizedPosition: vec4<i32>")
+    .replace("vec4<f32>(position, 1.0)", "vec4<f32>(geometry[geometryId].quantOffset.xyz + clamp(vec3<f32>(quantizedPosition.xyz) / 32767.0, vec3<f32>(-1.0), vec3<f32>(1.0)) * geometry[geometryId].quantScale.xyz, 1.0)");
 
 const gpuDrivenVisibilityShadeWGSL = `
 struct MaterialRecord { baseColor: vec4<f32>, emissiveRoughness: vec4<f32> };
@@ -154,13 +160,13 @@ class GPUDrivenVisibilityBuffer {
     }
     ensurePipelines() {
         this.assertAlive();
-        if (!this.visibilityPipeline) this.visibilityPipeline = this.device.createRenderPipeline({
+        if (!this.visibilityPipeline) { const quantized = this.world.arena.vertexFormat === "quantized-v1", shader = quantized ? gpuDrivenQuantizedVisibilityWGSL : gpuDrivenVisibilityWGSL; this.visibilityPipeline = this.device.createRenderPipeline({
             layout: "auto",
-            vertex: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }] },
-            fragment: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
+            vertex: { module: this.device.createShaderModule({ code: shader }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: quantized ? "sint16x4" : "float32x3" }] }] },
+            fragment: { module: this.device.createShaderModule({ code: shader }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
             primitive: { topology: "triangle-list", cullMode: "back" },
             depthStencil: { format: this.depthFormat, depthWriteEnabled: true, depthCompare: this.reverseDepth ? "greater" : "less" }
-        });
+        }); }
         if (!this.shadePipeline) this.shadePipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityShadeWGSL }), entryPoint: "main" } });
     }
     ensureBindGroups() {
@@ -202,4 +208,4 @@ class GPUDrivenVisibilityBuffer {
     }
 }
 
-export { GPUDrivenVisibilityBuffer, gpuDrivenVisibilityWGSL, gpuDrivenVisibilityShadeWGSL };
+export { GPUDrivenVisibilityBuffer, gpuDrivenVisibilityWGSL, gpuDrivenQuantizedVisibilityWGSL, gpuDrivenVisibilityShadeWGSL };
