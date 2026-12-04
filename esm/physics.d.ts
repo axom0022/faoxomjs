@@ -236,3 +236,23 @@ export class FixedSimulation {
   applyInterpolation(alpha: number): FixedSimulation;
   reset(): FixedSimulation;
 }
+
+export class RollbackSimulation {
+  simulation: FixedSimulation;
+  maxRollback: number;
+  confirmedTick: number;
+  stats: { steps: number; predictions: number; corrections: number; rollbacks: number; replayedTicks: number; maxRollbackDepth: number; droppedLateInputs: number; hashChecks: number; hashMismatches: number };
+  constructor(options: { simulation: FixedSimulation; maxRollback?: number; defaultInput?: any; predictor?: (tick: number, previous: any, rollback: RollbackSimulation) => any; compare?: (a: any, b: any) => boolean; onRollback?: (fromTick: number, targetTick: number, depth: number, rollback: RollbackSimulation) => void; onHashMismatch?: (tick: number, localHash: number | undefined, remoteHash: number, peer: any, rollback: RollbackSimulation) => void });
+  setInput(tick: number, input: any, confirmed?: boolean): this;
+  step(): this;
+  advance(delta: number): number;
+  stepTo(targetTick: number): this;
+  rollback(tick: number): boolean;
+  verifyHash(tick: number, remoteHash: number, peer?: any): { tick: number; local: number | undefined; remote: number; matches: boolean; peer: any };
+  stateHash(tick?: number): number | undefined;
+  report(): any;
+  dispose(): this;
+}
+
+export function cloneRollbackState<T>(value: T): T;
+export function hashRollbackState(value: any, seed?: number): number;

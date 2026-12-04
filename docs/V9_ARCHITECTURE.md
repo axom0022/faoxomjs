@@ -91,8 +91,20 @@ The fifth v9 renderer milestone extends the existing `OffscreenEngine` and modul
 
 The initial GPU-driven renderer sequence is complete through worker hosting. Subsequent renderer work is selected from the broader v9 tracks and must pass the same API, fallback, validation, and documentation gates.
 
+## Milestone 6: rollback simulation foundation
+
+The first broader v9 systems milestone adds `RollbackSimulation` around `FixedSimulation`:
+
+- Bounded tick snapshots, input history, last-input prediction, late authoritative input correction, rewind, and deterministic replay.
+- Recomputed predictions after corrected inputs so dependent future ticks are replayed from the corrected state.
+- Canonical state cloning and stable FNV-1a state hashes with peer verification and mismatch callbacks.
+- Rollback depth, replayed ticks, prediction, correction, dropped-input, and hash-verification statistics.
+- Configurable predictors and input comparators, bounded history pruning, lifecycle handling, exports, TypeScript declarations, deterministic tests, and live Chromium replay validation.
+
+Rollback correctness depends on deterministic simulation code and complete snapshots. The current floating-point physics path is not claimed to be bit-identical across browser engines or CPU architectures. Network input delay must be scheduled before inputs enter `RollbackSimulation`; its wrapped `FixedSimulation` therefore uses zero internal input delay.
+
 ## Broader v9 program
 
-Later tracks cover deterministic rollback physics, compute fluids and soft bodies, clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover compute fluids and soft bodies, clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

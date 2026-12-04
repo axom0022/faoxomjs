@@ -141,6 +141,7 @@ export * from "./FloatingOrigin.js";
 export * from "./GPUBroadphase.js";
 
 export * from "./FixedSimulation.js";
+export * from "./RollbackSimulation.js";
 
 export * from "./ResidencyManager.js";
 
