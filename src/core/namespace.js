@@ -4,7 +4,7 @@ import { Scene } from "../scenes/index.js";
 
 import { MeshletSet, MegaGeometry, FXOMVGS, PCGRandom, PCGNoise, PCGTerrain, PCGScatter, PCGDungeon, PCGGrammar, FaoxWriter, FaoxPacker, FaoxLoader, FAOX_VERSION, FloatingOrigin, GPUBroadphase, FixedSimulation, ResidencyManager, AutomaticLOD, simplifyQuadric, bayer8, ditherThreshold, ditheredOpacity, BVH, TerrainClipmap, ScatterField, GameInput, PerfGovernor, AdaptiveFrameBudget, VisibilityBudget, FrameTaskScheduler, RenderBenchmark, Engine, EngineWorld, FrameContext, CapabilityProfile, FeatureManifest, ArchetypeWorld, ArchetypeQuery, ArchetypeTable, ArchetypeJobScheduler, ComponentSchema, ApplicationLifecycle, GPUResidencyManager2, RuntimeQualityContract, CounterfactualRenderer, UnifiedSpatialDatabase, WorldPartition, WorldCell, PredictiveStreamer, OriginHierarchy, OriginNode, GeometryPageCodec, RuntimeGeometryCache, VirtualGeometryAsset, GeometryPageResidency, VirtualGeometrySelector, VertexPullingStore, IndirectCommandStream, VirtualGeometryRuntime, PNGCodec, HeadlessRenderer, WebXRAR, TaskPool, OffscreenEngine, FaoxomSceneElement } from "../extras/index.js";
 
-import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, EffectComposer, FXAAPass, FXOMDGIAR, FrameGraph, GBufferTarget, GPUCompute, GPUComputePass, GPUCullingPipeline, GPUIndirectDrawBuffer, GPURayQuery, GPURTShadows, GPURTReflections, GPUMeshletCuller, VirtualGeometryVisibilityPipeline, VirtualGeometryGPUHierarchy, VirtualShadowMap, TemporalSuperResolution, FoveatedQualityRegions, AdaptiveHybridReflections, ReSTIRDirectLighting, HybridDiffuseGI, SpatiotemporalGIDenoiser, AdvancedLightingPipeline, RayQueryLightingBridge, AdvancedLightingQualityController, AdvancedLightingFrameGraph, ClusteredLighting, GPUDrivenPipeline, GTAOPass, HBAOPass, HiZBuffer, HiZOcclusion, OcclusionCuller, Pass, PostProcessPass, PostProcessingComposer, ProgressiveBloomPass, RenderPass, RenderTarget, SSAOPass, SSGIPass, SSRPass, ScreenSpaceReflectionsPass, SunBeam, TAAPass, VignettePass, VolumetricPass, WebGLRenderTarget, WebGLRenderer, WebGPUBloomPass, WebGPUCompute, WebGPUFXAAPass, WebGPUPostProcessPass, WebGPUPostProcessingComposer, WebGPURenderer, WebGPUResourceManager, WebGPUToneMappingPass, OITRenderer, FroxelLighting, AtmosphereRenderer, GaussianSplatRenderer, FFTOcean, GPUParticles, SkinnedCrowd, ResourceLedger, DeviceLossManager, FrameProfiler, PersistentGPUScene, BindlessMaterialTable, TextureHandleHeap, CausalFrameGraph } from "../renderers/index.js";
+import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, EffectComposer, FXAAPass, FXOMDGIAR, FrameGraph, GBufferTarget, GPUCompute, GPUComputePass, GPUCullingPipeline, GPUIndirectDrawBuffer, GPURayQuery, GPURTShadows, GPURTReflections, GPUMeshletCuller, VirtualGeometryVisibilityPipeline, VirtualGeometryGPUHierarchy, VirtualShadowMap, TemporalSuperResolution, FoveatedQualityRegions, AdaptiveHybridReflections, ReSTIRDirectLighting, HybridDiffuseGI, SpatiotemporalGIDenoiser, AdvancedLightingPipeline, RayQueryLightingBridge, AdvancedLightingQualityController, AdvancedLightingFrameGraph, ClusteredLighting, GPUDrivenPipeline, GTAOPass, HBAOPass, HiZBuffer, HiZOcclusion, OcclusionCuller, Pass, PostProcessPass, PostProcessingComposer, ProgressiveBloomPass, RenderPass, RenderTarget, SSAOPass, SSGIPass, SSRPass, ScreenSpaceReflectionsPass, SunBeam, TAAPass, VignettePass, VolumetricPass, WebGLRenderTarget, WebGLRenderer, WebGPUBloomPass, WebGPUCompute, WebGPUFXAAPass, WebGPUPostProcessPass, WebGPUPostProcessingComposer, WebGPURenderer, WebGPUResourceManager, WebGPUToneMappingPass, OITRenderer, FroxelLighting, AtmosphereRenderer, GaussianSplatRenderer, FFTOcean, GPUParticles, SkinnedCrowd, ResourceLedger, DeviceLossManager, FrameProfiler, PersistentGPUScene, GPUBufferArena, GPUDrivenWorldPipeline, BindlessMaterialTable, TextureHandleHeap, CausalFrameGraph } from "../renderers/index.js";
 
 import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VTSurface, VTShadowBaker } from "../textures/index.js";
 
@@ -660,6 +660,10 @@ FaoxomJs.CounterfactualRenderer = CounterfactualRenderer;
 
 FaoxomJs.PersistentGPUScene = PersistentGPUScene;
 
+FaoxomJs.GPUBufferArena = GPUBufferArena;
+
+FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
+
 FaoxomJs.BindlessMaterialTable = BindlessMaterialTable;
 
 FaoxomJs.TextureHandleHeap = TextureHandleHeap;
@@ -1194,4 +1198,4 @@ FaoxomJs.AtmospherePass = FaoxomJs.AtmosphereRenderer;
 
 FaoxomJs.ComputePass = FaoxomJs.GPUComputePass;
 
-FaoxomJs.VERSION = "v8";
+FaoxomJs.VERSION = "v9-alpha";

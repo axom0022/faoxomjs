@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "8.0.0",
+  "version": "9.0.0-alpha.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./FaoxomJs.js",
@@ -135,6 +135,8 @@
     "bench": "node tools/faoxombench.mjs",
     "bench:lighting": "node tests/run_advanced_lighting_benchmark.mjs",
     "bench:compare": "node benchmarks/cross-engine/run.mjs",
+    "test:gpu-driven": "node tests/gpu-driven-world-pipeline.test.mjs",
+    "validate:gpu-driven": "node tests/run_gpu_driven_world_validation.mjs",
     "build": "node tools/build_from_src.mjs",
     "test": "npm run typecheck && npm run bench"
   },
@@ -144,7 +146,7 @@
   "devDependencies": {
     "@babylonjs/core": "9.26.1",
     "playwright": "^1.65.0",
-    "terser": "^5.51.2",
+    "terser": "^5.51.4",
     "three": "0.186.1",
     "typescript": "^5.9.3"
   },

@@ -8,7 +8,7 @@ class PersistentGPUScene {
         this.nextid = 1;
         this.free = [];
         this.generations = new Uint32Array(this.capacity);
-        this.alive = new Uint8Array(this.capacity);
+        this.alive = new Uint32Array(this.capacity);
         this.transforms = new Float32Array(this.capacity * 16);
         this.previousTransforms = new Float32Array(this.capacity * 16);
         this.bounds = new Float32Array(this.capacity * 4);
@@ -46,7 +46,7 @@ class PersistentGPUScene {
             return value;
         };
         this.generations = copy(Uint32Array, this.generations, capacity);
-        this.alive = copy(Uint8Array, this.alive, capacity);
+        this.alive = copy(Uint32Array, this.alive, capacity);
         this.transforms = copy(Float32Array, this.transforms, capacity * 16);
         this.previousTransforms = copy(Float32Array, this.previousTransforms, capacity * 16);
         this.bounds = copy(Float32Array, this.bounds, capacity * 4);

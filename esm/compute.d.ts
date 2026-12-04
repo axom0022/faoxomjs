@@ -478,6 +478,38 @@ export class PersistentGPUScene {
   dispose(): this;
 }
 
+export class GPUBufferArena {
+  device: any;
+  vertexStride: number;
+  vertexCount: number;
+  indexCount: number;
+  records: Array<{ id: number; indexCount: number; firstIndex: number; baseVertex: number; flags: number }>;
+  constructor(device?: any, options?: { vertexStride?: number; vertexCapacity?: number; indexCapacity?: number });
+  addGeometry(vertexBytes: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number }): number;
+  upload(): number;
+  report(): any;
+  dispose(): this;
+}
+
+export class GPUDrivenWorldPipeline {
+  device: any;
+  scene: PersistentGPUScene;
+  arena: GPUBufferArena;
+  commandBuffer: any;
+  visibleBuffer: any;
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number });
+  registerGeometry(vertices: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number }): number;
+  createInstance(geometry: number, values?: any): number;
+  encodeCull(encoder: any, camera: any): this;
+  recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): any;
+  executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;
+  execute(camera: any, encodeRender?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;
+  readStats(): Promise<Record<string, number>>;
+  report(): any;
+  dispose(): this;
+}
+
 export class TextureHandleHeap {
   pageSize: number;
   maxPages: number;

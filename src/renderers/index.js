@@ -130,6 +130,8 @@ export * from "./faoxompassparity.js";
 
 export * from "./PersistentGPUScene.js";
 
+export * from "./GPUDrivenWorldPipeline.js";
+
 export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";

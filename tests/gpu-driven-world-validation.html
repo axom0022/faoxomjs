@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import { PerspectiveCamera } from "/src/camera/PerspectiveCamera.js";
+import { GPUDrivenWorldPipeline } from "/src/renderers/GPUDrivenWorldPipeline.js";
+window.__GPU_DRIVEN_RESULT__={pass:false,errors:[]};addEventListener("unhandledrejection",event=>window.__GPU_DRIVEN_RESULT__.errors.push(String(event.reason)));
+try{
+  if(!navigator.gpu)throw new Error("WebGPU unavailable");const adapter=await navigator.gpu.requestAdapter();const device=await adapter.requestDevice();
+  const pipeline=new GPUDrivenWorldPipeline(device,{objectCapacity:8,vertexStride:12});
+  const geometry=pipeline.registerGeometry(new Uint8Array(new Float32Array([-1,-1,0,1,-1,0,0,1,0]).buffer),new Uint32Array([0,1,2]));
+  const inside=pipeline.createInstance(geometry,{bounds:[0,0,0,1]});
+  const outside=pipeline.createInstance(geometry,{bounds:[1000,0,0,1]});
+  const removed=pipeline.createInstance(geometry,{bounds:[0,0,0,1]});pipeline.scene.remove(removed);
+  const camera=new PerspectiveCamera(60,1,.1,100);camera.position.z=5;camera.updateMatrixWorld(false);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  pipeline.execute(camera);await device.queue.onSubmittedWorkDone();const stats=await pipeline.readStats();
+  window.__GPU_DRIVEN_RESULT__={pass:stats.visible===1&&stats.frustumCulled===1&&stats.dead>=2&&stats.invalidGeometry===0,inside,outside,removed,stats,report:pipeline.report(),errors:[]};pipeline.dispose();
+}catch(error){window.__GPU_DRIVEN_RESULT__.errors.push(error.stack||String(error));}
+</script>

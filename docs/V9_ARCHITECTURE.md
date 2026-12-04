@@ -1,0 +1,48 @@
+# FaoxomJS v9 architecture
+
+Status: alpha development line
+
+FaoxomJS v9 is a dual-API engine. Existing Scene, Mesh, Vector, material, loader, and renderer APIs remain available for productivity and migration. New handle-based data-oriented systems provide the high-throughput path underneath and can be used directly when full control is required.
+
+## Program principles
+
+1. Every automatic system is observable, configurable, and disableable.
+2. Performance claims require versioned workloads, visual equivalence, repeated trials, and named hardware.
+3. Physical limits and unavailable web-platform capabilities are documented rather than hidden.
+4. Neural systems use a provider interface. Local WebGPU or WASM models and user-configured cloud providers can coexist. No cloud dependency is required by the core engine.
+5. WebGL remains supported while WebGPU-only features expose explicit fallbacks.
+6. v8 remains stable. v9 development occurs on its own branch until release gates pass.
+
+## Milestone 1: GPU-driven world foundation
+
+The initial v9 implementation adds:
+
+- `GPUBufferArena`, a contiguous vertex and index mega-buffer with stable geometry handles, growth, dirty ranges, and partial uploads.
+- `GPUDrivenWorldPipeline`, which connects the persistent SoA GPU scene to geometry records, compute frustum culling, indirect command generation, compact visible IDs, and cached render bundles.
+- Storage-buffer-compatible 32-bit object liveness data.
+- GPU-side world-space sphere culling with nonuniform-scale radius correction.
+- One cached render bundle execution per frame, avoiding a per-frame JavaScript mesh loop.
+- Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation.
+
+Portable WebGPU currently does not expose multi-draw indirect. FaoxomJS therefore records one `drawIndexedIndirect` command per object into a cached render bundle. The application executes the bundle once per pass, but the bundle still contains multiple indirect GPU commands. Claims of one hardware draw for arbitrary unique geometry would be inaccurate.
+
+WebGPU also does not support persistent mapped buffers in the same way as native APIs. v9 uses dirty-range uploads today and will add rotating staging buffers where they are measurably beneficial.
+
+## Planned renderer milestones
+
+1. Hi-Z reprojection and two-stage occlusion culling.
+2. Meshlet compaction, continuous LOD, and sub-pixel rejection.
+3. Visibility-buffer shading with material and instance IDs.
+4. Virtual texture page tables and compressed tile residency.
+5. Quantized vertex formats with shader decode.
+6. GPU animation, skinning, morphing, and crowd pose evaluation.
+7. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
+8. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
+9. WebGPU timestamp-driven frame budgets and configurable quality policies.
+10. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+
+## Broader v9 program
+
+Later tracks cover deterministic rollback physics, compute fluids and soft bodies, clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+
+These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
