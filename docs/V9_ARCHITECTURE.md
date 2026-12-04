@@ -22,6 +22,9 @@ The initial v9 implementation adds:
 - Storage-buffer-compatible 32-bit object liveness data.
 - GPU-side world-space sphere culling with nonuniform-scale radius correction.
 - Previous-frame Hi-Z occlusion culling with projected sphere footprints, mip selection, five-tap conservative depth tests, configurable bias, standard-depth and reverse-depth comparisons, and dedicated visibility statistics.
+- Meshlet-set registration and independently compacted visibility IDs.
+- GPU-selected LOD chains with per-level screen-space thresholds, bounded traversal, selected-geometry output, and continuous geomorph factors for compatible materials.
+- Configurable global and per-geometry sub-pixel rejection.
 - One cached render bundle execution per frame, avoiding a per-frame JavaScript mesh loop.
 - Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation, including a real occlusion rejection test.
 
@@ -32,9 +35,8 @@ WebGPU also does not support persistent mapped buffers in the same way as native
 ## Planned renderer milestones
 
 1. Hi-Z temporal confidence and two-stage late-visibility refinement.
-2. Meshlet compaction, continuous LOD, and sub-pixel rejection.
-3. Visibility-buffer shading with material and instance IDs.
-4. Virtual texture page tables and compressed tile residency.
+2. Visibility-buffer shading with material, meshlet, and instance IDs.
+3. Virtual texture page tables and compressed tile residency.
 5. Quantized vertex formats with shader decode.
 6. GPU animation, skinning, morphing, and crowd pose evaluation.
 7. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
