@@ -113,6 +113,7 @@ export * from "./ResourceLedger.js";
 export * from "./DeviceLossManager.js";
 
 export * from "./FrameProfiler.js";
+export * from "./GPUFrameBudgetController.js";
 
 export * from "./ShaderDX.js";
 

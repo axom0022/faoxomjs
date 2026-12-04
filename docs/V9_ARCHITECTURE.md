@@ -63,10 +63,21 @@ The third v9 renderer milestone extends the existing `TemporalSuperResolution` p
 
 This is a conservative research implementation, not a claim of production-quality frame generation. Flow is local and luminance based, interpolation uses one backward-flow field, and rejected regions fall back to a source frame. Bidirectional consistency, learned flow, disocclusion inpainting, presentation pacing, and latency policy remain future work.
 
+## Milestone 4: timestamp-driven frame budgets
+
+The fourth v9 renderer milestone connects the existing `FrameProfiler` timestamp-query path to `GPUFrameBudgetController`:
+
+- Real WebGPU pass timestamps are consumed when the device exposes `timestamp-query`; CPU pass durations remain an explicit fallback.
+- Global frame pressure and configurable named-pass budgets participate in quality decisions.
+- Five default policies coordinate resolution scale, world LOD and subpixel thresholds, lighting quality, radiance-cascade update cadence, reflection steps, optical-flow search radius, and frame-synthesis enablement.
+- Applications can replace every policy level, register arbitrary targets with custom appliers, constrain the allowed level range, force or release manual quality, and serialize or restore policy state.
+- Hysteresis, cooldowns, percentile history, bottleneck reporting, readable statistics, lifecycle handling, exports, declarations, deterministic tests, and live Chromium timestamp-query validation are included.
+
+Quality changes remain policy decisions, not performance guarantees. Timestamp availability and period are device dependent. CPU fallback data is identified separately, and default quality levels only affect registered targets.
+
 ## Planned renderer milestones
 
-1. WebGPU timestamp-driven frame budgets and configurable quality policies.
-2. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+1. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
 
 ## Broader v9 program
 

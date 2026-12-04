@@ -53,12 +53,13 @@ class RadianceCascadeGI {
         this.intensity = options.intensity === undefined ? 1 : options.intensity;
         this.maxRadiance = options.maxRadiance || 65504;
         this.minimumDistanceSquared = options.minimumDistanceSquared || 0.01;
+        this.updateInterval = Math.max(1, options.updateInterval || 1);
         this.center = [0, 0, 0]; this.triangleCount = 0; this.triangleData = null; this.pipeline = null; this.disposed = false;
         const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
         this.triangleBuffer = this.device.createBuffer({ size: this.maxTriangles * 64, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
         this.uniformBuffers = Array.from({ length: this.cascadeCount }, () => this.device.createBuffer({ size: 48, usage: (B.UNIFORM || 64) | (B.COPY_DST || 8) }));
         this.textures = []; this.views = []; this.bindGroups = [];
-        this.stats = { frames: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
+        this.stats = { calls: 0, frames: 0, skipped: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
         this.createTextures();
     }
     assertAlive() { if (this.disposed) throw new Error("RadianceCascadeGI has been disposed"); }
@@ -91,7 +92,7 @@ class RadianceCascadeGI {
     ensurePipeline() { if (!this.pipeline) this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:radianceCascadeInjectWGSL}),entryPoint:"main"}}); }
     extent(cascade) { return this.baseExtent * Math.pow(this.extentScale, cascade); }
     encode(encoder) {
-        this.assertAlive(); this.ensurePipeline();
+        this.assertAlive(); this.stats.calls++; if ((this.stats.calls - 1) % Math.max(1, this.updateInterval | 0) !== 0) { this.stats.skipped++; return this; } this.ensurePipeline();
         for(let cascade=0;cascade<this.cascadeCount;cascade++){const extent=this.extent(cascade),data=new ArrayBuffer(48),f=new Float32Array(data),u=new Uint32Array(data);f[0]=this.center[0];f[1]=this.center[1];f[2]=this.center[2];f[3]=extent;f[4]=this.minimumDistanceSquared;f[5]=extent*2;f[6]=this.intensity;f[7]=this.maxRadiance;u[8]=this.resolution;u[9]=this.triangleCount;u[10]=cascade;this.device.queue.writeBuffer(this.uniformBuffers[cascade],0,data);if(!this.bindGroups[cascade])this.bindGroups[cascade]=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffers[cascade]}},{binding:1,resource:{buffer:this.triangleBuffer}},{binding:2,resource:this.views[cascade]}]});const pass=encoder.beginComputePass({label:`Radiance cascade ${cascade}`});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroups[cascade]);pass.dispatchWorkgroups(Math.ceil(this.resolution/4),Math.ceil(this.resolution/4),Math.ceil(this.resolution/4));pass.end();}
         this.stats.frames++;this.stats.voxelsUpdated+=this.cascadeCount*this.resolution*this.resolution*this.resolution;return this;
     }

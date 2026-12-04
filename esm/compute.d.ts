@@ -1,6 +1,40 @@
 import { WebGPURenderer, Camera, Scene } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
+export class FrameProfiler {
+  renderer: any; history: any[]; stats: any; lastReadback: Promise<any> | null;
+  constructor(renderer?: any, options?: { enabled?: boolean; overlay?: boolean; history?: number; maxPasses?: number; gpuTimestamps?: boolean; timestampPeriod?: number });
+  beginFrame(): this;
+  passDescriptor(name: string, descriptor?: any): any;
+  resolve(encoder: any): this | undefined;
+  endFrame(renderer?: any): this;
+  frameSnapshot(): any;
+  exportTrace(): any;
+  dispose(): this;
+}
+
+export class GPUFrameBudgetController {
+  targetFps: number; frameBudgetMs: number; level: number; manual: boolean; stats: any;
+  constructor(options?: { targetFps?: number; levels?: any[]; minLevel?: number; maxLevel?: number; level?: number; degradeThreshold?: number; upgradeThreshold?: number; degradeFrames?: number; upgradeFrames?: number; cooldownFrames?: number; alpha?: number; passBudgets?: Record<string, number>; sampleCount?: number; profiler?: FrameProfiler; manual?: boolean; onChange?: Function });
+  current(): any;
+  registerTarget(name: string, target: any, apply?: Function): this;
+  unregisterTarget(name: string): this;
+  setProfiler(profiler: FrameProfiler | null): this;
+  setPassBudget(name: string, milliseconds: number | null): this;
+  sample(metrics?: { frameMs?: number; cpuMs?: number; gpuMs?: number; passes?: any[] }): this;
+  sampleProfiler(profiler?: FrameProfiler): this;
+  setLevel(level: number, reason?: string): this;
+  forceLevel(level: number): this;
+  releaseAuto(): this;
+  reset(): this;
+  serialize(): any;
+  restore(state?: any): this;
+  report(): any;
+  dispose(): this;
+}
+
+export const DEFAULT_GPU_QUALITY_LEVELS: any[];
+
 export class GPUComputePass {
   device: any;
   shaderCode: string;
@@ -603,7 +637,7 @@ export class RadianceCascadeGI {
   textures: any[];
   views: any[];
   stats: Record<string, number>;
-  constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number });
+  constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number; updateInterval?: number });
   configure(center: ArrayLike<number> | { x: number; y: number; z: number }): this;
   uploadEmissiveMeshes(meshes: Array<{ positions?: ArrayLike<number>; position?: ArrayLike<number>; indices: ArrayLike<number>; emissive?: ArrayLike<number> | any; color?: ArrayLike<number> | any; intensity?: number; twoSided?: boolean; geometry?: any }>): this;
   extent(cascade: number): number;

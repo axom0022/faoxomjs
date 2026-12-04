@@ -19155,6 +19155,25 @@ class FrameProfiler {
 }
 
 
+const DEFAULT_GPU_QUALITY_LEVELS = [
+  { name:"minimum", resolutionScale:.5, settings:{ world:{lodBias:2.4,subpixelThreshold:2}, lighting:{qualityLevel:0}, radiance:{updateInterval:8}, reflections:{maxSteps:8}, opticalFlow:{searchRadius:1}, frameSynthesis:{enabled:false} } },
+  { name:"low", resolutionScale:.625, settings:{ world:{lodBias:1.9,subpixelThreshold:1.5}, lighting:{qualityLevel:1}, radiance:{updateInterval:4}, reflections:{maxSteps:16}, opticalFlow:{searchRadius:1}, frameSynthesis:{enabled:false} } },
+  { name:"medium", resolutionScale:.75, settings:{ world:{lodBias:1.5,subpixelThreshold:1}, lighting:{qualityLevel:2}, radiance:{updateInterval:2}, reflections:{maxSteps:24}, opticalFlow:{searchRadius:2}, frameSynthesis:{enabled:true} } },
+  { name:"high", resolutionScale:.875, settings:{ world:{lodBias:1.2,subpixelThreshold:.5}, lighting:{qualityLevel:3}, radiance:{updateInterval:1}, reflections:{maxSteps:40}, opticalFlow:{searchRadius:2}, frameSynthesis:{enabled:true} } },
+  { name:"ultra", resolutionScale:1, settings:{ world:{lodBias:1,subpixelThreshold:0}, lighting:{qualityLevel:4}, radiance:{updateInterval:1}, reflections:{maxSteps:56}, opticalFlow:{searchRadius:3}, frameSynthesis:{enabled:true} } }
+];
+
+class GPUFrameBudgetController {
+  constructor(options={}){this.targetFps=options.targetFps||60;this.frameBudgetMs=1000/this.targetFps;this.levels=(options.levels||DEFAULT_GPU_QUALITY_LEVELS).map(level=>({name:level.name,resolutionScale:level.resolutionScale,settings:Object.fromEntries(Object.entries(level.settings||{}).map(([name,value])=>[name,{...value}]))}));if(!this.levels.length)throw new Error("GPUFrameBudgetController requires at least one level");this.minLevel=Math.max(0,Math.min(this.levels.length-1,options.minLevel===undefined?0:options.minLevel|0));this.maxLevel=Math.max(this.minLevel,Math.min(this.levels.length-1,options.maxLevel===undefined?this.levels.length-1:options.maxLevel|0));this.level=Math.max(this.minLevel,Math.min(this.maxLevel,options.level===undefined?this.maxLevel:options.level|0));this.degradeThreshold=options.degradeThreshold||1.04;this.upgradeThreshold=options.upgradeThreshold||.72;this.degradeFrames=Math.max(1,options.degradeFrames||8);this.upgradeFrames=Math.max(1,options.upgradeFrames||120);this.cooldownFrames=Math.max(0,options.cooldownFrames===undefined?45:options.cooldownFrames);this.alpha=options.alpha||.08;this.passBudgets={...(options.passBudgets||{})};this.sampleCapacity=Math.max(30,options.sampleCount||180);this.samples=new Float32Array(this.sampleCapacity);this.sampleCursor=0;this.sampleLength=0;this.ema=0;this.gpuEMA=0;this.overFrames=0;this.underFrames=0;this.cooldown=0;this.manual=!!options.manual;this.targets=new Map();this.profiler=options.profiler||null;this.lastProfilerFrame=-1;this.onChange=typeof options.onChange==="function"?options.onChange:null;this.disposed=false;this.stats={frames:0,gpuFrames:0,cpuFallbackFrames:0,changes:0,downgrades:0,upgrades:0,frameMs:0,gpuMs:0,p95Ms:0,pressure:0,passPressure:0,lastBottleneck:null,lastReason:"initial",source:"none"};}
+  current(){return this.levels[this.level];}registerTarget(name,target,apply){if(this.disposed)throw new Error("GPUFrameBudgetController has been disposed");this.targets.set(name,{target,apply:typeof apply==="function"?apply:null});this.applyTarget(name,this.targets.get(name),"register");return this;}unregisterTarget(name){this.targets.delete(name);return this;}setProfiler(profiler){this.profiler=profiler;this.lastProfilerFrame=-1;return this;}setPassBudget(name,milliseconds){if(milliseconds===null||milliseconds===undefined)delete this.passBudgets[name];else this.passBudgets[name]=Math.max(.001,Number(milliseconds));return this;}
+  applyTarget(name,entry,reason){if(!entry||!entry.target)return;const level=this.current(),settings=level.settings[name]||{};if(entry.apply){entry.apply(entry.target,{...settings},level,reason,this);return;}Object.assign(entry.target,settings);if(name==="renderer"&&typeof entry.target.setResolutionScale==="function")entry.target.setResolutionScale(level.resolutionScale,reason);if(name==="lighting"&&typeof entry.target.setLevel==="function"&&settings.qualityLevel!==undefined)entry.target.setLevel(settings.qualityLevel,reason);}
+  apply(reason="manual"){for(const [name,entry] of this.targets)this.applyTarget(name,entry,reason);this.stats.lastReason=reason;return this;}percentile(value){if(!this.sampleLength)return 0;const sorted=Array.from(this.samples.subarray(0,this.sampleLength)).sort((a,b)=>a-b);return sorted[Math.max(0,Math.min(sorted.length-1,Math.ceil(sorted.length*value)-1))];}
+  sample(metrics={}){if(this.disposed)return this;const frameMs=Number(metrics.frameMs||metrics.cpuMs||0),gpuMs=Number(metrics.gpuMs||0);if(!(frameMs>0)&&!(gpuMs>0))return this;const effective=gpuMs>0?gpuMs:frameMs;this.samples[this.sampleCursor]=effective;this.sampleCursor=(this.sampleCursor+1)%this.sampleCapacity;if(this.sampleLength<this.sampleCapacity)this.sampleLength++;this.ema=this.ema?this.ema+this.alpha*(effective-this.ema):effective;if(gpuMs>0)this.gpuEMA=this.gpuEMA?this.gpuEMA+this.alpha*(gpuMs-this.gpuEMA):gpuMs;let passPressure=0,bottleneck=null;for(const pass of metrics.passes||[]){const budget=this.passBudgets[pass.name];const duration=pass.gpuMs!==null&&pass.gpuMs!==undefined?pass.gpuMs:pass.cpuMs;if(budget&&duration>=0&&duration/budget>passPressure){passPressure=duration/budget;bottleneck=pass.name;}}const pressure=Math.max(this.ema/this.frameBudgetMs,this.gpuEMA>0?this.gpuEMA/this.frameBudgetMs:0,passPressure);this.stats.frames++;this.stats.source=gpuMs>0?"gpu":"cpu";if(gpuMs>0)this.stats.gpuFrames++;else this.stats.cpuFallbackFrames++;this.stats.frameMs=this.ema;this.stats.gpuMs=this.gpuEMA;this.stats.pressure=pressure;this.stats.passPressure=passPressure;this.stats.lastBottleneck=bottleneck;if((this.stats.frames&15)===0)this.stats.p95Ms=this.percentile(.95);if(this.manual)return this;if(this.cooldown>0){this.cooldown--;return this;}if(pressure>this.degradeThreshold){this.overFrames++;this.underFrames=0;if(this.overFrames>=this.degradeFrames&&this.level>this.minLevel)this.setLevel(this.level-1,bottleneck?`pass-pressure:${bottleneck}`:"frame-pressure");}else if(pressure<this.upgradeThreshold&&this.percentile(.95)<this.frameBudgetMs*.85){this.underFrames++;this.overFrames=0;if(this.underFrames>=this.upgradeFrames&&this.level<this.maxLevel)this.setLevel(this.level+1,"frame-headroom");}else{this.overFrames=0;this.underFrames=0;}return this;}
+  sampleProfiler(profiler=this.profiler){if(!profiler||!profiler.history||!profiler.history.length)return this;const frame=profiler.history[profiler.history.length-1];if(frame.frame===this.lastProfilerFrame)return this;this.lastProfilerFrame=frame.frame;return this.sample({frameMs:frame.totalCpuMs,gpuMs:frame.source==="gpu"?frame.totalGpuMs:0,passes:frame.passes});}
+  setLevel(level,reason="manual"){level=Math.max(this.minLevel,Math.min(this.maxLevel,level|0));if(level===this.level)return this;const previous=this.level;this.level=level;this.cooldown=this.cooldownFrames;this.overFrames=0;this.underFrames=0;this.stats.changes++;if(level<previous)this.stats.downgrades++;else this.stats.upgrades++;this.apply(reason);if(this.onChange)this.onChange(this.current(),this.levels[previous],reason,this);return this;}forceLevel(level){this.manual=true;return this.setLevel(level,"manual-force");}releaseAuto(){this.manual=false;return this;}reset(){this.samples.fill(0);this.sampleCursor=this.sampleLength=0;this.ema=this.gpuEMA=0;this.overFrames=this.underFrames=this.cooldown=0;return this;}serialize(){return{version:1,level:this.level,manual:this.manual,targetFps:this.targetFps,passBudgets:{...this.passBudgets}};}restore(state={}){if(state.version!==undefined&&state.version!==1)throw new Error("Unsupported GPUFrameBudgetController state version");if(state.passBudgets)this.passBudgets={...state.passBudgets};this.manual=!!state.manual;if(state.level!==undefined)this.setLevel(state.level,"restore");return this;}report(){return{targetFps:this.targetFps,frameBudgetMs:this.frameBudgetMs,level:this.level,levelName:this.current().name,manual:this.manual,quality:{resolutionScale:this.current().resolutionScale,settings:Object.fromEntries(Object.entries(this.current().settings).map(([name,value])=>[name,{...value}]))},passBudgets:{...this.passBudgets},targets:Array.from(this.targets.keys()),timestampQueries:!!(this.profiler&&this.profiler._gpuTimers),stats:{...this.stats}};}dispose(){if(this.disposed)return this;this.disposed=true;this.targets.clear();this.profiler=null;this.onChange=null;return this;}
+}
+
+
 var zatya = 40;
 
 class ShaderDX {
@@ -20774,12 +20793,13 @@ class RadianceCascadeGI {
         this.intensity = options.intensity === undefined ? 1 : options.intensity;
         this.maxRadiance = options.maxRadiance || 65504;
         this.minimumDistanceSquared = options.minimumDistanceSquared || 0.01;
+        this.updateInterval = Math.max(1, options.updateInterval || 1);
         this.center = [0, 0, 0]; this.triangleCount = 0; this.triangleData = null; this.pipeline = null; this.disposed = false;
         const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
         this.triangleBuffer = this.device.createBuffer({ size: this.maxTriangles * 64, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
         this.uniformBuffers = Array.from({ length: this.cascadeCount }, () => this.device.createBuffer({ size: 48, usage: (B.UNIFORM || 64) | (B.COPY_DST || 8) }));
         this.textures = []; this.views = []; this.bindGroups = [];
-        this.stats = { frames: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
+        this.stats = { calls: 0, frames: 0, skipped: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
         this.createTextures();
     }
     assertAlive() { if (this.disposed) throw new Error("RadianceCascadeGI has been disposed"); }
@@ -20812,7 +20832,7 @@ class RadianceCascadeGI {
     ensurePipeline() { if (!this.pipeline) this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:radianceCascadeInjectWGSL}),entryPoint:"main"}}); }
     extent(cascade) { return this.baseExtent * Math.pow(this.extentScale, cascade); }
     encode(encoder) {
-        this.assertAlive(); this.ensurePipeline();
+        this.assertAlive(); this.stats.calls++; if ((this.stats.calls - 1) % Math.max(1, this.updateInterval | 0) !== 0) { this.stats.skipped++; return this; } this.ensurePipeline();
         for(let cascade=0;cascade<this.cascadeCount;cascade++){const extent=this.extent(cascade),data=new ArrayBuffer(48),f=new Float32Array(data),u=new Uint32Array(data);f[0]=this.center[0];f[1]=this.center[1];f[2]=this.center[2];f[3]=extent;f[4]=this.minimumDistanceSquared;f[5]=extent*2;f[6]=this.intensity;f[7]=this.maxRadiance;u[8]=this.resolution;u[9]=this.triangleCount;u[10]=cascade;this.device.queue.writeBuffer(this.uniformBuffers[cascade],0,data);if(!this.bindGroups[cascade])this.bindGroups[cascade]=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffers[cascade]}},{binding:1,resource:{buffer:this.triangleBuffer}},{binding:2,resource:this.views[cascade]}]});const pass=encoder.beginComputePass({label:`Radiance cascade ${cascade}`});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroups[cascade]);pass.dispatchWorkgroups(Math.ceil(this.resolution/4),Math.ceil(this.resolution/4),Math.ceil(this.resolution/4));pass.end();}
         this.stats.frames++;this.stats.voxelsUpdated+=this.cascadeCount*this.resolution*this.resolution*this.resolution;return this;
     }
@@ -57437,6 +57457,8 @@ FaoxomJs.DeviceLossManager = DeviceLossManager;
 
 FaoxomJs.FrameProfiler = FrameProfiler;
 
+FaoxomJs.GPUFrameBudgetController = GPUFrameBudgetController;
+
 FaoxomJs.WebXRAR = WebXRAR;
 
 FaoxomJs.TaskPool = TaskPool;
@@ -58100,6 +58122,8 @@ FAOXOM["SkinnedCrowd"] = SkinnedCrowd;
 FAOXOM["ResourceLedger"] = ResourceLedger;
 FAOXOM["DeviceLossManager"] = DeviceLossManager;
 FAOXOM["FrameProfiler"] = FrameProfiler;
+FAOXOM["GPUFrameBudgetController"] = GPUFrameBudgetController;
+FAOXOM["DEFAULT_GPU_QUALITY_LEVELS"] = DEFAULT_GPU_QUALITY_LEVELS;
 FAOXOM["ShaderDX"] = ShaderDX;
 FAOXOM["VelocityBuffer"] = VelocityBuffer;
 FAOXOM["MotionBlurPass"] = MotionBlurPass;
