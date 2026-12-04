@@ -518,13 +518,16 @@ export class GPUDrivenWorldPipeline {
   arena: GPUBufferArena;
   commandBuffer: any;
   visibleBuffer: any;
+  occlusionHistoryBuffer: any;
+  occlusionConfidenceFrames: number;
+  cameraCutThreshold: number;
   stats: Record<string, number>;
   hiz: any;
   occlusionBias: number;
   reverseDepth: boolean;
   subpixelThreshold: number;
   maxLODSteps: number;
-  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean; subpixelThreshold?: number; maxLODSteps?: number; quantizedCodec?: QuantizedVertexCodec });
+  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean; subpixelThreshold?: number; maxLODSteps?: number; occlusionConfidenceFrames?: number; cameraCutThreshold?: number; quantizedCodec?: QuantizedVertexCodec });
   registerGeometry(vertices: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number; nextLOD?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }): number;
   registerQuantizedGeometry(attributes: { positions: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number> }, indices: ArrayLike<number>, options?: any): number;
   registerQuantizedLODChain(levels: any[]): { root: number; levels: number[] };
@@ -533,7 +536,9 @@ export class GPUDrivenWorldPipeline {
   createMeshletInstances(meshletSet: Array<{ root: number }>, values?: any | ((meshlet: any, index: number) => any)): number[];
   createInstance(geometry: number, values?: any): number;
   setHiZ(hiz: any | null, options?: { bias?: number; reverseDepth?: boolean }): this;
+  resetOcclusionHistory(): this;
   encodeCull(encoder: any, camera: any): this;
+  encodeLateCull(encoder: any, camera: any, hiz?: any, options?: { bias?: number; reverseDepth?: boolean }): this;
   visibilityOutput(): { buffer: any; headerBytes: 256; recordStride: 16; fields: { objectId: 0; geometryId: 4; lodFactor: 8; flags: 12 } };
   recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): any;
   executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): this;

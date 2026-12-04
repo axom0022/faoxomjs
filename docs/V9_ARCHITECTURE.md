@@ -21,7 +21,7 @@ The initial v9 implementation adds:
 - `GPUDrivenWorldPipeline`, which connects the persistent SoA GPU scene to geometry records, compute frustum culling, indirect command generation, compact visible IDs, and cached render bundles.
 - Storage-buffer-compatible 32-bit object liveness data.
 - GPU-side world-space sphere culling with nonuniform-scale radius correction.
-- Previous-frame Hi-Z occlusion culling with projected sphere footprints, mip selection, five-tap conservative depth tests, configurable bias, standard-depth and reverse-depth comparisons, and dedicated visibility statistics.
+- Previous-frame Hi-Z occlusion culling with projected sphere footprints, mip selection, five-tap conservative depth tests, configurable bias, standard-depth and reverse-depth comparisons, per-object temporal confidence, automatic camera-cut resets, and optional late reculling against a refreshed hierarchy.
 - Meshlet-set registration and independently compacted visibility IDs.
 - GPU-selected LOD chains with per-level screen-space thresholds, bounded traversal, selected-geometry output, and continuous geomorph factors for compatible materials.
 - Configurable global and per-geometry sub-pixel rejection.
@@ -40,12 +40,11 @@ Virtual-texture cache compression is currently a lossless CPU-side page codec. P
 
 ## Planned renderer milestones
 
-1. Hi-Z temporal confidence and two-stage late-visibility refinement.
-2. GPU animation, skinning, morphing, and crowd pose evaluation.
-3. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
-4. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
-5. WebGPU timestamp-driven frame budgets and configurable quality policies.
-6. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+1. GPU animation, skinning, morphing, and crowd pose evaluation.
+2. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
+3. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
+4. WebGPU timestamp-driven frame budgets and configurable quality policies.
+5. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
 
 ## Broader v9 program
 
