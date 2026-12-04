@@ -132,6 +132,8 @@ export * from "./PersistentGPUScene.js";
 
 export * from "./GPUDrivenWorldPipeline.js";
 
+export * from "./GPUDrivenVisibilityBuffer.js";
+
 export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";

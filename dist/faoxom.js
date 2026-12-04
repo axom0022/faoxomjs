@@ -20148,6 +20148,7 @@ struct VisibilityRecord {
 };
 struct VisibilityOutput {
     counter: Counter,
+    padding: array<u32, 56>,
     records: array<VisibilityRecord>,
 };
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -20326,18 +20327,223 @@ class GPUDrivenWorldPipeline {
     setHiZ(hiz,options={}){this.assertAlive();this.hiz=hiz||null;this.hizView=hiz?(hiz.fullview||hiz.view||(hiz.texture&&hiz.texture.createView?hiz.texture.createView():null)):null;if(hiz&&!this.hizView)throw new Error("GPUDrivenWorldPipeline Hi-Z source requires a texture view");if(options.bias!==undefined)this.occlusionBias=Math.max(0,options.bias);if(options.reverseDepth!==undefined)this.reverseDepth=!!options.reverseDepth;this.bindGroup=null;return this;}
     assertAlive(){if(this.disposed)throw new Error("GPUDrivenWorldPipeline has been disposed");}
     destroy(name){if(this[name]&&this[name].destroy)this[name].destroy();this[name]=null;}
-    ensureCapacity(capacity){this.assertAlive();capacity=Math.max(1,capacity);if(capacity<=this.capacity)return this;let next=Math.max(16,this.capacity||16);while(next<capacity)next*=2;for(const name of ["commandBuffer","visibleBuffer","counterReadback"])this.destroy(name);const U=typeof GPUBufferUsage!=="undefined"?GPUBufferUsage:{};this.commandBuffer=this.device.createBuffer({size:next*20,usage:(U.INDIRECT||256)|(U.STORAGE||128)|(U.COPY_DST||8)});this.visibleBuffer=this.device.createBuffer({size:32+next*16,usage:(U.STORAGE||128)|(U.COPY_SRC||4)|(U.COPY_DST||8)});this.counterReadback=this.device.createBuffer({size:32,usage:(U.MAP_READ||1)|(U.COPY_DST||8)});if(!this.uniformBuffer)this.uniformBuffer=this.device.createBuffer({size:208,usage:(U.UNIFORM||64)|(U.COPY_DST||8)});this.capacity=next;this.bindGroup=null;this.bundle=null;return this;}
+    ensureCapacity(capacity){this.assertAlive();capacity=Math.max(1,capacity);if(capacity<=this.capacity)return this;let next=Math.max(16,this.capacity||16);while(next<capacity)next*=2;for(const name of ["commandBuffer","visibleBuffer","counterReadback"])this.destroy(name);const U=typeof GPUBufferUsage!=="undefined"?GPUBufferUsage:{};this.commandBuffer=this.device.createBuffer({size:next*20,usage:(U.INDIRECT||256)|(U.STORAGE||128)|(U.COPY_DST||8)});this.visibleBuffer=this.device.createBuffer({size:256+next*16,usage:(U.STORAGE||128)|(U.COPY_SRC||4)|(U.COPY_DST||8)});this.counterReadback=this.device.createBuffer({size:32,usage:(U.MAP_READ||1)|(U.COPY_DST||8)});if(!this.uniformBuffer)this.uniformBuffer=this.device.createBuffer({size:208,usage:(U.UNIFORM||64)|(U.COPY_DST||8)});this.capacity=next;this.bindGroup=null;this.bundle=null;return this;}
     ensurePipeline(){if(this.pipeline)return;this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuDrivenWorldCullWGSL}),entryPoint:"main"}});}
     planes(camera){const matrix=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse),e=matrix.elements,p=[e[3]+e[0],e[7]+e[4],e[11]+e[8],e[15]+e[12],e[3]-e[0],e[7]-e[4],e[11]-e[8],e[15]-e[12],e[3]+e[1],e[7]+e[5],e[11]+e[9],e[15]+e[13],e[3]-e[1],e[7]-e[5],e[11]-e[9],e[15]-e[13],e[2],e[6],e[10],e[14],e[3]-e[2],e[7]-e[6],e[11]-e[10],e[15]-e[14]];for(let n=0;n<6;n++){const o=n*4,l=Math.hypot(p[o],p[o+1],p[o+2])||1;for(let c=0;c<4;c++)this.uniformFloats[o+c]=p[o+c]/l;}this.uniformUints[24]=this.scene.count;this.uniformUints[25]=this.arena.records.length;this.uniformUints[26]=this.maxLODSteps;this.uniformUints[27]=(this.hizView?1:0)|(this.reverseDepth?2:0);this.uniformFloats.set(e,28);const width=this.hiz&&this.hiz.width||1,height=this.hiz&&this.hiz.height||1,levels=this.hiz&&this.hiz.levels||1;this.uniformFloats[44]=width;this.uniformFloats[45]=height;this.uniformFloats[46]=this.occlusionBias;this.uniformFloats[47]=Math.max(0,levels-1);this.uniformFloats[48]=this.subpixelThreshold;this.uniformFloats[49]=this.maxLODSteps;this.uniformFloats[50]=0;this.uniformFloats[51]=0;return this.uniformData;}
     ensureBindGroup(){this.ensurePipeline();this.ensureCapacity(this.scene.capacity);this.arena.upload();this.scene.upload();if(this.bindGroup)return;if(!this.fallbackHiZ){const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{};this.fallbackHiZ=this.device.createTexture({size:[1,1,1],format:"r32float",usage:(T.TEXTURE_BINDING||4)|(T.COPY_DST||2)});this.device.queue.writeTexture({texture:this.fallbackHiZ},new Float32Array([1]),{},[1,1,1]);}const alive=this.scene.gpubuffers.alive;if(alive&&alive.size%4!==0)throw new Error("PersistentGPUScene alive buffer must be 4-byte aligned");this.bindGroup=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:this.scene.gpubuffers.transforms}},{binding:2,resource:{buffer:this.scene.gpubuffers.bounds}},{binding:3,resource:{buffer:this.scene.gpubuffers.metadata}},{binding:4,resource:{buffer:this.scene.gpubuffers.alive}},{binding:5,resource:{buffer:this.arena.geometryBuffer}},{binding:6,resource:{buffer:this.commandBuffer}},{binding:7,resource:{buffer:this.visibleBuffer}},{binding:8,resource:this.hizView||this.fallbackHiZ.createView()}]});}
     encodeCull(encoder,camera){this.assertAlive();this.ensureBindGroup();this.device.queue.writeBuffer(this.uniformBuffer,0,this.planes(camera));encoder.clearBuffer(this.visibleBuffer,0,32);const pass=encoder.beginComputePass({label:"GPU-driven world culling"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroup);pass.dispatchWorkgroups(Math.ceil(this.scene.count/64));pass.end();this.stats.cullDispatches++;return this;}
-    visibilityOutput(){return{buffer:this.visibleBuffer,headerBytes:32,recordStride:16,fields:{objectId:0,geometryId:4,lodFactor:8,flags:12}};}
-    recordRenderBundle(descriptor,configure){this.assertAlive();this.ensureCapacity(this.scene.capacity);const signature=JSON.stringify(descriptor)+"|"+this.capacity+"|"+this.arena.records.length+"|"+this.scene.count;if(this.bundle&&signature===this.bundleSignature)return this.bundle;const encoder=this.device.createRenderBundleEncoder(descriptor);encoder.setVertexBuffer(0,this.arena.vertexBuffer);encoder.setIndexBuffer(this.arena.indexBuffer,"uint32");if(configure)configure(encoder,this);for(let id=1;id<this.scene.count;id++)encoder.drawIndexedIndirect(this.commandBuffer,id*20);this.bundle=encoder.finish({label:"GPU-driven world render bundle"});this.bundleSignature=signature;this.stats.bundleBuilds++;return this.bundle;}
-    executeBundle(pass,descriptor,configure){pass.executeBundles([this.recordRenderBundle(descriptor,configure)]);this.stats.bundleExecutions++;return this;}
+    visibilityOutput(){return{buffer:this.visibleBuffer,headerBytes:256,recordStride:16,fields:{objectId:0,geometryId:4,lodFactor:8,flags:12}};}
+    recordRenderBundle(descriptor,configure,cacheKey="default"){this.assertAlive();this.ensureCapacity(this.scene.capacity);const signature=cacheKey+"|"+JSON.stringify(descriptor)+"|"+this.capacity+"|"+this.arena.records.length+"|"+this.scene.count;if(this.bundle&&signature===this.bundleSignature)return this.bundle;const encoder=this.device.createRenderBundleEncoder(descriptor);encoder.setVertexBuffer(0,this.arena.vertexBuffer);encoder.setIndexBuffer(this.arena.indexBuffer,"uint32");if(configure)configure(encoder,this);for(let id=1;id<this.scene.count;id++)encoder.drawIndexedIndirect(this.commandBuffer,id*20);this.bundle=encoder.finish({label:"GPU-driven world render bundle"});this.bundleSignature=signature;this.stats.bundleBuilds++;return this.bundle;}
+    executeBundle(pass,descriptor,configure,cacheKey="default"){pass.executeBundles([this.recordRenderBundle(descriptor,configure,cacheKey)]);this.stats.bundleExecutions++;return this;}
     execute(camera,encodeRender){this.assertAlive();const encoder=this.device.createCommandEncoder({label:"GPU-driven world frame"});this.encodeCull(encoder,camera);if(encodeRender)encodeRender(encoder,this);this.device.queue.submit([encoder.finish()]);this.stats.frames++;return this;}
     async readStats(){this.assertAlive();const encoder=this.device.createCommandEncoder();encoder.copyBufferToBuffer(this.visibleBuffer,0,this.counterReadback,0,32);this.device.queue.submit([encoder.finish()]);await this.device.queue.onSubmittedWorkDone();await this.counterReadback.mapAsync(GPUMapMode.READ);const data=new Uint32Array(this.counterReadback.getMappedRange()).slice();this.counterReadback.unmap();this.stats.visible=data[0];this.stats.frustumCulled=data[1];this.stats.dead=data[2];this.stats.invalidGeometry=data[3];this.stats.occlusionCulled=data[4];this.stats.subpixelCulled=data[5];this.stats.lodTransitions=data[6];return{...this.stats};}
     report(){return{capacity:this.capacity,scene:this.scene.report(),arena:this.arena.report(),stats:{...this.stats},limitations:{multiDrawIndirect:"WebGPU does not expose portable multi-draw indirect; a cached render bundle records one indirect command per object without a per-frame JavaScript mesh loop.",occlusion:"Hi-Z culling uses the previous completed depth pyramid. Standard depth requires max reduction; reverse depth requires min reduction.",lod:"LOD chains select indexed geometry on the GPU. Compact visibleBuffer records expose objectId, geometryId, lodFactor, and flags; materials must consume lodFactor to blend vertex detail."}};}
     dispose(){if(this.disposed)return this;this.disposed=true;for(const name of ["uniformBuffer","commandBuffer","visibleBuffer","counterReadback"])this.destroy(name);if(this.ownsScene)this.scene.dispose();if(this.ownsArena)this.arena.dispose();if(this.fallbackHiZ&&this.fallbackHiZ.destroy)this.fallbackHiZ.destroy();this.fallbackHiZ=null;this.pipeline=this.bindGroup=this.bundle=null;return this;}
+}
+
+
+const gpuDrivenVisibilityWGSL = `
+struct Uniforms {
+    planes: array<vec4<f32>, 6>,
+    counts: vec4<u32>,
+    viewProjection: mat4x4<f32>,
+    occlusion: vec4<f32>,
+    lod: vec4<f32>,
+};
+struct Metadata { resources: vec4<u32>, state: vec4<u32> };
+struct GeometryRecord {
+    indexCount: u32,
+    firstIndex: u32,
+    baseVertex: i32,
+    flags: u32,
+    nextLod: u32,
+    lodThreshold: f32,
+    subpixelThreshold: f32,
+    meshletGroup: u32,
+};
+struct VisibilityRecord { objectId: u32, geometryId: u32, lodFactor: f32, flags: u32 };
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) @interpolate(flat) materialId: u32,
+    @location(1) @interpolate(flat) meshletId: u32,
+    @location(2) @interpolate(flat) objectId: u32,
+    @location(3) @interpolate(flat) geometryId: u32,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> transforms: array<mat4x4<f32>>;
+@group(0) @binding(2) var<storage, read> metadata: array<Metadata>;
+@group(0) @binding(3) var<storage, read> visibility: array<VisibilityRecord>;
+@group(0) @binding(4) var<storage, read> geometry: array<GeometryRecord>;
+
+@vertex
+fn vertexMain(@location(0) position: vec3<f32>, @builtin(instance_index) compactIndex: u32) -> VertexOutput {
+    let record = visibility[compactIndex];
+    let objectId = record.objectId;
+    let geometryId = record.geometryId;
+    var output: VertexOutput;
+    output.position = uniforms.viewProjection * transforms[objectId] * vec4<f32>(position, 1.0);
+    output.materialId = metadata[objectId].resources.y;
+    output.meshletId = geometry[geometryId].meshletGroup;
+    output.objectId = objectId;
+    output.geometryId = geometryId;
+    return output;
+}
+
+@fragment
+fn fragmentMain(input: VertexOutput) -> @location(0) vec4<u32> {
+    return vec4<u32>(input.materialId, input.meshletId, input.objectId, input.geometryId);
+}`;
+
+const gpuDrivenVisibilityShadeWGSL = `
+struct MaterialRecord { baseColor: vec4<f32>, emissiveRoughness: vec4<f32> };
+@group(0) @binding(0) var ids: texture_2d<u32>;
+@group(0) @binding(1) var<storage, read> materials: array<MaterialRecord>;
+@group(0) @binding(2) var outputTexture: texture_storage_2d<rgba16float, write>;
+
+fn diagnosticTint(meshletId: u32, objectId: u32) -> vec3<f32> {
+    let hash = f32((meshletId * 1664525u + objectId * 1013904223u) & 255u) / 255.0;
+    return vec3<f32>(0.92 + hash * 0.08, 0.94 + hash * 0.06, 1.0);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let dimensions = textureDimensions(outputTexture);
+    if (invocation.x >= dimensions.x || invocation.y >= dimensions.y) { return; }
+    let pixel = vec2<i32>(invocation.xy);
+    let visibility = textureLoad(ids, pixel, 0);
+    if (visibility.x == 0xffffffffu) {
+        textureStore(outputTexture, pixel, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+    let materialCount = arrayLength(&materials);
+    if (visibility.x >= materialCount) {
+        textureStore(outputTexture, pixel, vec4<f32>(1.0, 0.0, 1.0, 1.0));
+        return;
+    }
+    let material = materials[visibility.x];
+    let color = material.baseColor.rgb * diagnosticTint(visibility.y, visibility.z) + material.emissiveRoughness.rgb;
+    textureStore(outputTexture, pixel, vec4<f32>(color, material.baseColor.a));
+}`;
+
+class GPUDrivenVisibilityBuffer {
+    constructor(world, options = {}) {
+        if (!world || !world.device || !world.arena || !world.scene) throw new Error("GPUDrivenVisibilityBuffer requires a GPUDrivenWorldPipeline");
+        this.world = world;
+        this.device = world.device;
+        this.width = 0;
+        this.height = 0;
+        this.colorFormat = options.colorFormat || "rgba32uint";
+        this.outputFormat = options.outputFormat || "rgba16float";
+        this.depthFormat = options.depthFormat || "depth24plus";
+        this.reverseDepth = options.reverseDepth === undefined ? world.reverseDepth : !!options.reverseDepth;
+        this.visibilityTexture = null;
+        this.visibilityView = null;
+        this.depthTexture = null;
+        this.depthView = null;
+        this.outputTexture = null;
+        this.outputView = null;
+        this.materialBuffer = null;
+        this.materialCapacity = 0;
+        this.materialCount = 0;
+        this.visibilityPipeline = null;
+        this.shadePipeline = null;
+        this.visibilityBindGroup = null;
+        this.visibilityResources = null;
+        this.shadeBindGroup = null;
+        this.disposed = false;
+        this.stats = { frames: 0, visibilityPasses: 0, shadePasses: 0, materialUploads: 0, uploadedBytes: 0 };
+        this.setMaterials(options.materials || [{ baseColor: [1, 1, 1, 1], emissive: [0, 0, 0], roughness: 1 }]);
+        if (options.width || options.height) this.resize(options.width || 1, options.height || 1);
+    }
+    assertAlive() { if (this.disposed) throw new Error("GPUDrivenVisibilityBuffer has been disposed"); }
+    textureUsage() { const T = typeof GPUTextureUsage !== "undefined" ? GPUTextureUsage : {}; return T; }
+    bufferUsage() { const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {}; return B; }
+    destroyTexture(name) { if (this[name] && this[name].destroy) this[name].destroy(); this[name] = null; }
+    resize(width, height) {
+        this.assertAlive();
+        width = Math.max(1, Math.floor(width || 1)); height = Math.max(1, Math.floor(height || 1));
+        if (width === this.width && height === this.height && this.visibilityTexture) return this;
+        this.width = width; this.height = height;
+        for (const name of ["visibilityTexture", "depthTexture", "outputTexture"]) this.destroyTexture(name);
+        const T = this.textureUsage();
+        this.visibilityTexture = this.device.createTexture({ size: [width, height, 1], format: this.colorFormat, usage: (T.RENDER_ATTACHMENT || 16) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) });
+        this.visibilityView = this.visibilityTexture.createView();
+        this.depthTexture = this.device.createTexture({ size: [width, height, 1], format: this.depthFormat, usage: (T.RENDER_ATTACHMENT || 16) | (T.TEXTURE_BINDING || 4) });
+        this.depthView = this.depthTexture.createView();
+        this.outputTexture = this.device.createTexture({ size: [width, height, 1], format: this.outputFormat, usage: (T.STORAGE_BINDING || 8) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) });
+        this.outputView = this.outputTexture.createView();
+        this.shadeBindGroup = null;
+        return this;
+    }
+    setMaterials(materials) {
+        this.assertAlive();
+        materials = Array.isArray(materials) && materials.length ? materials : [{ baseColor: [1, 1, 1, 1] }];
+        let capacity = Math.max(1, this.materialCapacity || 1); while (capacity < materials.length) capacity *= 2;
+        const B = this.bufferUsage();
+        if (!this.materialBuffer || capacity !== this.materialCapacity) {
+            if (this.materialBuffer && this.materialBuffer.destroy) this.materialBuffer.destroy();
+            this.materialBuffer = this.device.createBuffer({ size: capacity * 32, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
+            this.materialCapacity = capacity;
+            this.shadeBindGroup = null;
+        }
+        const data = new Float32Array(materials.length * 8);
+        for (let index = 0; index < materials.length; index++) {
+            const material = materials[index] || {}, base = material.baseColor || material.color || [1, 1, 1, 1], emissive = material.emissive || [0, 0, 0], offset = index * 8;
+            data[offset] = base[0] ?? 1; data[offset + 1] = base[1] ?? 1; data[offset + 2] = base[2] ?? 1; data[offset + 3] = base[3] ?? material.opacity ?? 1;
+            data[offset + 4] = emissive[0] || 0; data[offset + 5] = emissive[1] || 0; data[offset + 6] = emissive[2] || 0; data[offset + 7] = material.roughness ?? 1;
+        }
+        this.device.queue.writeBuffer(this.materialBuffer, 0, data);
+        this.materialCount = materials.length; this.shadeBindGroup = null; this.stats.materialUploads++; this.stats.uploadedBytes += data.byteLength;
+        return this;
+    }
+    ensurePipelines() {
+        this.assertAlive();
+        if (!this.visibilityPipeline) this.visibilityPipeline = this.device.createRenderPipeline({
+            layout: "auto",
+            vertex: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }] },
+            fragment: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityWGSL }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
+            primitive: { topology: "triangle-list", cullMode: "back" },
+            depthStencil: { format: this.depthFormat, depthWriteEnabled: true, depthCompare: this.reverseDepth ? "greater" : "less" }
+        });
+        if (!this.shadePipeline) this.shadePipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityShadeWGSL }), entryPoint: "main" } });
+    }
+    ensureBindGroups() {
+        this.assertAlive(); this.world.ensureBindGroup(); this.ensurePipelines();
+        const resources = [this.world.uniformBuffer, this.world.scene.gpubuffers.transforms, this.world.scene.gpubuffers.metadata, this.world.visibleBuffer, this.world.arena.geometryBuffer];
+        if (!this.visibilityResources || resources.some((resource, index) => resource !== this.visibilityResources[index])) { this.visibilityResources = resources; this.visibilityBindGroup = null; }
+        if (!this.visibilityBindGroup) this.visibilityBindGroup = this.device.createBindGroup({ layout: this.visibilityPipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: { buffer: this.world.uniformBuffer } }, { binding: 1, resource: { buffer: this.world.scene.gpubuffers.transforms } },
+            { binding: 2, resource: { buffer: this.world.scene.gpubuffers.metadata } }, { binding: 3, resource: { buffer: this.world.visibleBuffer, offset: 256, size: this.world.capacity * 16 } },
+            { binding: 4, resource: { buffer: this.world.arena.geometryBuffer } }
+        ] });
+        if (!this.shadeBindGroup) this.shadeBindGroup = this.device.createBindGroup({ layout: this.shadePipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: this.visibilityView }, { binding: 1, resource: { buffer: this.materialBuffer, size: this.materialCount * 32 } }, { binding: 2, resource: this.outputView }
+        ] });
+    }
+    encodeVisibility(encoder, options = {}) {
+        this.assertAlive(); if (!this.visibilityView || !this.depthView) throw new Error("GPUDrivenVisibilityBuffer.resize must be called before encoding");
+        this.ensureBindGroups();
+        const pass = encoder.beginRenderPass({ label: "GPU-driven visibility buffer", colorAttachments: [{ view: options.visibilityView || this.visibilityView, clearValue: { r: 4294967295, g: 4294967295, b: 4294967295, a: 4294967295 }, loadOp: options.loadOp || "clear", storeOp: "store" }], depthStencilAttachment: { view: options.depthView || this.depthView, depthClearValue: this.reverseDepth ? 0 : 1, depthLoadOp: options.depthLoadOp || "clear", depthStoreOp: "store" } });
+        this.world.executeBundle(pass, { label: "GPU-driven visibility bundle", colorFormats: [this.colorFormat], depthStencilFormat: this.depthFormat }, render => { render.setPipeline(this.visibilityPipeline); render.setBindGroup(0, this.visibilityBindGroup); }, "visibility");
+        pass.end(); this.stats.visibilityPasses++; return this;
+    }
+    encodeShade(encoder) {
+        this.assertAlive(); this.ensureBindGroups();
+        const pass = encoder.beginComputePass({ label: "GPU-driven visibility shading" }); pass.setPipeline(this.shadePipeline); pass.setBindGroup(0, this.shadeBindGroup); pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8)); pass.end();
+        this.stats.shadePasses++; return this;
+    }
+    execute(camera, options = {}) {
+        this.assertAlive(); const encoder = this.device.createCommandEncoder({ label: "GPU-driven visibility frame" }); this.world.encodeCull(encoder, camera); this.encodeVisibility(encoder, options); this.encodeShade(encoder); this.device.queue.submit([encoder.finish()]); this.world.stats.frames++; this.stats.frames++; return this;
+    }
+    bindings() { return { visibility: this.visibilityView, depth: this.depthView, shaded: this.outputView, materials: this.materialBuffer, compactVisibility: this.world.visibleBuffer }; }
+    report() { return { width: this.width, height: this.height, colorFormat: this.colorFormat, outputFormat: this.outputFormat, depthFormat: this.depthFormat, materials: this.materialCount, stats: { ...this.stats }, ids: { material: "r", meshlet: "g", instance: "b", geometry: "a", clear: 4294967295 } }; }
+    dispose() {
+        if (this.disposed) return this; this.disposed = true;
+        for (const name of ["visibilityTexture", "depthTexture", "outputTexture"]) this.destroyTexture(name);
+        if (this.materialBuffer && this.materialBuffer.destroy) this.materialBuffer.destroy(); this.materialBuffer = null;
+        this.visibilityView = this.depthView = this.outputView = null; this.visibilityPipeline = this.shadePipeline = this.visibilityBindGroup = this.visibilityResources = this.shadeBindGroup = null;
+        return this;
+    }
 }
 
 
@@ -56684,6 +56890,8 @@ FaoxomJs.GPUBufferArena = GPUBufferArena;
 
 FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
 
+FaoxomJs.GPUDrivenVisibilityBuffer = GPUDrivenVisibilityBuffer;
+
 FaoxomJs.BindlessMaterialTable = BindlessMaterialTable;
 
 FaoxomJs.TextureHandleHeap = TextureHandleHeap;
@@ -57413,6 +57621,9 @@ FAOXOM["PersistentGPUScene"] = PersistentGPUScene;
 FAOXOM["GPUBufferArena"] = GPUBufferArena;
 FAOXOM["GPUDrivenWorldPipeline"] = GPUDrivenWorldPipeline;
 FAOXOM["gpuDrivenWorldCullWGSL"] = gpuDrivenWorldCullWGSL;
+FAOXOM["GPUDrivenVisibilityBuffer"] = GPUDrivenVisibilityBuffer;
+FAOXOM["gpuDrivenVisibilityWGSL"] = gpuDrivenVisibilityWGSL;
+FAOXOM["gpuDrivenVisibilityShadeWGSL"] = gpuDrivenVisibilityShadeWGSL;
 FAOXOM["BindlessMaterialTable"] = BindlessMaterialTable;
 FAOXOM["TextureHandleHeap"] = TextureHandleHeap;
 FAOXOM["VirtualGeometryGPUHierarchy"] = VirtualGeometryGPUHierarchy;

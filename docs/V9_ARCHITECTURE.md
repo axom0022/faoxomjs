@@ -25,6 +25,8 @@ The initial v9 implementation adds:
 - Meshlet-set registration and independently compacted visibility IDs.
 - GPU-selected LOD chains with per-level screen-space thresholds, bounded traversal, selected-geometry output, and continuous geomorph factors for compatible materials.
 - Configurable global and per-geometry sub-pixel rejection.
+- An integer visibility buffer carrying material, meshlet, instance, and selected-geometry IDs.
+- Compute-based material resolve into an HDR `rgba16float` target, with a GPU material table and explicit resource bindings for later lighting stages.
 - One cached render bundle execution per frame, avoiding a per-frame JavaScript mesh loop.
 - Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation, including a real occlusion rejection test.
 
@@ -35,8 +37,7 @@ WebGPU also does not support persistent mapped buffers in the same way as native
 ## Planned renderer milestones
 
 1. Hi-Z temporal confidence and two-stage late-visibility refinement.
-2. Visibility-buffer shading with material, meshlet, and instance IDs.
-3. Virtual texture page tables and compressed tile residency.
+2. Virtual texture page tables and compressed tile residency.
 5. Quantized vertex formats with shader decode.
 6. GPU animation, skinning, morphing, and crowd pose evaluation.
 7. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.

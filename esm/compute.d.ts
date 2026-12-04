@@ -514,14 +514,42 @@ export class GPUDrivenWorldPipeline {
   createInstance(geometry: number, values?: any): number;
   setHiZ(hiz: any | null, options?: { bias?: number; reverseDepth?: boolean }): this;
   encodeCull(encoder: any, camera: any): this;
-  visibilityOutput(): { buffer: any; headerBytes: 32; recordStride: 16; fields: { objectId: 0; geometryId: 4; lodFactor: 8; flags: 12 } };
-  recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): any;
-  executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;
+  visibilityOutput(): { buffer: any; headerBytes: 256; recordStride: 16; fields: { objectId: 0; geometryId: 4; lodFactor: 8; flags: 12 } };
+  recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): any;
+  executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): this;
   execute(camera: any, encodeRender?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;
   readStats(): Promise<Record<string, number>>;
   report(): any;
   dispose(): this;
 }
+
+export class GPUDrivenVisibilityBuffer {
+  world: GPUDrivenWorldPipeline;
+  device: any;
+  width: number;
+  height: number;
+  visibilityTexture: any;
+  visibilityView: any;
+  depthTexture: any;
+  depthView: any;
+  outputTexture: any;
+  outputView: any;
+  materialBuffer: any;
+  materialCount: number;
+  stats: Record<string, number>;
+  constructor(world: GPUDrivenWorldPipeline, options?: { width?: number; height?: number; colorFormat?: string; outputFormat?: string; depthFormat?: string; reverseDepth?: boolean; materials?: Array<{ baseColor?: ArrayLike<number>; color?: ArrayLike<number>; emissive?: ArrayLike<number>; roughness?: number; opacity?: number }> });
+  resize(width: number, height: number): this;
+  setMaterials(materials: Array<{ baseColor?: ArrayLike<number>; color?: ArrayLike<number>; emissive?: ArrayLike<number>; roughness?: number; opacity?: number }>): this;
+  encodeVisibility(encoder: any, options?: { visibilityView?: any; depthView?: any; loadOp?: string; depthLoadOp?: string }): this;
+  encodeShade(encoder: any): this;
+  execute(camera: any, options?: any): this;
+  bindings(): { visibility: any; depth: any; shaded: any; materials: any; compactVisibility: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuDrivenVisibilityWGSL: string;
+export const gpuDrivenVisibilityShadeWGSL: string;
 
 export class TextureHandleHeap {
   pageSize: number;
