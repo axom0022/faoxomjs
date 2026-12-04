@@ -6,7 +6,7 @@ import { MeshletSet, MegaGeometry, FXOMVGS, PCGRandom, PCGNoise, PCGTerrain, PCG
 
 import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, EffectComposer, FXAAPass, FXOMDGIAR, FrameGraph, GBufferTarget, GPUCompute, GPUComputePass, GPUCullingPipeline, GPUIndirectDrawBuffer, GPURayQuery, GPURTShadows, GPURTReflections, GPUMeshletCuller, VirtualGeometryVisibilityPipeline, VirtualGeometryGPUHierarchy, VirtualShadowMap, TemporalSuperResolution, FoveatedQualityRegions, AdaptiveHybridReflections, ReSTIRDirectLighting, HybridDiffuseGI, SpatiotemporalGIDenoiser, AdvancedLightingPipeline, RayQueryLightingBridge, AdvancedLightingQualityController, AdvancedLightingFrameGraph, ClusteredLighting, GPUDrivenPipeline, GTAOPass, HBAOPass, HiZBuffer, HiZOcclusion, OcclusionCuller, Pass, PostProcessPass, PostProcessingComposer, ProgressiveBloomPass, RenderPass, RenderTarget, SSAOPass, SSGIPass, SSRPass, ScreenSpaceReflectionsPass, SunBeam, TAAPass, VignettePass, VolumetricPass, WebGLRenderTarget, WebGLRenderer, WebGPUBloomPass, WebGPUCompute, WebGPUFXAAPass, WebGPUPostProcessPass, WebGPUPostProcessingComposer, WebGPURenderer, WebGPUResourceManager, WebGPUToneMappingPass, OITRenderer, FroxelLighting, AtmosphereRenderer, GaussianSplatRenderer, FFTOcean, GPUParticles, SkinnedCrowd, ResourceLedger, DeviceLossManager, FrameProfiler, PersistentGPUScene, GPUBufferArena, GPUDrivenWorldPipeline, GPUDrivenVisibilityBuffer, BindlessMaterialTable, TextureHandleHeap, CausalFrameGraph } from "../renderers/index.js";
 
-import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VTSurface, VTShadowBaker } from "../textures/index.js";
+import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VirtualTexturePageCodec, GPUVirtualTextureResidency, VTSurface, VTShadowBaker } from "../textures/index.js";
 
 import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshManager, NetcodeSession, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WorldStreamer } from "../extras/index.js";
 
@@ -209,6 +209,10 @@ FaoxomJs.TextureStreamer = TextureStreamer;
 FaoxomJs.VirtualTexture = VirtualTexture;
 
 FaoxomJs.VTStreamer = VTStreamer;
+
+FaoxomJs.VirtualTexturePageCodec = VirtualTexturePageCodec;
+
+FaoxomJs.GPUVirtualTextureResidency = GPUVirtualTextureResidency;
 
 FaoxomJs.VTSurface = VTSurface;
 

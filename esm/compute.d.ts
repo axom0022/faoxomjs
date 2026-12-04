@@ -551,6 +551,37 @@ export class GPUDrivenVisibilityBuffer {
 export const gpuDrivenVisibilityWGSL: string;
 export const gpuDrivenVisibilityShadeWGSL: string;
 
+export class VirtualTexturePageCodec {
+  maxOutputBytes: number;
+  constructor(options?: { maxOutputBytes?: number });
+  encode(value: ArrayBufferView | ArrayBuffer): Uint8Array;
+  decode(value: ArrayBufferView | ArrayBuffer): Uint8Array;
+}
+
+export class GPUVirtualTextureResidency {
+  device: any;
+  virtualTexture: any;
+  streamer: any;
+  codec: VirtualTexturePageCodec;
+  feedbackBuffer: any;
+  cacheBudgetBytes: number;
+  cacheBytes: number;
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { virtualTexture?: any; codec?: VirtualTexturePageCodec; provider?: (page: any) => any | Promise<any>; pageSize?: number; tiles?: number; virtualSize?: number; format?: string; layers?: number; type?: string; residentPages?: number; maxInflight?: number; pinLowMips?: number; cacheBudgetBytes?: number; maxOutputBytes?: number });
+  cachePage(page: { mip: number; layer?: number; px: number; py: number }, bytes: ArrayBufferView | ArrayBuffer, options?: { encoded?: boolean; rawBytes?: number; pinned?: boolean }): string;
+  requestPage(mip: number, layer: number, px: number, py: number, priority?: number): boolean;
+  encodeRequests(encoder: any, pageIds: ArrayLike<number>, options?: { clear?: boolean }): this;
+  readFeedback(process?: boolean): Promise<Uint32Array>;
+  update(): Promise<this>;
+  feedbackWGSL(group?: number, binding?: number, name?: string): string;
+  sampleWGSL(options?: { table?: string; atlas?: string; sampler?: string; feedback?: string }): string;
+  bindings(): { pageTable: any; atlas: any; tableSampler: any; atlasSampler: any; feedback: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuVirtualTextureFeedbackWGSL: string;
+
 export class TextureHandleHeap {
   pageSize: number;
   maxPages: number;

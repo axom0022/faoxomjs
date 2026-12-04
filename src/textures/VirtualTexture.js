@@ -177,7 +177,7 @@ class VirtualTexture {
         var zavkc = this.pageSize * this.pageSize * this.bytesPerPixel;
         var zavkd = zavkb;
         if (!zavkd) return this;
-        if (zavkd instanceof ImageData) zavkd = new Uint8Array(zavkd.data.buffer ? zavkd.data.buffer.slice(zavkd.data.byteOffset, zavkd.data.byteOffset + zavkd.data.byteLength) : zavkd.data);
+        if (typeof ImageData !== "undefined" && zavkd instanceof ImageData) zavkd = new Uint8Array(zavkd.data.buffer ? zavkd.data.buffer.slice(zavkd.data.byteOffset, zavkd.data.byteOffset + zavkd.data.byteLength) : zavkd.data);
         if (zavkd.byteLength < zavkc) {
             var zavke = new Uint8Array(zavkc);
             zavke.set(new Uint8Array(zavkd.buffer || zavkd, zavkd.byteOffset || 0, Math.min(zavkd.byteLength || zavkd.length, zavkc)));

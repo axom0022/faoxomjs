@@ -32,6 +32,8 @@ export * from "./VirtualTexture.js";
 
 export * from "./VTStreamer.js";
 
+export * from "./GPUVirtualTextureResidency.js";
+
 export * from "./VTSurface.js";
 
 export * from "./VTShadowBaker.js";
