@@ -498,9 +498,13 @@ export class GPUDrivenWorldPipeline {
   commandBuffer: any;
   visibleBuffer: any;
   stats: Record<string, number>;
-  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number });
+  hiz: any;
+  occlusionBias: number;
+  reverseDepth: boolean;
+  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean });
   registerGeometry(vertices: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number }): number;
   createInstance(geometry: number, values?: any): number;
+  setHiZ(hiz: any | null, options?: { bias?: number; reverseDepth?: boolean }): this;
   encodeCull(encoder: any, camera: any): this;
   recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): any;
   executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;

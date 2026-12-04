@@ -10,7 +10,9 @@ try{
   const outside=pipeline.createInstance(geometry,{bounds:[1000,0,0,1]});
   const removed=pipeline.createInstance(geometry,{bounds:[0,0,0,1]});pipeline.scene.remove(removed);
   const camera=new PerspectiveCamera(60,1,.1,100);camera.position.z=5;camera.updateMatrixWorld(false);camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-  pipeline.execute(camera);await device.queue.onSubmittedWorkDone();const stats=await pipeline.readStats();
-  window.__GPU_DRIVEN_RESULT__={pass:stats.visible===1&&stats.frustumCulled===1&&stats.dead>=2&&stats.invalidGeometry===0,inside,outside,removed,stats,report:pipeline.report(),errors:[]};pipeline.dispose();
+  pipeline.execute(camera);await device.queue.onSubmittedWorkDone();const frustumStats=await pipeline.readStats();
+  const hizTexture=device.createTexture({size:[1,1,1],format:"r32float",mipLevelCount:1,usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});device.queue.writeTexture({texture:hizTexture},new Float32Array([0.1]),{},[1,1,1]);pipeline.setHiZ({fullview:hizTexture.createView(),width:1,height:1,levels:1},{bias:0.001});
+  pipeline.execute(camera);await device.queue.onSubmittedWorkDone();const occlusionStats=await pipeline.readStats();
+  window.__GPU_DRIVEN_RESULT__={pass:frustumStats.visible===1&&frustumStats.frustumCulled===1&&frustumStats.dead>=2&&frustumStats.invalidGeometry===0&&occlusionStats.visible===0&&occlusionStats.occlusionCulled===1,inside,outside,removed,frustumStats,occlusionStats,report:pipeline.report(),errors:[]};pipeline.dispose();hizTexture.destroy();
 }catch(error){window.__GPU_DRIVEN_RESULT__.errors.push(error.stack||String(error));}
 </script>

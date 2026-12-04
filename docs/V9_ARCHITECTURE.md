@@ -21,8 +21,9 @@ The initial v9 implementation adds:
 - `GPUDrivenWorldPipeline`, which connects the persistent SoA GPU scene to geometry records, compute frustum culling, indirect command generation, compact visible IDs, and cached render bundles.
 - Storage-buffer-compatible 32-bit object liveness data.
 - GPU-side world-space sphere culling with nonuniform-scale radius correction.
+- Previous-frame Hi-Z occlusion culling with projected sphere footprints, mip selection, five-tap conservative depth tests, configurable bias, standard-depth and reverse-depth comparisons, and dedicated visibility statistics.
 - One cached render bundle execution per frame, avoiding a per-frame JavaScript mesh loop.
-- Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation.
+- Deterministic mock-device tests and live Chromium/SwiftShader WebGPU validation, including a real occlusion rejection test.
 
 Portable WebGPU currently does not expose multi-draw indirect. FaoxomJS therefore records one `drawIndexedIndirect` command per object into a cached render bundle. The application executes the bundle once per pass, but the bundle still contains multiple indirect GPU commands. Claims of one hardware draw for arbitrary unique geometry would be inaccurate.
 
@@ -30,7 +31,7 @@ WebGPU also does not support persistent mapped buffers in the same way as native
 
 ## Planned renderer milestones
 
-1. Hi-Z reprojection and two-stage occlusion culling.
+1. Hi-Z temporal confidence and two-stage late-visibility refinement.
 2. Meshlet compaction, continuous LOD, and sub-pixel rejection.
 3. Visibility-buffer shading with material and instance IDs.
 4. Virtual texture page tables and compressed tile residency.
