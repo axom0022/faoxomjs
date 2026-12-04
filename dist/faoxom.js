@@ -28954,6 +28954,16 @@ class NetcodeSession {
 }
 
 
+const OFFSCREEN_COMMANDS=Object.freeze({FRAME:1,RESIZE:2,CAMERA:3,POINTER:4,QUALITY:5,STOP:255});
+class SharedCommandChannel{
+ constructor(options={}){if(typeof SharedArrayBuffer!=="undefined"&&options instanceof SharedArrayBuffer)options={buffer:options};this.capacity=Math.max(2,options.capacity||64);this.wordsPerSlot=Math.max(8,options.wordsPerSlot||16);const headerWords=16,bytes=(headerWords+this.capacity*this.wordsPerSlot)*4;if(options.buffer){this.buffer=options.buffer;this.header=new Int32Array(this.buffer,0,headerWords);this.capacity=Atomics.load(this.header,6);this.wordsPerSlot=Atomics.load(this.header,7);}else{if(typeof SharedArrayBuffer==="undefined")throw new Error("SharedCommandChannel requires SharedArrayBuffer and cross-origin isolation");this.buffer=new SharedArrayBuffer(bytes);this.header=new Int32Array(this.buffer,0,headerWords);Atomics.store(this.header,6,this.capacity);Atomics.store(this.header,7,this.wordsPerSlot);}this.words=new Int32Array(this.buffer);this.floats=new Float32Array(this.buffer);this.headerWords=headerWords;this.disposed=false;this.stats={sent:0,received:0,dropped:0,acknowledged:0};}
+ send(opcode,values=[],flags=0){if(this.disposed||Atomics.load(this.header,3))return false;const write=Atomics.load(this.header,0),read=Atomics.load(this.header,1);if(write-read>=this.capacity){Atomics.add(this.header,2,1);this.stats.dropped++;return false;}const sequence=Atomics.add(this.header,4,1)+1,slot=write%this.capacity,base=this.headerWords+slot*this.wordsPerSlot,count=Math.min(values.length,this.wordsPerSlot-4);this.words[base]=opcode|0;this.words[base+1]=sequence;this.words[base+2]=flags|0;this.words[base+3]=count;for(let index=0;index<count;index++)this.floats[base+4+index]=Number(values[index])||0;Atomics.store(this.header,0,write+1);Atomics.notify(this.header,0);this.stats.sent++;return sequence;}
+ receive(){if(this.disposed)return null;const read=Atomics.load(this.header,1),write=Atomics.load(this.header,0);if(read>=write)return null;const slot=read%this.capacity,base=this.headerWords+slot*this.wordsPerSlot,count=Math.min(this.words[base+3],this.wordsPerSlot-4),values=new Float32Array(count);for(let index=0;index<count;index++)values[index]=this.floats[base+4+index];const command={opcode:this.words[base],sequence:this.words[base+1],flags:this.words[base+2],values};Atomics.store(this.header,1,read+1);Atomics.notify(this.header,1);this.stats.received++;return command;}
+ drain(handler,limit=this.capacity){let count=0,command;while(count<limit&&(command=this.receive())){handler(command);this.acknowledge(command.sequence);count++;}return count;}
+ acknowledge(sequence){Atomics.store(this.header,5,sequence|0);Atomics.notify(this.header,5);this.stats.acknowledged++;return this;}acknowledged(){return Atomics.load(this.header,5);}async waitForAck(sequence,timeout=1000){if(this.acknowledged()>=sequence)return true;const start=Date.now();while(Date.now()-start<timeout){const current=this.acknowledged();if(current>=sequence)return true;if(typeof Atomics.waitAsync==="function"){const result=Atomics.waitAsync(this.header,5,current,Math.min(50,timeout-(Date.now()-start)));if(result.async)await result.value;}else await new Promise(resolve=>setTimeout(resolve,1));}return this.acknowledged()>=sequence;}
+ pending(){return Math.max(0,Atomics.load(this.header,0)-Atomics.load(this.header,1));}close(){if(this.disposed)return this;Atomics.store(this.header,3,1);Atomics.notify(this.header,0);return this;}report(){return{capacity:this.capacity,wordsPerSlot:this.wordsPerSlot,pending:this.pending(),closed:!!Atomics.load(this.header,3),sharedBytes:this.buffer.byteLength,atomic:{write:Atomics.load(this.header,0),read:Atomics.load(this.header,1),dropped:Atomics.load(this.header,2),acknowledged:this.acknowledged()},stats:{...this.stats}};}dispose(){if(this.disposed)return this;this.close();this.disposed=true;return this;}
+}
+
 class OffscreenEngine {
     constructor(zaiea) {
         zaiea = zaiea || {};
@@ -28975,6 +28985,12 @@ class OffscreenEngine {
         this._waiters = [];
         this._transferred = false;
         this._terminated = false;
+        this.sharedCommands = zaiea.sharedCommands !== false;
+        this.commandCapacity = Math.max(8, zaiea.commandCapacity || 64);
+        this.commandChannel = null;
+        this.commandMode = "postMessage";
+        this.stats.sharedCommands = 0;
+        this.stats.commandFallbacks = 0;
     }
     on(zaiea, zaieb) {
         if (typeof zaieb !== "function") return this;
@@ -29041,7 +29057,9 @@ class OffscreenEngine {
                 zaieb.lastDraws = zaiec.draws;
                 zaieb.stats.renders++;
             }
+            if (zaiec.type === "frame") { zaieb.lastDraws = zaiec.draws; zaieb.stats.renders++; }
             if (zaiec.type === "loaded") zaieb.stats.loaded++;
+            if (zaiec.type === "shared-commands") zaieb.stats.workerSharedCommands = zaiec.total;
             if (zaiec.type === "error") zaieb.emit("error", zaiec.message, zaiec.command);
             zaieb._resolveWaiters(zaiec);
             zaieb.emit(zaiec.type, zaiec);
@@ -29050,13 +29068,16 @@ class OffscreenEngine {
             zaieb.emit("error", zaiea && zaiea.message ? zaiea.message : "worker error", "worker");
         };
         var zaiec = this._waitFor("ready");
+        var zaied = null;
+        if (this.sharedCommands && typeof SharedArrayBuffer !== "undefined" && (typeof crossOriginIsolated === "undefined" || crossOriginIsolated)) { try { this.commandChannel = new SharedCommandChannel({ capacity: this.commandCapacity }); this.commandMode = "shared"; zaied = this.commandChannel.buffer; } catch (zaiea) { this.commandChannel = null; } }
         this.worker.postMessage({
             type: "init",
             canvas: zaiea,
             width: this.width,
             height: this.height,
             background: this.background,
-            fov: this.fov
+            fov: this.fov,
+            commandBuffer: zaied
         }, [ zaiea ]);
         await zaiec;
         this.ready = true;
@@ -29083,12 +29104,13 @@ class OffscreenEngine {
     setCamera(zaiea) {
         if (!this.ready) throw new Error("OffscreenEngine not initialized");
         zaiea = zaiea || {};
-        this.worker.postMessage({
+        var zaieb = zaiea.position || [ 0, 0, 5 ], zaiec = zaiea.target || [ 0, 0, 0 ], zaied = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.CAMERA, [ zaiea.fov || this.fov, zaieb[0], zaieb[1], zaieb[2], zaiec[0], zaiec[1], zaiec[2] ]);
+        if (zaied) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "camera",
             fov: zaiea.fov,
             position: zaiea.position,
             target: zaiea.target
-        });
+        }); }
         return this;
     }
     async render() {
@@ -29123,11 +29145,12 @@ class OffscreenEngine {
         if (!this.ready) return this;
         this.width = Math.max(1, Math.floor(zaiea || this.width));
         this.height = Math.max(1, Math.floor(zaieb || this.height));
-        this.worker.postMessage({
+        var zaiec = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.RESIZE, [ this.width, this.height ]);
+        if (zaiec) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "resize",
             width: this.width,
             height: this.height
-        });
+        }); }
         return this;
     }
     async ping() {
@@ -29145,9 +29168,10 @@ class OffscreenEngine {
         var zaiea = this;
         var zaieb = function() {
             if (!zaiea._loopActive || zaiea._terminated) return;
-            zaiea.worker.postMessage({
+            var zaiec = zaiea.commandChannel && zaiea.commandChannel.send(OFFSCREEN_COMMANDS.FRAME, [ typeof performance !== "undefined" && performance.now ? performance.now() : Date.now() ]);
+            if (zaiec) zaiea.stats.sharedCommands++; else { zaiea.stats.commandFallbacks++; zaiea.worker.postMessage({
                 type: "render"
-            });
+            }); }
             zaiea._frameHandle = requestAnimationFrame(zaieb);
         };
         this._frameHandle = requestAnimationFrame(zaieb);
@@ -29159,11 +29183,14 @@ class OffscreenEngine {
         this._frameHandle = undefined;
         return this;
     }
+    report() { return { ready: this.ready, width: this.width, height: this.height, commandMode: this.commandMode, commandChannel: this.commandChannel ? this.commandChannel.report() : null, stats: Object.assign({}, this.stats) }; }
     terminate() {
         this.stop();
         this._terminated = true;
+        if (this.commandChannel) this.commandChannel.dispose();
         if (this.worker) this.worker.terminate();
         this.worker = null;
+        this.commandChannel = null;
         this.ready = false;
         return this;
     }
@@ -57237,6 +57264,10 @@ FaoxomJs.SharedCounter = SharedCounter;
 
 FaoxomJs.SharedRingBuffer = SharedRingBuffer;
 
+FaoxomJs.SharedCommandChannel = SharedCommandChannel;
+
+FaoxomJs.OFFSCREEN_COMMANDS = OFFSCREEN_COMMANDS;
+
 FaoxomJs.SpeedhackDetector = SpeedhackDetector;
 
 FaoxomJs.TrustedInput = TrustedInput;
@@ -58287,6 +58318,8 @@ FAOXOM["HeadlessRenderer"] = HeadlessRenderer;
 FAOXOM["IntegrityVM"] = IntegrityVM;
 FAOXOM["FixedSimulation"] = FixedSimulation;
 FAOXOM["NetcodeSession"] = NetcodeSession;
+FAOXOM["SharedCommandChannel"] = SharedCommandChannel;
+FAOXOM["OFFSCREEN_COMMANDS"] = OFFSCREEN_COMMANDS;
 FAOXOM["OffscreenEngine"] = OffscreenEngine;
 FAOXOM["PerfGovernor"] = PerfGovernor;
 FAOXOM["PhysicsDebugRenderer"] = PhysicsDebugRenderer;

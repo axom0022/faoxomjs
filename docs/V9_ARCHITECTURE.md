@@ -75,9 +75,21 @@ The fourth v9 renderer milestone connects the existing `FrameProfiler` timestamp
 
 Quality changes remain policy decisions, not performance guarantees. Timestamp availability and period are device dependent. CPU fallback data is identified separately, and default quality levels only affect registered targets.
 
-## Planned renderer milestones
+## Milestone 5: worker-hosted rendering commands
 
-1. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+The fifth v9 renderer milestone extends the existing `OffscreenEngine` and module worker path with:
+
+- `SharedCommandChannel`, a fixed-slot single-producer, single-consumer command queue backed by `SharedArrayBuffer` and atomic write, read, drop, sequence, and acknowledgement counters.
+- Typed commands for frame requests, resize, camera state, pointer state, quality changes, and shutdown.
+- Shared camera, resize, and animation-loop commands in `OffscreenEngine`, with automatic `postMessage` fallback when shared memory is unavailable, isolation is missing, or the queue is full.
+- Worker-side command draining in `faoxom-worker.js`, while preserving the existing load, deterministic render, PNG, ping, and disposal protocol.
+- Queue pressure and acknowledgement reports, idempotent closure, namespace exports, TypeScript declarations, deterministic tests, and live cross-origin-isolated Chromium validation using a transferred `OffscreenCanvas`.
+
+`SharedArrayBuffer` requires cross-origin isolation through compatible COOP and COEP headers. The channel transports fixed-size numeric command records and is designed for one producer and one consumer. Assets and large variable-size payloads continue to use transferable messages. Worker rendering support remains subject to browser `OffscreenCanvas` and graphics-backend capabilities.
+
+## Renderer foundation status
+
+The initial GPU-driven renderer sequence is complete through worker hosting. Subsequent renderer work is selected from the broader v9 tracks and must pass the same API, fallback, validation, and documentation gates.
 
 ## Broader v9 program
 

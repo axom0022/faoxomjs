@@ -175,6 +175,7 @@ export * from "./DecalProjector.js";
 export * from "./CrossOrigin.js";
 
 export * from "./SharedRingBuffer.js";
+export * from "./SharedCommandChannel.js";
 
 export * from "./NetcodeSession.js";
 

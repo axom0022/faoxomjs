@@ -448,6 +448,26 @@ export class TaskPool {
   terminate(): this;
 }
 
+export const OFFSCREEN_COMMANDS: Readonly<{ FRAME: 1; RESIZE: 2; CAMERA: 3; POINTER: 4; QUALITY: 5; STOP: 255 }>;
+
+export class SharedCommandChannel {
+  buffer: SharedArrayBuffer;
+  capacity: number;
+  wordsPerSlot: number;
+  stats: { sent: number; received: number; dropped: number; acknowledged: number };
+  constructor(options?: { buffer?: SharedArrayBuffer; capacity?: number; wordsPerSlot?: number } | SharedArrayBuffer);
+  send(opcode: number, values?: ArrayLike<number>, flags?: number): number | false;
+  receive(): { opcode: number; sequence: number; flags: number; values: Float32Array } | null;
+  drain(handler: (command: { opcode: number; sequence: number; flags: number; values: Float32Array }) => void, limit?: number): number;
+  acknowledge(sequence: number): this;
+  acknowledged(): number;
+  waitForAck(sequence: number, timeout?: number): Promise<boolean>;
+  pending(): number;
+  close(): this;
+  report(): any;
+  dispose(): this;
+}
+
 export class OffscreenEngine {
   canvas: HTMLCanvasElement | null;
   workerUrl: string | null;
@@ -464,6 +484,8 @@ export class OffscreenEngine {
     height?: number;
     background?: number;
     fov?: number;
+    sharedCommands?: boolean;
+    commandCapacity?: number;
   });
   on(event: string, callback: (payload: any) => void): this;
   init(): Promise<this>;
@@ -475,5 +497,6 @@ export class OffscreenEngine {
   ping(): Promise<number>;
   start(): this;
   stop(): this;
+  report(): any;
   terminate(): this;
 }
