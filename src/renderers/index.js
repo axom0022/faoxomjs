@@ -136,6 +136,8 @@ export * from "./QuantizedVertexCodec.js";
 
 export * from "./GPUDrivenVisibilityBuffer.js";
 
+export * from "./GPUAnimationPipeline.js";
+
 export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";

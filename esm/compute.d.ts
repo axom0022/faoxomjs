@@ -548,6 +548,32 @@ export class GPUDrivenWorldPipeline {
   dispose(): this;
 }
 
+export class GPUAnimationPipeline {
+  device: any;
+  maxInstances: number;
+  vertexCount: number;
+  jointCount: number;
+  paletteCount: number;
+  instanceCount: number;
+  currentPositionBuffer: any;
+  previousPositionBuffer: any;
+  normalBuffer: any;
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxInstances?: number });
+  setMesh(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; joints: ArrayLike<number>; weights: ArrayLike<number>; morph?: ArrayLike<number>; morphPositions?: ArrayLike<number> }): this;
+  setPalettes(palettes: Array<ArrayLike<number> | { matrices: ArrayLike<number> }>): this;
+  addInstance(values?: { paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }): number;
+  updateInstance(id: number, values?: any): this;
+  encode(encoder: any): this;
+  execute(): this;
+  readPositions(instance?: number, previous?: boolean): Promise<Float32Array>;
+  bindings(): { currentPositions: any; previousPositions: any; normals: any; vertexCount: number; instanceCount: number };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuAnimationSkinningWGSL: string;
+
 export class GPUDrivenVisibilityBuffer {
   world: GPUDrivenWorldPipeline;
   device: any;
