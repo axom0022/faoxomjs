@@ -41,12 +41,22 @@ Virtual-texture cache compression is currently a lossless CPU-side page codec. P
 
 GPU animation currently consumes final skin-matrix palettes and evaluates palette interpolation, morphing, and skinning on the GPU. Skeleton hierarchy solving, clip decompression, inverse kinematics, and animation-graph decisions remain separate animation-system work.
 
+## Milestone 2: indirect lighting and layered materials
+
+The second v9 renderer milestone adds:
+
+- `RadianceCascadeGI`, with one camera-relative, snapped `rgba16float` 3D volume per cascade, bounded emissive-triangle uploads, compute injection, explicit texture bindings, generated WGSL sampling, and a screen-space diffuse fallback resolve. The resolved view can be supplied to `HybridDiffuseGI` as `rayFallbackView`.
+- `SparseVoxelOctreeReflections`, with a CPU-built flattened sparse voxel octree, GPU node traversal, an `rgba16float` reflection output, and direct compatibility with `AdaptiveHybridReflections.rayFallbackView`.
+- `LayeredPhysicalMaterialTable`, with up to four normalized weighted layers per material and generated WGSL that resolves base color, roughness, metalness, transmission, IOR, clearcoat, clearcoat roughness, sheen, iridescence, anisotropy, opacity, and emissive intensity.
+- Statistics, readable bindings, idempotent disposal, renderer and namespace exports, TypeScript declarations, mock-device coverage, and live Chromium WebGPU readback validation.
+
+The current radiance volumes store diffuse RGB radiance. They do not yet propagate radiance between voxels and do not store directional lobes. The SVO is rebuilt on the CPU and uses fixed-step traversal. It does not yet provide dynamic GPU voxelization or cone tracing. Layered physical properties are weighted parameter blends; spectral thin-film interference, layered normal compositing, and energy compensation remain future renderer integrations.
+
 ## Planned renderer milestones
 
-1. Radiance cascades, emissive mesh sampling, SVO fallback reflections, and layered physical materials.
-2. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
-3. WebGPU timestamp-driven frame budgets and configurable quality policies.
-4. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
+1. Temporal reconstruction, optical flow, and frame-generation research with artifact gates.
+2. WebGPU timestamp-driven frame budgets and configurable quality policies.
+3. Worker and OffscreenCanvas hosting with SharedArrayBuffer command channels.
 
 ## Broader v9 program
 

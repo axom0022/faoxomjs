@@ -138,6 +138,10 @@ export * from "./GPUDrivenVisibilityBuffer.js";
 
 export * from "./GPUAnimationPipeline.js";
 
+export * from "./RadianceCascadeGI.js";
+export * from "./SparseVoxelOctreeReflections.js";
+export * from "./LayeredPhysicalMaterialTable.js";
+
 export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";

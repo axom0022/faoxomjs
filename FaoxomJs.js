@@ -20715,6 +20715,147 @@ class GPUAnimationPipeline {
 }
 
 
+const radianceCascadeInjectWGSL = `
+struct Uniforms {
+    centerExtent: vec4<f32>,
+    settings: vec4<f32>,
+    counts: vec4<u32>,
+};
+struct EmissiveTriangle {
+    v0Area: vec4<f32>,
+    v1: vec4<f32>,
+    v2: vec4<f32>,
+    radiance: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> triangles: array<EmissiveTriangle>;
+@group(0) @binding(2) var outputVolume: texture_storage_3d<rgba16float, write>;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let resolution = uniforms.counts.x;
+    if (any(invocation >= vec3<u32>(resolution))) { return; }
+    let local = (vec3<f32>(invocation) + 0.5) / f32(resolution) * 2.0 - 1.0;
+    let world = uniforms.centerExtent.xyz + local * uniforms.centerExtent.w;
+    var result = vec3<f32>(0.0);
+    for (var index = 0u; index < uniforms.counts.y; index++) {
+        let triangle = triangles[index];
+        let centroid = (triangle.v0Area.xyz + triangle.v1.xyz + triangle.v2.xyz) / 3.0;
+        let edgeA = triangle.v1.xyz - triangle.v0Area.xyz;
+        let edgeB = triangle.v2.xyz - triangle.v0Area.xyz;
+        let normal = normalize(cross(edgeA, edgeB));
+        let delta = world - centroid;
+        let distanceSquared = max(dot(delta, delta), uniforms.settings.x);
+        let direction = delta * inverseSqrt(distanceSquared);
+        let facing = select(max(dot(normal, direction), 0.0), abs(dot(normal, direction)), triangle.radiance.w < 0.0);
+        let intensity = abs(triangle.radiance.w);
+        let rangeWeight = max(0.0, 1.0 - sqrt(distanceSquared) / max(uniforms.settings.y, 0.0001));
+        result += triangle.radiance.rgb * intensity * triangle.v0Area.w * facing * rangeWeight / distanceSquared;
+    }
+    result = min(result * uniforms.settings.z, vec3<f32>(uniforms.settings.w));
+    textureStore(outputVolume, vec3<i32>(invocation), vec4<f32>(result, 1.0));
+}`;
+
+class RadianceCascadeGI {
+    constructor(deviceOrRenderer, options = {}) {
+        this.device = deviceOrRenderer && deviceOrRenderer.device ? deviceOrRenderer.device : deviceOrRenderer;
+        if (!this.device) throw new Error("RadianceCascadeGI requires a WebGPU device or renderer");
+        this.cascadeCount = Math.max(1, Math.min(4, options.cascadeCount || 3));
+        this.resolution = Math.max(4, Math.min(64, options.resolution || 16));
+        this.baseExtent = Math.max(0.01, options.baseExtent || 8);
+        this.extentScale = Math.max(1.25, options.extentScale || 4);
+        this.maxTriangles = Math.max(1, options.maxTriangles || 256);
+        this.intensity = options.intensity === undefined ? 1 : options.intensity;
+        this.maxRadiance = options.maxRadiance || 65504;
+        this.minimumDistanceSquared = options.minimumDistanceSquared || 0.01;
+        this.center = [0, 0, 0]; this.triangleCount = 0; this.triangleData = null; this.pipeline = null; this.disposed = false;
+        const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
+        this.triangleBuffer = this.device.createBuffer({ size: this.maxTriangles * 64, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
+        this.uniformBuffers = Array.from({ length: this.cascadeCount }, () => this.device.createBuffer({ size: 48, usage: (B.UNIFORM || 64) | (B.COPY_DST || 8) }));
+        this.textures = []; this.views = []; this.bindGroups = [];
+        this.stats = { frames: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
+        this.createTextures();
+    }
+    assertAlive() { if (this.disposed) throw new Error("RadianceCascadeGI has been disposed"); }
+    createTextures() {
+        const T = typeof GPUTextureUsage !== "undefined" ? GPUTextureUsage : {};
+        for (const texture of this.textures) if (texture && texture.destroy) texture.destroy();
+        this.textures = []; this.views = [];
+        for (let cascade = 0; cascade < this.cascadeCount; cascade++) { const texture = this.device.createTexture({ size: [this.resolution, this.resolution, this.resolution], dimension: "3d", format: "rgba16float", usage: (T.STORAGE_BINDING || 8) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) }); this.textures.push(texture); this.views.push(texture.createView({ dimension: "3d" })); }
+        this.bindGroups = [];
+    }
+    configure(center) {
+        this.assertAlive(); const source = center && center.x !== undefined ? [center.x, center.y, center.z] : center || [0, 0, 0], cell = this.baseExtent * 2 / this.resolution;
+        this.center = source.map(value => Math.round(Number(value || 0) / cell) * cell); return this;
+    }
+    uploadEmissiveMeshes(meshes) {
+        this.assertAlive(); const records = [];
+        for (const mesh of meshes || []) {
+            const positions = mesh.positions || mesh.position || (mesh.geometry && mesh.geometry.positions), indices = mesh.indices || (mesh.geometry && mesh.geometry.indices), colorValue = mesh.emissive || mesh.color || [1, 1, 1], color = colorValue.r !== undefined ? [colorValue.r, colorValue.g, colorValue.b] : colorValue, intensity = (mesh.intensity === undefined ? 1 : mesh.intensity) * (mesh.twoSided === false ? 1 : -1);
+            if (!positions || !indices) continue;
+            for (let triangle = 0; triangle + 2 < indices.length && records.length < this.maxTriangles; triangle += 3) {
+                const vertices = [indices[triangle], indices[triangle + 1], indices[triangle + 2]].map(index => [positions[index*3], positions[index*3+1], positions[index*3+2]]);
+                const ax=vertices[1][0]-vertices[0][0],ay=vertices[1][1]-vertices[0][1],az=vertices[1][2]-vertices[0][2],bx=vertices[2][0]-vertices[0][0],by=vertices[2][1]-vertices[0][1],bz=vertices[2][2]-vertices[0][2],cx=ay*bz-az*by,cy=az*bx-ax*bz,cz=ax*by-ay*bx,area=Math.hypot(cx,cy,cz)*0.5;
+                if (area > 0) records.push({ vertices, area, color, intensity });
+            }
+        }
+        const data = new Float32Array(Math.max(16, records.length * 16));
+        for (let index=0;index<records.length;index++){const record=records[index],offset=index*16;data.set(record.vertices[0],offset);data[offset+3]=record.area;data.set(record.vertices[1],offset+4);data.set(record.vertices[2],offset+8);data.set(record.color,offset+12);data[offset+15]=record.intensity;}
+        this.triangleCount=records.length;this.triangleData=data;if(records.length)this.device.queue.writeBuffer(this.triangleBuffer,0,data.subarray(0,records.length*16));this.stats.triangles=records.length;this.stats.uploads++;this.stats.uploadedBytes+=records.length*64;return this;
+    }
+    ensurePipeline() { if (!this.pipeline) this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:radianceCascadeInjectWGSL}),entryPoint:"main"}}); }
+    extent(cascade) { return this.baseExtent * Math.pow(this.extentScale, cascade); }
+    encode(encoder) {
+        this.assertAlive(); this.ensurePipeline();
+        for(let cascade=0;cascade<this.cascadeCount;cascade++){const extent=this.extent(cascade),data=new ArrayBuffer(48),f=new Float32Array(data),u=new Uint32Array(data);f[0]=this.center[0];f[1]=this.center[1];f[2]=this.center[2];f[3]=extent;f[4]=this.minimumDistanceSquared;f[5]=extent*2;f[6]=this.intensity;f[7]=this.maxRadiance;u[8]=this.resolution;u[9]=this.triangleCount;u[10]=cascade;this.device.queue.writeBuffer(this.uniformBuffers[cascade],0,data);if(!this.bindGroups[cascade])this.bindGroups[cascade]=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffers[cascade]}},{binding:1,resource:{buffer:this.triangleBuffer}},{binding:2,resource:this.views[cascade]}]});const pass=encoder.beginComputePass({label:`Radiance cascade ${cascade}`});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroups[cascade]);pass.dispatchWorkgroups(Math.ceil(this.resolution/4),Math.ceil(this.resolution/4),Math.ceil(this.resolution/4));pass.end();}
+        this.stats.frames++;this.stats.voxelsUpdated+=this.cascadeCount*this.resolution*this.resolution*this.resolution;return this;
+    }
+    execute(){const encoder=this.device.createCommandEncoder({label:"Radiance cascades"});this.encode(encoder);this.device.queue.submit([encoder.finish()]);return this;}
+    sampleWGSL(group=0,firstBinding=0,name="sampleRadianceCascade") {
+        const declarations=this.views.map((_,index)=>`@group(${group}) @binding(${firstBinding+index}) var radianceCascade${index}: texture_3d<f32>;`).join(" ");
+        const branches=this.views.map((_,index)=>`if (distanceToCenter <= ${this.extent(index).toFixed(8)}) { let uvw = (world - vec3<f32>(${this.center.join(",")})) / ${(this.extent(index)*2).toFixed(8)} + 0.5; return textureSampleLevel(radianceCascade${index}, radianceCascadeSampler, clamp(uvw, vec3<f32>(0.0), vec3<f32>(1.0)), 0.0).rgb; }`).join(" ");
+        return `${declarations} @group(${group}) @binding(${firstBinding+this.cascadeCount}) var radianceCascadeSampler: sampler; fn ${name}(world: vec3<f32>) -> vec3<f32> { let distanceToCenter = length(world - vec3<f32>(${this.center.join(",")})); ${branches} return vec3<f32>(0.0); }`;
+    }
+    screenWGSL() { const declarations=this.views.map((_,index)=>`@group(0) @binding(${2+index}) var cascade${index}: texture_3d<f32>;`).join(" "), branches=this.views.map((_,index)=>`if(distanceToCenter<=uniforms.extents[${index}]){let uvw=(world-uniforms.center.xyz)/(uniforms.extents[${index}]*2.0)+0.5;radiance=textureSampleLevel(cascade${index},linearSampler,clamp(uvw,vec3<f32>(0.0),vec3<f32>(1.0)),0.0).rgb;break;}`).join(" "); return `struct ScreenUniforms { inverseViewProjection: mat4x4<f32>, center: vec4<f32>, extents: vec4<f32>, dimensions: vec4<u32> }; @group(0) @binding(0) var<uniform> uniforms: ScreenUniforms; @group(0) @binding(1) var depthTexture: texture_depth_2d; ${declarations} @group(0) @binding(${2+this.cascadeCount}) var linearSampler: sampler; @group(0) @binding(${3+this.cascadeCount}) var outputTexture: texture_storage_2d<rgba16float,write>; @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id: vec3<u32>){if(id.x>=uniforms.dimensions.x||id.y>=uniforms.dimensions.y){return;}let depth=textureLoad(depthTexture,vec2<i32>(id.xy),0);if(depth>=0.999999){textureStore(outputTexture,vec2<i32>(id.xy),vec4<f32>(0.0));return;}let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(uniforms.dimensions.xy);let clip=vec4<f32>(uv.x*2.0-1.0,1.0-uv.y*2.0,depth,1.0);let projected=uniforms.inverseViewProjection*clip;let world=projected.xyz/projected.w;let distanceToCenter=length(world-uniforms.center.xyz);var radiance=vec3<f32>(0.0);loop{${branches}break;}textureStore(outputTexture,vec2<i32>(id.xy),vec4<f32>(radiance,1.0));}`; }
+    resizeScreen(width,height){width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.screenTexture&&this.screenWidth===width&&this.screenHeight===height)return this;if(this.screenTexture)this.screenTexture.destroy();const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{};this.screenTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:(T.STORAGE_BINDING||8)|(T.TEXTURE_BINDING||4)|(T.COPY_SRC||1)});this.screenView=this.screenTexture.createView();this.screenWidth=width;this.screenHeight=height;return this;}
+    encodeScreen(encoder,inputs,camera,options={}){this.assertAlive();if(!inputs.depthView)throw new Error("RadianceCascadeGI screen resolve requires depthView");this.resizeScreen(options.width||inputs.width,options.height||inputs.height);if(!this.screenPipeline){this.screenPipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:this.screenWGSL()}),entryPoint:"main"}});this.screenUniform=this.device.createBuffer({size:112,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.screenSampler=this.device.createSampler({magFilter:"linear",minFilter:"linear"});}const inverse=(new Matrix4).multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(),data=new ArrayBuffer(112),f=new Float32Array(data),u=new Uint32Array(data);f.set(inverse.elements,0);f.set([...this.center,0],16);for(let index=0;index<this.cascadeCount;index++)f[20+index]=this.extent(index);u[24]=this.screenWidth;u[25]=this.screenHeight;this.device.queue.writeBuffer(this.screenUniform,0,data);const entries=[{binding:0,resource:{buffer:this.screenUniform}},{binding:1,resource:inputs.depthView},...this.views.map((view,index)=>({binding:2+index,resource:view})),{binding:2+this.cascadeCount,resource:this.screenSampler},{binding:3+this.cascadeCount,resource:this.screenView}],bind=this.device.createBindGroup({layout:this.screenPipeline.getBindGroupLayout(0),entries}),pass=encoder.beginComputePass({label:"radiance cascade screen fallback"});pass.setPipeline(this.screenPipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.screenWidth/8),Math.ceil(this.screenHeight/8));pass.end();this.stats.screenResolves=(this.stats.screenResolves||0)+1;return this;}
+    bindings(){return{cascades:this.views,textures:this.textures,center:[...this.center],extents:Array.from({length:this.cascadeCount},(_,index)=>this.extent(index)),diffuseFallbackView:this.screenView,diffuseFallbackTexture:this.screenTexture};}
+    report(){return{center:[...this.center],cascadeCount:this.cascadeCount,resolution:this.resolution,screenWidth:this.screenWidth||0,screenHeight:this.screenHeight||0,extents:Array.from({length:this.cascadeCount},(_,index)=>this.extent(index)),stats:{...this.stats},limitations:{directionality:"Current cascades store diffuse scalar RGB radiance. Directional lobes and propagation are future extensions."}};}
+    dispose(){if(this.disposed)return this;this.disposed=true;for(const buffer of [this.triangleBuffer,...this.uniformBuffers])if(buffer&&buffer.destroy)buffer.destroy();for(const texture of [...this.textures,this.screenTexture])if(texture&&texture.destroy)texture.destroy();if(this.screenUniform&&this.screenUniform.destroy)this.screenUniform.destroy();this.pipeline=this.screenPipeline=this.screenView=null;this.bindGroups=[];return this;}
+}
+
+
+const sparseVoxelReflectionWGSL = `
+struct Uniforms { inverseViewProjection: mat4x4<f32>, camera: vec4<f32>, boundsMin: vec4<f32>, boundsMax: vec4<f32>, dimensions: vec4<u32>, settings: vec4<f32> };
+struct Node { children0: vec4<u32>, children1: vec4<u32>, color: vec4<f32> };
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> nodes: array<Node>;
+@group(0) @binding(2) var depthTexture: texture_depth_2d;
+@group(0) @binding(3) var normalRoughness: texture_2d<f32>;
+@group(0) @binding(4) var outputTexture: texture_storage_2d<rgba16float, write>;
+fn child(node: Node, index: u32) -> u32 { if (index < 4u) { return node.children0[index]; } return node.children1[index - 4u]; }
+fn worldPosition(pixel: vec2<u32>, depth: f32) -> vec3<f32> { let uv=(vec2<f32>(pixel)+0.5)/vec2<f32>(uniforms.dimensions.xy); let clip=vec4<f32>(uv.x*2.0-1.0,1.0-uv.y*2.0,depth,1.0); let world=uniforms.inverseViewProjection*clip; return world.xyz/world.w; }
+fn sampleTree(world: vec3<f32>) -> vec4<f32> { let size=uniforms.boundsMax.xyz-uniforms.boundsMin.xyz; var local=(world-uniforms.boundsMin.xyz)/size; if(any(local<vec3<f32>(0.0))||any(local>=vec3<f32>(1.0))){return vec4<f32>(0.0);} var index=0u; for(var level=0u;level<12u;level++){if(level>=uniforms.dimensions.z){break;} let octant=select(0u,1u,local.x>=0.5)+select(0u,2u,local.y>=0.5)+select(0u,4u,local.z>=0.5); let next=child(nodes[index],octant); if(next==0xffffffffu){return vec4<f32>(0.0);} index=next; local=fract(local*2.0);} return nodes[index].color; }
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){ if(id.x>=uniforms.dimensions.x||id.y>=uniforms.dimensions.y){return;} let pixel=id.xy;let depth=textureLoad(depthTexture,vec2<i32>(pixel),0);if(depth>=0.999999){textureStore(outputTexture,vec2<i32>(pixel),vec4<f32>(0.0));return;}let material=textureLoad(normalRoughness,vec2<i32>(pixel),0);let normal=normalize(material.xyz*2.0-1.0);let world=worldPosition(pixel,depth);let direction=reflect(normalize(world-uniforms.camera.xyz),normal);var distance=uniforms.settings.x;var result=vec4<f32>(0.0);for(var step=0u;step<96u;step++){if(step>=uniforms.dimensions.w){break;}let sample=sampleTree(world+normal*0.01+direction*distance);if(sample.a>0.0){result=vec4<f32>(sample.rgb,sample.a*(1.0-material.w));break;}distance+=uniforms.settings.x*(1.0+f32(step)*uniforms.settings.y);}textureStore(outputTexture,vec2<i32>(pixel),result);}`;
+
+class SparseVoxelOctreeReflections {
+  constructor(deviceOrRenderer, options={}) { this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("SparseVoxelOctreeReflections requires a WebGPU device or renderer");this.maxNodes=options.maxNodes||65536;this.maxSteps=Math.min(96,options.maxSteps||48);this.stepSize=options.stepSize||0.1;this.stepGrowth=options.stepGrowth===undefined?.05:options.stepGrowth;this.boundsMin=[-1,-1,-1];this.boundsMax=[1,1,1];this.levels=1;this.nodeCount=1;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:144,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.nodeBuffer=this.device.createBuffer({size:this.maxNodes*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.stats={uploads:0,uploadedBytes:0,nodes:1,voxels:0,frames:0,pixels:0,maxSteps:this.maxSteps}; }
+  build(voxels, options={}) { this.assertAlive();this.levels=Math.max(1,Math.min(12,options.levels||6));this.boundsMin=[...(options.boundsMin||[-1,-1,-1])];this.boundsMax=[...(options.boundsMax||[1,1,1])];const root={children:new Map(),color:[0,0,0,0]};let accepted=0;for(const voxel of voxels||[]){let x=Math.max(0,Math.min((1<<this.levels)-1,voxel.x|0)),y=Math.max(0,Math.min((1<<this.levels)-1,voxel.y|0)),z=Math.max(0,Math.min((1<<this.levels)-1,voxel.z|0)),node=root;for(let level=this.levels-1;level>=0;level--){const octant=((x>>level)&1)|(((y>>level)&1)<<1)|(((z>>level)&1)<<2);if(!node.children.has(octant))node.children.set(octant,{children:new Map(),color:[0,0,0,0]});node=node.children.get(octant);}const c=voxel.color||[1,1,1,1];node.color=[c[0]||0,c[1]||0,c[2]||0,c[3]===undefined?1:c[3]];accepted++;}const nodes=[];const flatten=node=>{if(nodes.length>=this.maxNodes)throw new Error("Sparse voxel octree exceeds maxNodes");const index=nodes.length;nodes.push({node,children:new Uint32Array(8).fill(0xffffffff)});for(const [octant,childNode] of node.children){const childIndex=flatten(childNode);nodes[index].children[octant]=childIndex;}return index;};flatten(root);const data=new ArrayBuffer(Math.max(48,nodes.length*48)),u=new Uint32Array(data),f=new Float32Array(data);nodes.forEach((entry,index)=>{u.set(entry.children,index*12);f.set(entry.node.color,index*12+8);});this.device.queue.writeBuffer(this.nodeBuffer,0,data,0,nodes.length*48);this.nodeCount=nodes.length;this.stats.nodes=nodes.length;this.stats.voxels=accepted;this.stats.uploads++;this.stats.uploadedBytes+=nodes.length*48;return this; }
+  resize(width,height){width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.outputTexture&&width===this.width&&height===this.height)return this;if(this.outputTexture)this.outputTexture.destroy();this.outputTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC});this.outputView=this.outputTexture.createView();this.width=width;this.height=height;return this;}
+  ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:sparseVoxelReflectionWGSL}),entryPoint:"main"}});}
+  encode(encoder,inputs,camera,options={}){this.assertAlive();if(!inputs.depthView||!inputs.normalRoughnessView)throw new Error("SparseVoxelOctreeReflections requires depth and normal-roughness views");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const inverse=(new Matrix4).multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(),data=new ArrayBuffer(144),f=new Float32Array(data),u=new Uint32Array(data);f.set(inverse.elements,0);f.set([camera.position.x,camera.position.y,camera.position.z,0],16);f.set([...this.boundsMin,0],20);f.set([...this.boundsMax,0],24);u[28]=this.width;u[29]=this.height;u[30]=this.levels;u[31]=this.maxSteps;f[32]=this.stepSize;f[33]=this.stepGrowth;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:this.nodeBuffer}},{binding:2,resource:inputs.depthView},{binding:3,resource:inputs.normalRoughnessView},{binding:4,resource:this.outputView}]});const pass=encoder.beginComputePass({label:"sparse voxel octree reflection fallback"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;return this;}
+  execute(inputs,camera,options){const encoder=this.device.createCommandEncoder({label:"SVO reflections"});this.encode(encoder,inputs,camera,options);this.device.queue.submit([encoder.finish()]);return this;}
+  bindings(){return{reflectionView:this.outputView,reflectionTexture:this.outputTexture,nodeBuffer:this.nodeBuffer};} report(){return{width:this.width,height:this.height,levels:this.levels,boundsMin:[...this.boundsMin],boundsMax:[...this.boundsMax],stats:{...this.stats},limitations:{representation:"CPU-built flattened sparse voxel octree with fixed-step GPU traversal. Dynamic incremental voxelization and cone tracing are not implemented."}};} assertAlive(){if(this.disposed)throw new Error("SparseVoxelOctreeReflections has been disposed");} dispose(){if(this.disposed)return this;this.disposed=true;for(const resource of [this.uniformBuffer,this.nodeBuffer,this.outputTexture])if(resource&&resource.destroy)resource.destroy();this.pipeline=this.outputView=null;return this;}
+}
+
+class LayeredPhysicalMaterialTable {
+  constructor(deviceOrRenderer, options={}) { this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("LayeredPhysicalMaterialTable requires a WebGPU device or renderer");this.maxMaterials=options.maxMaterials||256;this.maxLayers=Math.max(1,Math.min(4,options.maxLayers||4));this.stride=this.maxLayers*64;this.buffer=this.device.createBuffer({size:this.maxMaterials*this.stride,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.countBuffer=this.device.createBuffer({size:Math.ceil(this.maxMaterials/4)*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.materials=[];this.disposed=false;this.stats={materials:0,layers:0,uploads:0,uploadedBytes:0}; }
+  setMaterials(materials){this.assertAlive();this.materials=(materials||[]).slice(0,this.maxMaterials);const data=new Float32Array(this.maxMaterials*this.maxLayers*16),counts=new Uint32Array(Math.ceil(this.maxMaterials/4)*4);let total=0;this.materials.forEach((material,index)=>{const layers=(material.layers&&material.layers.length?material.layers:[material]).slice(0,this.maxLayers);counts[index]=layers.length;let weightSum=layers.reduce((sum,layer)=>sum+(layer.weight===undefined?1:Math.max(0,layer.weight)),0)||1;layers.forEach((layer,layerIndex)=>{const o=(index*this.maxLayers+layerIndex)*16,c=layer.baseColor||layer.color||[1,1,1],color=c.r!==undefined?[c.r,c.g,c.b]:c;data[o]=color[0]===undefined?1:color[0];data[o+1]=color[1]===undefined?1:color[1];data[o+2]=color[2]===undefined?1:color[2];data[o+3]=(layer.weight===undefined?1:Math.max(0,layer.weight))/weightSum;data[o+4]=layer.roughness===undefined?.5:layer.roughness;data[o+5]=layer.metalness||0;data[o+6]=layer.transmission||0;data[o+7]=layer.ior||1.5;data[o+8]=layer.clearcoat||0;data[o+9]=layer.clearcoatRoughness===undefined?.1:layer.clearcoatRoughness;data[o+10]=layer.sheen||0;data[o+11]=layer.iridescence||0;data[o+12]=layer.anisotropy||0;data[o+13]=layer.opacity===undefined?1:layer.opacity;data[o+14]=layer.emissiveIntensity||0;data[o+15]=0;total++;});});this.device.queue.writeBuffer(this.buffer,0,data);this.device.queue.writeBuffer(this.countBuffer,0,counts);this.stats.materials=this.materials.length;this.stats.layers=total;this.stats.uploads++;this.stats.uploadedBytes+=data.byteLength+counts.byteLength;return this;}
+  wgsl(group=0,firstBinding=0,name="resolveLayeredPhysicalMaterial"){return `struct PhysicalLayer { baseColorWeight: vec4<f32>, surface: vec4<f32>, coating: vec4<f32>, extra: vec4<f32> }; struct ResolvedPhysicalMaterial { baseColor: vec3<f32>, roughness: f32, metalness: f32, transmission: f32, ior: f32, clearcoat: f32, clearcoatRoughness: f32, sheen: f32, iridescence: f32, anisotropy: f32, opacity: f32, emissiveIntensity: f32 }; @group(${group}) @binding(${firstBinding}) var<storage, read> physicalLayers: array<PhysicalLayer>; @group(${group}) @binding(${firstBinding+1}) var<storage, read> physicalLayerCounts: array<u32>; fn ${name}(materialIndex: u32) -> ResolvedPhysicalMaterial { var result=ResolvedPhysicalMaterial(vec3<f32>(0.0),0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); let count=min(physicalLayerCounts[materialIndex],${this.maxLayers}u); for(var layerIndex=0u;layerIndex<${this.maxLayers}u;layerIndex++){if(layerIndex>=count){break;}let layer=physicalLayers[materialIndex*${this.maxLayers}u+layerIndex];let w=layer.baseColorWeight.w;result.baseColor+=layer.baseColorWeight.rgb*w;result.roughness+=layer.surface.x*w;result.metalness+=layer.surface.y*w;result.transmission+=layer.surface.z*w;result.ior+=layer.surface.w*w;result.clearcoat+=layer.coating.x*w;result.clearcoatRoughness+=layer.coating.y*w;result.sheen+=layer.coating.z*w;result.iridescence+=layer.coating.w*w;result.anisotropy+=layer.extra.x*w;result.opacity+=layer.extra.y*w;result.emissiveIntensity+=layer.extra.z*w;}return result;}`;}
+  bindings(){return{layers:{buffer:this.buffer},counts:{buffer:this.countBuffer},maxLayers:this.maxLayers};}report(){return{maxMaterials:this.maxMaterials,maxLayers:this.maxLayers,stats:{...this.stats},limitations:{layering:"Properties are normalized weighted blends. Thin-film spectral interference, normal-layer compositing, and energy compensation remain renderer integrations."}};}assertAlive(){if(this.disposed)throw new Error("LayeredPhysicalMaterialTable has been disposed");}dispose(){if(this.disposed)return this;this.disposed=true;this.buffer.destroy();this.countBuffer.destroy();return this;}
+}
+
 class TextureHandleHeap {
     constructor(options) {
         options = options || {};
@@ -57194,6 +57335,12 @@ FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
 FaoxomJs.GPUDrivenVisibilityBuffer = GPUDrivenVisibilityBuffer;
 
 FaoxomJs.GPUAnimationPipeline = GPUAnimationPipeline;
+
+FaoxomJs.RadianceCascadeGI = RadianceCascadeGI;
+
+FaoxomJs.SparseVoxelOctreeReflections = SparseVoxelOctreeReflections;
+
+FaoxomJs.LayeredPhysicalMaterialTable = LayeredPhysicalMaterialTable;
 
 FaoxomJs.QuantizedVertexCodec = QuantizedVertexCodec;
 

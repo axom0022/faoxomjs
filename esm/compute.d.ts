@@ -548,6 +548,53 @@ export class GPUDrivenWorldPipeline {
   dispose(): this;
 }
 
+export class LayeredPhysicalMaterialTable {
+  maxMaterials: number; maxLayers: number; materials: any[]; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxMaterials?: number; maxLayers?: number });
+  setMaterials(materials: any[]): this;
+  wgsl(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): any; report(): any; dispose(): this;
+}
+
+export class SparseVoxelOctreeReflections {
+  width: number; height: number; levels: number; nodeCount: number; outputTexture: any; outputView: any; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number });
+  build(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): this;
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { depthView: any; normalRoughnessView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, camera: any, options?: any): this;
+  bindings(): any; report(): any; dispose(): this;
+}
+
+export const sparseVoxelReflectionWGSL: string;
+
+export class RadianceCascadeGI {
+  device: any;
+  cascadeCount: number;
+  resolution: number;
+  baseExtent: number;
+  extentScale: number;
+  triangleCount: number;
+  textures: any[];
+  views: any[];
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number });
+  configure(center: ArrayLike<number> | { x: number; y: number; z: number }): this;
+  uploadEmissiveMeshes(meshes: Array<{ positions?: ArrayLike<number>; position?: ArrayLike<number>; indices: ArrayLike<number>; emissive?: ArrayLike<number> | any; color?: ArrayLike<number> | any; intensity?: number; twoSided?: boolean; geometry?: any }>): this;
+  extent(cascade: number): number;
+  encode(encoder: any): this;
+  execute(): this;
+  sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  screenWGSL(): string;
+  resizeScreen(width: number, height: number): this;
+  encodeScreen(encoder: any, inputs: { depthView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
+  bindings(): { cascades: any[]; textures: any[]; center: number[]; extents: number[] };
+  report(): any;
+  dispose(): this;
+}
+
+export const radianceCascadeInjectWGSL: string;
+
 export class GPUAnimationPipeline {
   device: any;
   maxInstances: number;
