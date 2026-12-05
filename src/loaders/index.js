@@ -13,6 +13,7 @@ export * from "./FileLoader.js";
 export * from "./TextureLoader.js";
 
 export * from "./AssetLoader.js";
+export * from "./AssetStreamManager.js";
 
 export * from "./FBXLoader.js";
 

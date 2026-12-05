@@ -1,6 +1,23 @@
 import { Group, Scene, Object3D } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
+export interface StreamedAssetLevel { id?: string | number; quality?: number; url?: string; bytes?: number; range?: [number, number]; decode?: (buffer: ArrayBuffer, context: any) => any | Promise<any>; metadata?: any; }
+export class AssetStreamManager {
+  maxConcurrent: number; byteBudget: number; residentBytes: number; stats: Record<string, number>;
+  constructor(options?: { maxConcurrent?: number; byteBudget?: number; retryCount?: number; loader?: (asset: any, level: StreamedAssetLevel, context: any) => any | Promise<any>; onProgress?: (progress: any) => void });
+  register(specification: { id: string | number; type?: string; url?: string; bytes?: number; dependencies?: Array<string | number | { id: string | number; quality?: number }>; levels?: StreamedAssetLevel[]; metadata?: any; decode?: Function; dispose?: Function }): any;
+  unregister(id: string | number): boolean;
+  request<T = any>(id: string | number, options?: { quality?: number; priority?: number; retain?: boolean; signal?: AbortSignal }): Promise<T>;
+  release(id: string | number, quality?: number): boolean;
+  pin(id: string | number, pinned?: boolean, quality?: number): boolean;
+  cancel(id: string | number): boolean;
+  evict(id: string | number, quality?: number): boolean;
+  enforceBudget(): this;
+  flush(): Promise<this>;
+  clear(force?: boolean): this;
+  report(): any;
+}
+
 export class LoadingManager {
   onStart?: (url: string, loaded: number, total: number) => void;
   onLoad?: () => void;

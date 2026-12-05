@@ -195,8 +195,20 @@ The texture layer now exports `UVTexturePainter` for deterministic runtime atlas
 
 The in-painter is deterministic neighbor diffusion and dilation, not semantic or generative image synthesis. It does not infer missing objects, understand material meaning, automatically detect UV island barriers, or synthesize high-frequency detail. Production authoring can provide masks and combine this layer with local or cloud image models later.
 
+## Milestone 15: dependency-aware asset streaming
+
+`AssetStreamManager` adds a general streaming scheduler above format-specific loaders:
+
+- Manifest registration with dependencies, progressive quality levels, byte estimates, optional byte ranges, decode callbacks, and disposal hooks.
+- Priority scheduling, bounded concurrency, in-flight request deduplication, retry policy, cancellation, progress reporting, and asynchronous queue flushing.
+- A default Fetch path supports streamed response bodies and HTTP Range headers, while a custom loader hook can integrate packaged archives, workers, service-worker caches, or native stores.
+- Resident assets use reference counts, pinning, last-use tracking, byte-budget enforcement, deterministic LRU eviction, and explicit release or eviction.
+- Reports expose queue, in-flight, cache, bandwidth, eviction, failure, cancellation, and peak-memory statistics.
+
+The manager schedules and retains decoded asset values, but it does not define a universal archive format, persist a browser cache, verify cryptographic content hashes, patch binary deltas, or automatically upload resources to a renderer. Applications still choose format loaders, dependency manifests, quality policies, and disposal behavior.
+
 ## Broader v9 program
 
-Later tracks cover asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

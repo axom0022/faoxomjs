@@ -12,7 +12,7 @@ import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, 
 
 import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RigDefinition, PoseRetargeter, HUMANOID_BONE_ALIASES, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
-import { AssetLoader, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
+import { AssetLoader, AssetStreamManager, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
 
 import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
 
@@ -787,6 +787,8 @@ FaoxomJs.PostProcessingComposer = PostProcessingComposer;
 FaoxomJs.WebGLRenderer = WebGLRenderer;
 
 FaoxomJs.AssetLoader = AssetLoader;
+
+FaoxomJs.AssetStreamManager = AssetStreamManager;
 
 FaoxomJs.registerModel = function(zagea, zageb, zagec) {
     faoxomregistermodel(zagea, zageb, zagec);
