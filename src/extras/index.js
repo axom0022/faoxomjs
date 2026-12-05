@@ -62,6 +62,10 @@ export * from "./Pathfinder.js";
 
 export * from "./NavmeshManager.js";
 
+export * from "./NavmeshCrowd.js";
+
+export * from "./PortalSystem.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";

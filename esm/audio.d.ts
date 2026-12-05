@@ -98,3 +98,18 @@ export class AcousticRayTracer {
   report(): any;
   dispose(): this;
 }
+
+export interface FoleyClip { type: string; sampleRate: number; samples: Float32Array; duration: number; peak?: number; }
+export const FOLEY_MATERIALS: Readonly<Record<string, { hardness: number; roughness: number; damping: number; resonance: number }>>;
+export class ProceduralFoley {
+  sampleRate: number; seed: number; materials: Map<string | number, any>; stats: Record<string, number>;
+  constructor(options?: { sampleRate?: number; seed?: number });
+  addMaterial(id: string | number, profile?: { hardness?: number; roughness?: number; damping?: number; resonance?: number }): this;
+  footstep(options?: any): FoleyClip;
+  impact(options?: any): FoleyClip;
+  scrape(options?: any): FoleyClip;
+  roll(options?: any): FoleyClip;
+  generate(type: "footstep" | "impact" | "scrape" | "roll", options?: any): FoleyClip;
+  mix(events: Array<{ time?: number; clip: FoleyClip; gain?: number }>, options?: { normalize?: boolean }): FoleyClip;
+  report(): any;
+}

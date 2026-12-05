@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { Vector3 } from "../src/math/Vector3.js";
+import { PortalSystem, SpatialPortal } from "../src/extras/PortalSystem.js";
+const system = new PortalSystem({ maxRecursion: 3 });
+const a = system.addPortal("a", { center: [ 0, 0, 0 ], normal: [ 0, 0, 1 ], width: 2, height: 3, zone: "room-a" });
+const b = system.addPortal("b", { center: [ 10, 0, 0 ], normal: [ -1, 0, 0 ], width: 2, height: 3, zone: "room-b" });
+assert.ok(a instanceof SpatialPortal); system.link("a", "b");
+const point = system.transformPoint("a", [ .5, .25, -.2 ]), direction = system.transformDirection("a", [ 0, 0, -1 ]);
+assert.ok(Math.abs(point.x - 9.7999) < .001); assert.deepEqual(direction.toArray([]).map(value => Math.round(value)), [ -1, 0, 0 ]);
+const crossing = system.crossing("a", new Vector3(0,0,1), new Vector3(0,0,-1)); assert.ok(crossing && crossing.amount === .5);
+const traversal = system.traverse("a", [ 0,0,1 ], [ 0,0,-.2 ], [ 0,0,-2 ]); assert.ok(traversal.position.x < 10); assert.ok(traversal.velocity.x < -.99);
+assert.equal(system.crossing("a", [ 2,0,1 ], [ 2,0,-1 ]), null);
+assert.deepEqual(Array.from(system.visibleZones("room-a")).sort(), [ "room-a", "room-b" ]);
+assert.equal(system.recursiveViews("a", [ 0,0,1 ], [ 0,0,-1 ], 2).length, 2);
+const restored = new PortalSystem().restore(system.serialize()); assert.equal(restored.getPortal("a").target, "b"); assert.equal(restored.report().linked, 2);
+assert.throws(() => system.link("a", "missing"), /existing/);
+console.log("Portal system passed");

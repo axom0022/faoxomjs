@@ -8,7 +8,7 @@ import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, Ef
 
 import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, UVTexturePainter, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VirtualTexturePageCodec, GPUVirtualTextureResidency, VTSurface, VTShadowBaker } from "../textures/index.js";
 
-import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshManager, NetcodeSession, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WebXRRoomMesh, WorldStreamer } from "../extras/index.js";
+import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshCrowd, NavmeshManager, NetcodeSession, PortalSystem, SpatialPortal, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WebXRRoomMesh, WorldStreamer } from "../extras/index.js";
 
 import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RigDefinition, PoseRetargeter, HUMANOID_BONE_ALIASES, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
@@ -20,7 +20,7 @@ import { CameraHelper, DirectionalLightHelper, PointLightHelper, SkeletonHelper,
 
 import { CameraPositionNode, ColorNode, FloatNode, FresnelNode, MathNode, BasicNodeMaterial, StandardNodeMaterial, NodeMaterial, NoiseNode, NormalNode, OperatorNode, PositionNode, ShaderNode, TSLBufferPacker, TextureNode, TimerNode, UVNode, Vector2Node, Vector3Node, Vector4Node, tsl } from "../nodes/index.js";
 
-import { AcousticMaterial, AcousticRayTracer, AudioEnvironment, AudioListener, PositionalAudio, SpatialAudioSystem } from "../audio/index.js";
+import { AcousticMaterial, AcousticRayTracer, AudioEnvironment, AudioListener, FOLEY_MATERIALS, PositionalAudio, ProceduralFoley, SpatialAudioSystem } from "../audio/index.js";
 
 import { AmbientLight, ClusteredLightingManager, DirectionalLight, HemisphereLight, Light, LightClusterGrid, PointLight, RectAreaLight, SpotLight } from "../lights/index.js";
 
@@ -597,6 +597,12 @@ FaoxomJs.Navmesh = Navmesh;
 FaoxomJs.Pathfinder = Pathfinder;
 
 FaoxomJs.NavmeshManager = NavmeshManager;
+
+FaoxomJs.NavmeshCrowd = NavmeshCrowd;
+
+FaoxomJs.SpatialPortal = SpatialPortal;
+
+FaoxomJs.PortalSystem = PortalSystem;
 
 FaoxomJs.InputManager = InputManager;
 
@@ -1251,6 +1257,10 @@ FaoxomJs.AudioEnvironment = AudioEnvironment;
 FaoxomJs.AcousticMaterial = AcousticMaterial;
 
 FaoxomJs.AcousticRayTracer = AcousticRayTracer;
+
+FaoxomJs.ProceduralFoley = ProceduralFoley;
+
+FaoxomJs.FOLEY_MATERIALS = FOLEY_MATERIALS;
 
 FaoxomJs.WebXRHandTracker = WebXRHandTracker;
 

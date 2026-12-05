@@ -26015,6 +26015,89 @@ class NavmeshManager {
 }
 
 
+function crowdVector(value) { return value && value.x !== undefined ? new Vector3(value.x, value.y, value.z) : new Vector3(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0); }
+
+class NavmeshCrowd {
+    constructor(navmesh, options = {}) {
+        if (!navmesh || typeof navmesh.findPath !== "function") throw new Error("NavmeshCrowd requires a navmesh with findPath");
+        this.navmesh = navmesh;
+        this.capacity = Math.max(1, options.capacity | 0 || 128);
+        this.fixedStep = Math.max(1 / 240, Number(options.fixedStep) || 1 / 60);
+        this.maxSubsteps = Math.max(1, options.maxSubsteps | 0 || 8);
+        this.positions = new Float32Array(this.capacity * 3); this.velocities = new Float32Array(this.capacity * 3); this.targets = new Float32Array(this.capacity * 3);
+        this.speeds = new Float32Array(this.capacity); this.accelerations = new Float32Array(this.capacity); this.radii = new Float32Array(this.capacity); this.active = new Uint8Array(this.capacity); this.hasTarget = new Uint8Array(this.capacity);
+        this.generations = new Uint32Array(this.capacity); this.paths = Array.from({ length: this.capacity }, () => []); this.waypoints = new Uint32Array(this.capacity); this.free = []; for (let i = this.capacity - 1; i >= 0; i--) this.free.push(i);
+        this.accumulator = 0; this.stats = { agents: 0, added: 0, removed: 0, pathRequests: 0, pathFailures: 0, steps: 0, neighborChecks: 0, arrivals: 0, droppedTime: 0 };
+    }
+    _handle(index) { return `${index}:${this.generations[index]}`; }
+    _index(handle) { const parts = String(handle).split(":"), index = Number(parts[0]), generation = Number(parts[1]); if (!Number.isInteger(index) || index < 0 || index >= this.capacity || !this.active[index] || this.generations[index] !== generation) throw new Error("Invalid crowd agent handle"); return index; }
+    addAgent(options = {}) {
+        if (!this.free.length) throw new Error("NavmeshCrowd capacity exhausted");
+        const index = this.free.pop(), position = crowdVector(options.position); this.active[index] = 1; this.positions.set([ position.x, position.y, position.z ], index * 3); this.velocities.fill(0, index * 3, index * 3 + 3); this.speeds[index] = Math.max(0, Number(options.maxSpeed) || 2); this.accelerations[index] = Math.max(.01, Number(options.acceleration) || 8); this.radii[index] = Math.max(.01, Number(options.radius) || .3); this.paths[index] = []; this.hasTarget[index] = 0; this.stats.agents++; this.stats.added++; return this._handle(index);
+    }
+    removeAgent(handle) { const index = this._index(handle); this.active[index] = 0; this.hasTarget[index] = 0; this.paths[index] = []; this.generations[index]++; this.free.push(index); this.stats.agents--; this.stats.removed++; return true; }
+    setTarget(handle, targetValue) {
+        const index = this._index(handle), target = crowdVector(targetValue), offset = index * 3, start = new Vector3(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]), path = this.navmesh.findPath(start, target) || [];
+        this.stats.pathRequests++; if (!path.length) { this.hasTarget[index] = 0; this.paths[index] = []; this.stats.pathFailures++; return false; }
+        this.targets.set([ target.x, target.y, target.z ], offset); this.paths[index] = path.map(crowdVector); this.waypoints[index] = path.length > 1 ? 1 : 0; this.hasTarget[index] = 1; return true;
+    }
+    clearTarget(handle) { const index = this._index(handle); this.hasTarget[index] = 0; this.paths[index] = []; return this; }
+    _step(delta) {
+        for (let index = 0; index < this.capacity; index++) {
+            if (!this.active[index]) continue;
+            const offset = index * 3, position = new Vector3(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]), desired = new Vector3;
+            if (this.hasTarget[index]) {
+                const path = this.paths[index], waypoint = path[this.waypoints[index]], deltaTarget = waypoint.clone().sub(position), distance = deltaTarget.length();
+                if (distance <= Math.max(.05, this.radii[index] * .5)) { if (this.waypoints[index] + 1 < path.length) this.waypoints[index]++; else { position.copy(waypoint); this.velocities.fill(0, offset, offset + 3); this.hasTarget[index] = 0; this.stats.arrivals++; } }
+                if (this.hasTarget[index]) desired.copy(this.paths[index][this.waypoints[index]]).sub(position).normalize().multiplyScalar(this.speeds[index]);
+            }
+            for (let other = 0; other < this.capacity; other++) if (other !== index && this.active[other]) { this.stats.neighborChecks++; const oo = other * 3, dx = position.x - this.positions[oo], dz = position.z - this.positions[oo + 2], distanceSq = dx * dx + dz * dz, range = (this.radii[index] + this.radii[other]) * 2; if (distanceSq > 1e-8 && distanceSq < range * range) { const strength = (range - Math.sqrt(distanceSq)) / range * this.speeds[index]; desired.x += dx / Math.sqrt(distanceSq) * strength; desired.z += dz / Math.sqrt(distanceSq) * strength; } }
+            if (desired.length() > this.speeds[index]) desired.setLength(this.speeds[index]);
+            const velocity = new Vector3(this.velocities[offset], this.velocities[offset + 1], this.velocities[offset + 2]), change = desired.sub(velocity), maxChange = this.accelerations[index] * delta; if (change.length() > maxChange) change.setLength(maxChange); velocity.add(change); position.addScaledVector(velocity, delta); this.positions.set([ position.x, position.y, position.z ], offset); this.velocities.set([ velocity.x, velocity.y, velocity.z ], offset);
+        }
+        this.stats.steps++;
+    }
+    update(deltaSeconds) { this.accumulator += Math.max(0, Number(deltaSeconds) || 0); let steps = 0; while (this.accumulator >= this.fixedStep && steps < this.maxSubsteps) { this._step(this.fixedStep); this.accumulator -= this.fixedStep; steps++; } if (this.accumulator >= this.fixedStep) { this.stats.droppedTime += this.accumulator; this.accumulator = 0; } return steps; }
+    getAgent(handle, target = {}) { const index = this._index(handle), offset = index * 3; target.handle = handle; target.position = target.position || new Vector3; target.velocity = target.velocity || new Vector3; target.position.set(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]); target.velocity.set(this.velocities[offset], this.velocities[offset + 1], this.velocities[offset + 2]); target.hasTarget = !!this.hasTarget[index]; target.waypoint = this.waypoints[index]; return target; }
+    forEach(callback) { for (let index = 0; index < this.capacity; index++) if (this.active[index]) callback(this.getAgent(this._handle(index)), this._handle(index)); }
+    snapshot() { const agents = []; this.forEach(agent => agents.push({ handle: agent.handle, position: agent.position.toArray([]), velocity: agent.velocity.toArray([]), hasTarget: agent.hasTarget, waypoint: agent.waypoint })); return { accumulator: this.accumulator, agents }; }
+    report() { return { capacity: this.capacity, active: this.stats.agents, fixedStep: this.fixedStep, stats: Object.assign({}, this.stats), limitations: "Deterministic local steering baseline. It does not provide ORCA, dynamic navmesh carving, animation, or distributed crowd simulation." }; }
+}
+
+
+function portalVector(value, fallback) { if (value && value.x !== undefined) return value.clone ? value.clone() : new Vector3(value.x, value.y, value.z); if (value && value.length !== undefined) return new Vector3(value[0] || 0, value[1] || 0, value[2] || 0); return fallback ? fallback.clone() : new Vector3; }
+
+class SpatialPortal {
+    constructor(id, options = {}) {
+        this.id = id; this.center = portalVector(options.center); this.normal = portalVector(options.normal, new Vector3(0, 0, 1)).normalize(); this.up = portalVector(options.up, new Vector3(0, 1, 0)).normalize();
+        this.right = this.up.clone().cross(this.normal).normalize(); this.up.copy(this.normal).cross(this.right).normalize(); this.width = Math.max(.001, Number(options.width) || 1); this.height = Math.max(.001, Number(options.height) || 2); this.enabled = options.enabled !== false; this.zone = options.zone === undefined ? null : options.zone; this.target = null; this.metadata = options.metadata || null;
+    }
+    coordinates(point) { const delta = portalVector(point).sub(this.center); return new Vector3(delta.dot(this.right), delta.dot(this.up), delta.dot(this.normal)); }
+    contains(point, margin = 0) { const local = this.coordinates(point); return Math.abs(local.x) <= this.width * .5 + margin && Math.abs(local.y) <= this.height * .5 + margin; }
+    toJSON() { return { id: this.id, center: this.center.toArray([]), normal: this.normal.toArray([]), up: this.up.toArray([]), width: this.width, height: this.height, enabled: this.enabled, zone: this.zone, target: this.target, metadata: this.metadata }; }
+}
+
+class PortalSystem {
+    constructor(options = {}) { this.portals = new Map; this.maxRecursion = Math.max(0, options.maxRecursion | 0 || 4); this.epsilon = Math.max(1e-6, Number(options.epsilon) || 1e-4); this.stats = { portals: 0, links: 0, crossings: 0, teleports: 0, visibilityQueries: 0, recursiveViews: 0 }; }
+    addPortal(id, options = {}) { if (this.portals.has(id)) throw new Error(`Duplicate portal ${id}`); const portal = new SpatialPortal(id, options); this.portals.set(id, portal); this.stats.portals = this.portals.size; return portal; }
+    removePortal(id) { if (!this.portals.has(id)) return false; this.portals.delete(id); for (const portal of this.portals.values()) if (portal.target === id) portal.target = null; this.stats.portals = this.portals.size; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return true; }
+    getPortal(id) { return this.portals.get(id) || null; }
+    link(a, b, bidirectional = true) { const first = this.portals.get(a), second = this.portals.get(b); if (!first || !second) throw new Error("Portal link requires existing portals"); first.target = b; if (bidirectional) second.target = a; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return this; }
+    unlink(id, bidirectional = true) { const portal = this.portals.get(id); if (!portal) return false; const target = portal.target; portal.target = null; if (bidirectional && target !== null) { const other = this.portals.get(target); if (other && other.target === id) other.target = null; } this.stats.links = Array.from(this.portals.values()).filter(value => value.target !== null).length; return true; }
+    _pair(id) { const source = this.portals.get(id); if (!source || !source.enabled || source.target === null) throw new Error(`Portal ${id} is not traversable`); const target = this.portals.get(source.target); if (!target || !target.enabled) throw new Error(`Portal ${id} target is unavailable`); return [ source, target ]; }
+    transformPoint(id, point, output = new Vector3) { const [ source, target ] = this._pair(id), local = source.coordinates(point); return output.copy(target.center).addScaledVector(target.right, -local.x).addScaledVector(target.up, local.y).addScaledVector(target.normal, -local.z + this.epsilon); }
+    transformDirection(id, direction, output = new Vector3) { const [ source, target ] = this._pair(id), value = portalVector(direction), x = value.dot(source.right), y = value.dot(source.up), z = value.dot(source.normal); return output.copy(target.right).multiplyScalar(-x).addScaledVector(target.up, y).addScaledVector(target.normal, -z).normalize(); }
+    crossing(id, previousValue, currentValue, margin = 0) { const portal = this.portals.get(id); if (!portal || !portal.enabled || portal.target === null) return null; const previous = portalVector(previousValue), current = portalVector(currentValue), before = portal.coordinates(previous).z, after = portal.coordinates(current).z; if (!(before > this.epsilon && after <= this.epsilon)) return null; const amount = before / (before - after), point = previous.clone().lerp(current, amount); if (!portal.contains(point, margin)) return null; this.stats.crossings++; return { portal: id, target: portal.target, amount, point }; }
+    traverse(id, previous, current, velocity) { const crossing = this.crossing(id, previous, current); if (!crossing) return null; const result = { crossing, position: this.transformPoint(id, current), previous: this.transformPoint(id, crossing.point), velocity: velocity ? this.transformDirection(id, velocity) : null }; this.stats.teleports++; return result; }
+    findTraversal(previous, current, velocity) { let best = null; for (const portal of this.portals.values()) { const hit = this.crossing(portal.id, previous, current); if (hit && (!best || hit.amount < best.crossing.amount)) best = { crossing: hit, position: this.transformPoint(portal.id, current), previous: this.transformPoint(portal.id, hit.point), velocity: velocity ? this.transformDirection(portal.id, velocity) : null }; } if (best) this.stats.teleports++; return best; }
+    visibleZones(startZone, depth = this.maxRecursion) { const visible = new Set([ startZone ]), queue = [ { zone: startZone, depth: 0 } ]; while (queue.length) { const item = queue.shift(); if (item.depth >= depth) continue; for (const portal of this.portals.values()) if (portal.enabled && portal.zone === item.zone && portal.target !== null) { const target = this.portals.get(portal.target); if (target && !visible.has(target.zone)) { visible.add(target.zone); queue.push({ zone: target.zone, depth: item.depth + 1 }); } } } this.stats.visibilityQueries++; return visible; }
+    recursiveViews(startPortal, position, direction, depth = this.maxRecursion) { const views = [], visited = new Set; let portalId = startPortal, point = portalVector(position), forward = portalVector(direction).normalize(); for (let level = 0; level < depth; level++) { const key = `${portalId}:${level}`; if (visited.has(key)) break; visited.add(key); const pair = this._pair(portalId); point = this.transformPoint(portalId, point); forward = this.transformDirection(portalId, forward); views.push({ level: level + 1, source: pair[0].id, target: pair[1].id, position: point.clone(), direction: forward.clone() }); if (pair[1].target === null) break; portalId = pair[1].id; } this.stats.recursiveViews += views.length; return views; }
+    serialize() { return { maxRecursion: this.maxRecursion, epsilon: this.epsilon, portals: Array.from(this.portals.values(), portal => portal.toJSON()) }; }
+    restore(data) { this.portals.clear(); this.maxRecursion = data.maxRecursion; this.epsilon = data.epsilon; for (const item of data.portals || []) this.addPortal(item.id, item); for (const item of data.portals || []) if (item.target !== null && this.portals.has(item.id)) this.portals.get(item.id).target = item.target; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return this; }
+    report() { return { portals: this.portals.size, linked: this.stats.links, stats: Object.assign({}, this.stats), limitations: "Spatial transform and visibility baseline. Stencil rendering, oblique clipping, physics broadphase migration, and network authority remain external." }; }
+}
+
+
 class DecalGeometry extends Geometry {
     constructor(zarna, zarnb, zarnc) {
         super();
@@ -55910,6 +55993,63 @@ class AcousticRayTracer {
 }
 
 
+function foleyClamp(value, low = 0, high = 1) { return Math.max(low, Math.min(high, Number(value) || 0)); }
+function foleyRandom(seed) { let state = seed >>> 0; return () => { state = state + 1831565813 >>> 0; let value = state; value = Math.imul(value ^ value >>> 15, value | 1); value ^= value + Math.imul(value ^ value >>> 7, value | 61); return ((value ^ value >>> 14) >>> 0) / 4294967296; }; }
+
+const FOLEY_MATERIALS = Object.freeze({
+    concrete: { hardness: .9, roughness: .7, damping: .35, resonance: 180 },
+    wood: { hardness: .65, roughness: .55, damping: .25, resonance: 420 },
+    metal: { hardness: 1, roughness: .3, damping: .08, resonance: 1100 },
+    dirt: { hardness: .25, roughness: .9, damping: .8, resonance: 120 },
+    grass: { hardness: .15, roughness: 1, damping: .92, resonance: 80 },
+    glass: { hardness: .95, roughness: .15, damping: .06, resonance: 1800 }
+});
+
+class ProceduralFoley {
+    constructor(options = {}) {
+        this.sampleRate = Math.max(8000, options.sampleRate | 0 || 48000);
+        this.seed = options.seed === undefined ? 1 : options.seed >>> 0;
+        this.materials = new Map;
+        for (const name of Object.keys(FOLEY_MATERIALS)) this.addMaterial(name, FOLEY_MATERIALS[name]);
+        this.stats = { generated: 0, samples: 0, footsteps: 0, impacts: 0, scrapes: 0, rolls: 0, mixes: 0 };
+    }
+    addMaterial(id, profile = {}) { this.materials.set(id, { hardness: foleyClamp(profile.hardness === undefined ? .5 : profile.hardness), roughness: foleyClamp(profile.roughness === undefined ? .5 : profile.roughness), damping: foleyClamp(profile.damping === undefined ? .5 : profile.damping), resonance: Math.max(20, Number(profile.resonance) || 300) }); return this; }
+    _profile(id) { const profile = this.materials.get(id || "concrete"); if (!profile) throw new Error(`Unknown Foley material ${id}`); return profile; }
+    _buffer(duration) { return new Float32Array(Math.max(1, Math.ceil(Math.max(.001, duration) * this.sampleRate))); }
+    _finish(type, samples) { let peak = 0; for (const value of samples) peak = Math.max(peak, Math.abs(value)); if (peak > 1) for (let i = 0; i < samples.length; i++) samples[i] /= peak; this.stats.generated++; this.stats.samples += samples.length; this.stats[type]++; return { type, sampleRate: this.sampleRate, samples, duration: samples.length / this.sampleRate, peak: Math.min(1, peak) }; }
+    footstep(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .7 : options.intensity), duration = Number(options.duration) || (.12 + profile.damping * .18), samples = this._buffer(duration), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed), tone = profile.resonance * (.45 + intensity * .35);
+        let low = 0;
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate, envelope = Math.exp(-t * (12 - profile.damping * 7)), noise = random() * 2 - 1; low += (noise - low) * (.04 + profile.roughness * .12); const heel = Math.sin(Math.PI * 2 * tone * t) * Math.exp(-t * 28) * profile.hardness; const toeTime = .055, toe = t > toeTime ? Math.sin(Math.PI * 2 * tone * 1.45 * (t - toeTime)) * Math.exp(-(t - toeTime) * 35) * .35 : 0; samples[i] = (low * (.25 + profile.roughness * .55) + heel + toe) * envelope * intensity; }
+        return this._finish("footsteps", samples);
+    }
+    impact(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? 1 : options.intensity), duration = Number(options.duration) || (.08 + profile.damping * .5), samples = this._buffer(duration), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed), modes = [ profile.resonance, profile.resonance * 1.61, profile.resonance * 2.37 ];
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate; let value = (random() * 2 - 1) * Math.exp(-t * 90) * profile.roughness * .5; for (let mode = 0; mode < modes.length; mode++) value += Math.sin(Math.PI * 2 * modes[mode] * t) * Math.exp(-t * (8 + profile.damping * 30 + mode * 4)) * profile.hardness / (mode + 1); samples[i] = value * intensity; }
+        return this._finish("impacts", samples);
+    }
+    scrape(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .6 : options.intensity), speed = Math.max(.05, Number(options.speed) || 1), samples = this._buffer(Number(options.duration) || .6), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed); let low = 0, phase = 0;
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate, envelope = Math.sin(Math.PI * Math.min(1, t / .03)) * Math.min(1, (samples.length - i) / (this.sampleRate * .04)), noise = random() * 2 - 1; low += (noise - low) * (.08 + profile.roughness * .35); phase += speed * (20 + profile.roughness * 70) / this.sampleRate; const ridges = Math.max(0, Math.sin(phase * Math.PI * 2)) ** 8; samples[i] = (low * .65 + ridges * (random() * 2 - 1) * .45) * envelope * intensity * (1 - profile.damping * .45); }
+        return this._finish("scrapes", samples);
+    }
+    roll(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .5 : options.intensity), speed = Math.max(.05, Number(options.speed) || 1), samples = this._buffer(Number(options.duration) || 1), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed); let phase = 0;
+        for (let i = 0; i < samples.length; i++) { phase += speed * (8 + profile.roughness * 22) / this.sampleRate; const bump = Math.max(0, Math.sin(phase * Math.PI * 2)) ** 12, noise = random() * 2 - 1; samples[i] = (bump * profile.hardness + noise * profile.roughness * .12) * intensity; }
+        return this._finish("rolls", samples);
+    }
+    generate(type, options) { if (type === "footstep") return this.footstep(options); if (type === "impact") return this.impact(options); if (type === "scrape") return this.scrape(options); if (type === "roll") return this.roll(options); throw new Error(`Unknown Foley event ${type}`); }
+    mix(events, options = {}) {
+        let frames = 1; for (const event of events) frames = Math.max(frames, Math.round((Number(event.time) || 0) * this.sampleRate) + event.clip.samples.length);
+        const samples = new Float32Array(frames);
+        for (const event of events) { const offset = Math.max(0, Math.round((Number(event.time) || 0) * this.sampleRate)), gain = Number(event.gain) || 1; for (let i = 0; i < event.clip.samples.length && offset + i < samples.length; i++) samples[offset + i] += event.clip.samples[i] * gain; }
+        if (options.normalize !== false) { let peak = 0; for (const value of samples) peak = Math.max(peak, Math.abs(value)); if (peak > 1) for (let i = 0; i < samples.length; i++) samples[i] /= peak; }
+        this.stats.mixes++; return { type: "mix", sampleRate: this.sampleRate, samples, duration: samples.length / this.sampleRate };
+    }
+    report() { return { sampleRate: this.sampleRate, materials: this.materials.size, stats: Object.assign({}, this.stats), limitations: "Deterministic procedural PCM synthesis, not recorded-sample matching or semantic contact inference." }; }
+}
+
+
 class TubeLight extends RectAreaLight {
     constructor(zalta, zaltb, zaltc, zaltd) {
         super(zalta, zaltb, faoxomvalue(zaltc, 4), faoxomvalue(zaltd, .25) * 2, {
@@ -58610,6 +58750,12 @@ FaoxomJs.Pathfinder = Pathfinder;
 
 FaoxomJs.NavmeshManager = NavmeshManager;
 
+FaoxomJs.NavmeshCrowd = NavmeshCrowd;
+
+FaoxomJs.SpatialPortal = SpatialPortal;
+
+FaoxomJs.PortalSystem = PortalSystem;
+
 FaoxomJs.InputManager = InputManager;
 
 FaoxomJs.RenderTarget = RenderTarget;
@@ -59264,6 +59410,10 @@ FaoxomJs.AcousticMaterial = AcousticMaterial;
 
 FaoxomJs.AcousticRayTracer = AcousticRayTracer;
 
+FaoxomJs.ProceduralFoley = ProceduralFoley;
+
+FaoxomJs.FOLEY_MATERIALS = FOLEY_MATERIALS;
+
 FaoxomJs.WebXRHandTracker = WebXRHandTracker;
 
 FaoxomJs.WebXRPlaneDetector = WebXRPlaneDetector;
@@ -59587,6 +59737,9 @@ FAOXOM["faoxompointintriangle"] = faoxompointintriangle;
 FAOXOM["Navmesh"] = Navmesh;
 FAOXOM["Pathfinder"] = Pathfinder;
 FAOXOM["NavmeshManager"] = NavmeshManager;
+FAOXOM["NavmeshCrowd"] = NavmeshCrowd;
+FAOXOM["PortalSystem"] = PortalSystem;
+FAOXOM["SpatialPortal"] = SpatialPortal;
 FAOXOM["DecalGeometry"] = DecalGeometry;
 FAOXOM["Decal"] = Decal;
 FAOXOM["WorldStreamer"] = WorldStreamer;
@@ -59945,6 +60098,8 @@ FAOXOM["AudioEnvironment"] = AudioEnvironment;
 FAOXOM["SpatialAudioSystem"] = SpatialAudioSystem;
 FAOXOM["AcousticMaterial"] = AcousticMaterial;
 FAOXOM["AcousticRayTracer"] = AcousticRayTracer;
+FAOXOM["FOLEY_MATERIALS"] = FOLEY_MATERIALS;
+FAOXOM["ProceduralFoley"] = ProceduralFoley;
 FAOXOM["TubeLight"] = TubeLight;
 FAOXOM["LightClusterGrid"] = LightClusterGrid;
 FAOXOM["ClusteredLightingManager"] = ClusteredLightingManager;

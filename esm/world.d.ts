@@ -197,3 +197,43 @@ export class VirtualGeometryRuntime {
   report(): any;
   dispose(): this;
 }
+
+export class NavmeshCrowd {
+  navmesh: any; capacity: number; fixedStep: number; stats: Record<string, number>;
+  constructor(navmesh: { findPath(start: any, target: any): any[] }, options?: { capacity?: number; fixedStep?: number; maxSubsteps?: number });
+  addAgent(options?: { position?: any; maxSpeed?: number; acceleration?: number; radius?: number }): string;
+  removeAgent(handle: string): boolean;
+  setTarget(handle: string, target: any): boolean;
+  clearTarget(handle: string): this;
+  update(deltaSeconds: number): number;
+  getAgent(handle: string, target?: any): { handle: string; position: any; velocity: any; hasTarget: boolean; waypoint: number };
+  forEach(callback: (agent: any, handle: string) => void): void;
+  snapshot(): any;
+  report(): any;
+}
+export class SpatialPortal {
+  id: string | number; center: any; normal: any; up: any; right: any; width: number; height: number; enabled: boolean; zone: any; target: string | number | null; metadata: any;
+  constructor(id: string | number, options?: any);
+  coordinates(point: any): any;
+  contains(point: any, margin?: number): boolean;
+  toJSON(): any;
+}
+export class PortalSystem {
+  portals: Map<string | number, SpatialPortal>; maxRecursion: number; epsilon: number; stats: Record<string, number>;
+  constructor(options?: { maxRecursion?: number; epsilon?: number });
+  addPortal(id: string | number, options?: any): SpatialPortal;
+  removePortal(id: string | number): boolean;
+  getPortal(id: string | number): SpatialPortal | null;
+  link(a: string | number, b: string | number, bidirectional?: boolean): this;
+  unlink(id: string | number, bidirectional?: boolean): boolean;
+  transformPoint(id: string | number, point: any, output?: any): any;
+  transformDirection(id: string | number, direction: any, output?: any): any;
+  crossing(id: string | number, previous: any, current: any, margin?: number): any;
+  traverse(id: string | number, previous: any, current: any, velocity?: any): any;
+  findTraversal(previous: any, current: any, velocity?: any): any;
+  visibleZones(startZone: any, depth?: number): Set<any>;
+  recursiveViews(startPortal: string | number, position: any, direction: any, depth?: number): any[];
+  serialize(): any;
+  restore(data: any): this;
+  report(): any;
+}

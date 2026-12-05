@@ -244,8 +244,39 @@ The audio layer now exports `AcousticMaterial` and `AcousticRayTracer` for deter
 
 This is a CPU geometric-acoustics baseline. It does not model diffraction, wave interference, phase, moving-medium Doppler effects, dynamic BVH refits, automatic material inference, production HRTFs, or hardware acoustic acceleration. Applications must choose material coefficients, ray budgets, update cadence, and their Web Audio convolution or binaural integration.
 
+## Milestone 19: procedural Foley
+
+`ProceduralFoley` generates deterministic PCM clips without requiring an `AudioContext`:
+
+- Built-in concrete, wood, metal, dirt, grass, and glass profiles describe hardness, roughness, damping, and resonance.
+- Seeded footstep, impact, scrape, and rolling synthesizers combine filtered noise, modal resonances, contact envelopes, ridges, and secondary impacts.
+- Custom material profiles, event dispatch, timeline mixing, gain control, normalization, and generation statistics are included.
+
+This baseline synthesizes stylized contact audio. It does not infer contacts or materials from physics, reproduce measured recordings, perform machine-learned sound matching, or automatically spatialize and mix clips.
+
+## Milestone 20: handle-based navmesh crowds
+
+`NavmeshCrowd` adds a deterministic fixed-step crowd layer above any existing `findPath`-compatible navmesh:
+
+- Generation-checked handles address agents stored in structure-of-arrays position, velocity, target, speed, acceleration, radius, and state buffers.
+- Path requests, waypoint following, acceleration limits, arrival detection, bounded substeps, and deterministic local separation are built in.
+- Agent iteration, snapshots, stale-handle rejection, capacity limits, path-failure accounting, and detailed reports support simulation integration.
+
+This is local steering rather than full reciprocal collision avoidance. It does not implement ORCA, dynamic navmesh carving, animation and root-motion coupling, hierarchical pathfinding, or distributed crowd ownership.
+
+## Milestone 21: spatial portals
+
+`SpatialPortal` and `PortalSystem` provide linked-plane traversal and visibility primitives:
+
+- Calibrated portal planes expose local coordinates, aperture tests, zones, metadata, and serializable links.
+- Position and direction transforms preserve relative portal-space coordinates while applying the required facing reversal.
+- Swept crossing tests, earliest traversal selection, transformed velocity, recursion-bounded camera-view descriptors, and zone visibility traversal are included.
+- Portal configurations serialize and restore deterministically, with crossing, teleport, visibility, and recursive-view statistics.
+
+This baseline provides spatial math and orchestration, not a complete portal renderer. Stencil masking, oblique near-plane clipping, render-target scheduling, physics broadphase migration, audio propagation, and network authority remain external integrations.
+
 ## Broader v9 program
 
-Later tracks cover procedural Foley, navmesh and crowds, portals, CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
+Later tracks cover CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
