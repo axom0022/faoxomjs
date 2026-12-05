@@ -68,6 +68,12 @@ export * from "./PortalSystem.js";
 
 export * from "./CRDTDocument.js";
 
+export * from "./WebXRDepthSensing.js";
+
+export * from "./WebXRAnchorStore.js";
+
+export * from "./IntelligenceRuntime.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";

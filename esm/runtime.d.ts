@@ -226,3 +226,22 @@ export class ApplicationLifecycle {
   report(): any;
   dispose(): this;
 }
+
+export class FunctionIntelligenceProvider {
+  id: string; kind: string; priority: number; capabilities: Set<string>; handlers: Record<string, Function>;
+  constructor(id: string, handlers?: Record<string, Function>, options?: { kind?: "local" | "cloud" | string; priority?: number; capabilities?: string[] });
+  available(context?: any): boolean | Promise<boolean>;
+  invoke(capability: string, request: any, context?: any): any;
+}
+export class IntelligenceRuntime {
+  providers: Map<string, FunctionIntelligenceProvider>; tools: Map<string, any>; preferLocal: boolean; timeout: number; maxToolRounds: number; stats: Record<string, number>;
+  constructor(options?: { preferLocal?: boolean; timeout?: number; maxToolRounds?: number });
+  registerProvider(id: string, provider: FunctionIntelligenceProvider | Record<string, Function>, options?: any): FunctionIntelligenceProvider;
+  removeProvider(id: string): boolean;
+  registerTool(name: string, definition: { description?: string; schema?: any }, handler: (argumentsValue: any, context: any) => any): this;
+  removeTool(name: string): boolean;
+  request(capability: string, request: any, options?: { provider?: string; fallback?: boolean; timeout?: number; signal?: AbortSignal; tools?: false | string[]; metadata?: any }): Promise<{ provider: string; capability: string; output: any; attempts: number }>;
+  stream(capability: string, request: any, options?: any): Promise<{ provider: string; stream: AsyncIterable<any> }>;
+  describe(): any;
+  report(): any;
+}

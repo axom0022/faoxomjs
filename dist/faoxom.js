@@ -26176,6 +26176,66 @@ class SceneCRDTBridge {
 }
 
 
+class WebXRDepthSensing {
+    constructor(options = {}) { this.smoothing = Math.max(0, Math.min(1, Number(options.smoothing) || 0)); this.bias = Math.max(0, Number(options.bias) || .01); this.information = null; this.width = 0; this.height = 0; this.meters = null; this.texture = null; this.normDepthBufferFromNormView = null; this.stats = { frames: 0, cpuFrames: 0, gpuFrames: 0, samples: 0, masks: 0, pointClouds: 0, unavailable: 0 }; }
+    update(frame, view) {
+        if (!frame || typeof frame.getDepthInformation !== "function") { this.information = null; this.stats.unavailable++; return false; }
+        const information = frame.getDepthInformation(view); if (!information) { this.information = null; this.stats.unavailable++; return false; }
+        this.information = information; this.width = information.width || 0; this.height = information.height || 0; this.texture = information.texture || null; this.normDepthBufferFromNormView = information.normDepthBufferFromNormView || null;
+        if (this.texture) { this.meters = null; this.stats.gpuFrames++; } else { const next = new Float32Array(this.width * this.height), previous = this.meters && this.meters.length === next.length ? this.meters : null; for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) { const index = y * this.width + x; let depth; if (typeof information.getDepthInMeters === "function") depth = information.getDepthInMeters(x, y); else if (information.data) { const data = information.data; const raw = data instanceof DataView ? data.getUint16(index * 2, true) : data[index]; depth = raw * (information.rawValueToMeters || 1); } else depth = 0; depth = Number.isFinite(depth) && depth > 0 ? depth : 0; next[index] = previous && previous[index] > 0 && depth > 0 ? previous[index] * this.smoothing + depth * (1 - this.smoothing) : depth; } this.meters = next; this.stats.cpuFrames++; }
+        this.stats.frames++; return true;
+    }
+    samplePixel(x, y) { if (!this.meters || !this.width || !this.height) return null; x = Math.max(0, Math.min(this.width - 1, Math.round(x))); y = Math.max(0, Math.min(this.height - 1, Math.round(y))); this.stats.samples++; const value = this.meters[y * this.width + x]; return value > 0 ? value : null; }
+    sample(u, v) { return this.samplePixel((Number(u) || 0) * (this.width - 1), (Number(v) || 0) * (this.height - 1)); }
+    isOccluded(u, v, virtualDepth, bias = this.bias) { const realDepth = this.sample(u, v); return realDepth !== null && Number(virtualDepth) > realDepth + Math.max(0, Number(bias) || 0); }
+    createOcclusionMask(virtualDepths, options = {}) { if (!this.meters || !virtualDepths || virtualDepths.length !== this.meters.length) throw new Error("Depth occlusion mask dimensions disagree"); const bias = options.bias === undefined ? this.bias : Math.max(0, Number(options.bias) || 0), output = new Uint8Array(this.meters.length); for (let i = 0; i < output.length; i++) output[i] = this.meters[i] > 0 && virtualDepths[i] > this.meters[i] + bias ? 255 : 0; this.stats.masks++; return output; }
+    toPointCloud(options = {}) { if (!this.meters) return new Float32Array; const step = Math.max(1, options.step | 0 || 1), fx = Number(options.fx) || this.width, fy = Number(options.fy) || this.height, cx = options.cx === undefined ? (this.width - 1) * .5 : Number(options.cx), cy = options.cy === undefined ? (this.height - 1) * .5 : Number(options.cy), points = []; for (let y = 0; y < this.height; y += step) for (let x = 0; x < this.width; x += step) { const depth = this.meters[y * this.width + x]; if (!(depth > 0)) continue; points.push((x - cx) * depth / fx, -(y - cy) * depth / fy, -depth); } this.stats.pointClouds++; return new Float32Array(points); }
+    copyDepth() { return this.meters ? new Float32Array(this.meters) : null; }
+    report() { let minimum = Infinity, maximum = 0, valid = 0; if (this.meters) for (const value of this.meters) if (value > 0) { minimum = Math.min(minimum, value); maximum = Math.max(maximum, value); valid++; } return { width: this.width, height: this.height, mode: this.texture ? "gpu" : this.meters ? "cpu" : "none", valid, minimum: valid ? minimum : null, maximum: valid ? maximum : null, stats: Object.assign({}, this.stats), limitations: "Consumes platform depth data. It does not infer unavailable depth, perform hole filling, or guarantee cross-device depth accuracy." }; }
+    clear() { this.information = null; this.meters = null; this.texture = null; this.width = this.height = 0; return this; }
+}
+
+function anchorVector(value) { return value && value.x !== undefined ? new Vector3(value.x, value.y, value.z) : new Vector3(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0); }
+function anchorQuaternion(value) { if (value && value.w !== undefined) return new Quaternion(value.x, value.y, value.z, value.w); return new Quaternion(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0, !value || value[3] === undefined ? 1 : value[3]); }
+class WebXRAnchorStore {
+    constructor(options = {}) { this.referenceSpace = options.referenceSpace || null; this.records = new Map; this.identities = new WeakMap; this.counter = 0; this.stats = { created: 0, restored: 0, updates: 0, removed: 0, lost: 0, frames: 0 }; }
+    _id(anchor) { let id = this.identities.get(anchor); if (!id) { id = `xr-anchor-${++this.counter}`; this.identities.set(anchor, id); } return id; }
+    _record(id, anchor, options = {}) { const record = { id, anchor: anchor || null, virtual: !anchor, label: options.label || "anchor", metadata: options.metadata || null, position: anchorVector(options.position), quaternion: anchorQuaternion(options.quaternion), matrix: options.matrix ? Array.from(options.matrix) : null, tracked: !!anchor, lastChangedTime: options.lastChangedTime || 0 }; this.records.set(id, record); return record; }
+    add(anchor, options = {}) { if (!anchor || typeof anchor !== "object") throw new Error("WebXR anchor object is required"); const id = options.id || this._id(anchor); if (this.records.has(id)) throw new Error(`Duplicate WebXR anchor ${id}`); const record = this._record(id, anchor, options); this.stats.created++; return record; }
+    async createFromHit(hit, options = {}) { const result = hit && (hit.hitResult || hit); if (!result || typeof result.createAnchor !== "function") throw new Error("Hit result does not support anchors"); const anchor = await result.createAnchor(); return this.add(anchor, Object.assign({}, options, hit && hit.position ? { position: hit.position, quaternion: hit.orientation, matrix: hit.matrix } : null)); }
+    async create(frame, transform, space, options = {}) { if (!frame || typeof frame.createAnchor !== "function") throw new Error("XRFrame does not support anchor creation"); return this.add(await frame.createAnchor(transform, space), options); }
+    update(frame, referenceSpace = this.referenceSpace) { const tracked = frame && frame.trackedAnchors ? new Set(frame.trackedAnchors) : null, changed = []; if (tracked) for (const anchor of tracked) if (!this.identities.has(anchor)) this.add(anchor); for (const record of this.records.values()) { if (!record.anchor) continue; if (tracked && !tracked.has(record.anchor)) { if (record.tracked) { record.tracked = false; this.stats.lost++; } continue; } const pose = frame && frame.getPose && record.anchor.anchorSpace ? frame.getPose(record.anchor.anchorSpace, referenceSpace) : null; if (pose && pose.transform) { const transform = pose.transform, position = transform.position || {}, orientation = transform.orientation || {}; record.position.set(position.x || 0, position.y || 0, position.z || 0); record.quaternion.set(orientation.x || 0, orientation.y || 0, orientation.z || 0, orientation.w === undefined ? 1 : orientation.w); record.matrix = transform.matrix ? Array.from(transform.matrix) : record.matrix; record.tracked = true; record.lastChangedTime = frame.predictedDisplayTime || record.lastChangedTime + 1; changed.push(record); this.stats.updates++; } } this.stats.frames++; return changed; }
+    remove(idOrRecord, options = {}) { const id = typeof idOrRecord === "object" ? idOrRecord.id : idOrRecord, record = this.records.get(id); if (!record) return false; if (options.deletePlatform !== false && record.anchor && typeof record.anchor.delete === "function") record.anchor.delete(); this.records.delete(id); this.stats.removed++; return true; }
+    get(id) { return this.records.get(id) || null; }
+    list(label) { return Array.from(this.records.values()).filter(record => label === undefined || record.label === label); }
+    nearest(pointValue, label) { const point = anchorVector(pointValue); let best = null; for (const record of this.list(label)) { const distance = point.distanceTo(record.position); if (!best || distance < best.distance) best = { record, distance }; } return best; }
+    serialize() { return { anchors: this.list().map(record => ({ id: record.id, label: record.label, metadata: record.metadata, position: record.position.toArray([]), quaternion: record.quaternion.toArray([]), matrix: record.matrix, lastChangedTime: record.lastChangedTime })) }; }
+    restore(data) { for (const item of data && data.anchors || []) { if (this.records.has(item.id)) continue; this._record(item.id, null, item); this.stats.restored++; const match = /^xr-anchor-(\d+)$/.exec(item.id); if (match) this.counter = Math.max(this.counter, Number(match[1])); } return this; }
+    report() { return { anchors: this.records.size, tracked: this.list().filter(record => record.tracked).length, virtual: this.list().filter(record => record.virtual).length, stats: Object.assign({}, this.stats), limitations: "Serialized anchors restore as virtual poses. Platform anchor persistence and relocalization depend on WebXR device support." }; }
+    clear(options = {}) { for (const record of this.list()) this.remove(record.id, options); return this; }
+}
+
+function intelligenceClone(value) { if (value === undefined || value === null || typeof value !== "object") return value; if (typeof structuredClone === "function") return structuredClone(value); return JSON.parse(JSON.stringify(value)); }
+class FunctionIntelligenceProvider {
+    constructor(id, handlers = {}, options = {}) { this.id = String(id); this.kind = options.kind || "local"; this.priority = Number(options.priority) || 0; this.handlers = handlers; this.capabilities = new Set(options.capabilities || Object.keys(handlers)); }
+    available(context) { return typeof this.handlers.available === "function" ? this.handlers.available(context) : true; }
+    invoke(capability, request, context) { const handler = this.handlers[capability] || this.handlers.invoke; if (typeof handler !== "function") throw new Error(`Provider ${this.id} does not implement ${capability}`); return handler(request, context, capability); }
+}
+class IntelligenceRuntime {
+    constructor(options = {}) { this.providers = new Map; this.tools = new Map; this.preferLocal = options.preferLocal !== false; this.timeout = Math.max(0, Number(options.timeout) || 0); this.maxToolRounds = Math.max(0, options.maxToolRounds | 0 || 4); this.stats = { requests: 0, successes: 0, failures: 0, fallbacks: 0, timeouts: 0, toolCalls: 0, toolFailures: 0, streams: 0 }; }
+    registerProvider(id, provider, options = {}) { if (this.providers.has(String(id))) throw new Error(`Duplicate intelligence provider ${id}`); const wrapped = provider instanceof FunctionIntelligenceProvider ? provider : new FunctionIntelligenceProvider(id, provider, options); this.providers.set(String(id), wrapped); return wrapped; }
+    removeProvider(id) { return this.providers.delete(String(id)); }
+    registerTool(name, definition, handler) { if (this.tools.has(name)) throw new Error(`Duplicate intelligence tool ${name}`); if (typeof handler !== "function") throw new Error("Intelligence tool requires a handler"); this.tools.set(name, { name, description: definition && definition.description || "", schema: definition && definition.schema || null, handler }); return this; }
+    removeTool(name) { return this.tools.delete(name); }
+    _candidates(capability, options = {}) { const requested = options.provider === undefined ? null : String(options.provider), candidates = Array.from(this.providers.values()).filter(provider => (!requested || provider.id === requested) && (provider.capabilities.has(capability) || provider.capabilities.has("invoke"))); candidates.sort((a, b) => { if (this.preferLocal && a.kind !== b.kind) return a.kind === "local" ? -1 : 1; return b.priority - a.priority || a.id.localeCompare(b.id); }); return candidates; }
+    async _timed(promise, timeout) { if (!(timeout > 0)) return await promise; let timer; try { return await Promise.race([ promise, new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("Intelligence request timed out"), { code: "TIMEOUT" })), timeout); }) ]); } finally { clearTimeout(timer); } }
+    async _tools(response, provider, capability, request, context, options) { let current = response; for (let round = 0; round < this.maxToolRounds && current && Array.isArray(current.toolCalls) && current.toolCalls.length; round++) { const results = []; for (const call of current.toolCalls) { const tool = this.tools.get(call.name); if (!tool || options.tools === false || Array.isArray(options.tools) && !options.tools.includes(call.name)) { results.push({ id: call.id, name: call.name, error: "tool-not-allowed" }); this.stats.toolFailures++; continue; } try { results.push({ id: call.id, name: call.name, value: await tool.handler(intelligenceClone(call.arguments), context) }); this.stats.toolCalls++; } catch (error) { results.push({ id: call.id, name: call.name, error: error.message || String(error) }); this.stats.toolFailures++; } } const followup = Object.assign({}, request, { previous: current, toolResults: results }); current = await this._timed(Promise.resolve(provider.invoke(capability, followup, context)), options.timeout === undefined ? this.timeout : options.timeout); } return current; }
+    async request(capability, request, options = {}) { this.stats.requests++; const context = { signal: options.signal || null, tools: Array.from(this.tools.values(), tool => ({ name: tool.name, description: tool.description, schema: tool.schema })), metadata: intelligenceClone(options.metadata), runtime: this }, errors = [], candidates = this._candidates(capability, options); if (!candidates.length) { this.stats.failures++; throw new Error(`No intelligence provider for ${capability}`); } for (let index = 0; index < candidates.length; index++) { const provider = candidates[index]; try { if (await provider.available(context) === false) throw new Error("provider-unavailable"); let response = await this._timed(Promise.resolve(provider.invoke(capability, intelligenceClone(request), context)), options.timeout === undefined ? this.timeout : options.timeout); response = await this._tools(response, provider, capability, request, context, options); this.stats.successes++; this.stats.fallbacks += index; return { provider: provider.id, capability, output: response, attempts: index + 1 }; } catch (error) { if (error && error.code === "TIMEOUT") this.stats.timeouts++; errors.push({ provider: provider.id, error: error && error.message || String(error) }); if (options.fallback === false) break; } } this.stats.failures++; const error = new Error(`All intelligence providers failed for ${capability}`); error.attempts = errors; throw error; }
+    async stream(capability, request, options = {}) { const candidates = this._candidates(capability, options); if (!candidates.length) throw new Error(`No intelligence provider for ${capability}`); const provider = candidates[0], context = { signal: options.signal || null, metadata: intelligenceClone(options.metadata), runtime: this }, handler = provider.handlers.stream || provider.handlers[capability]; if (typeof handler !== "function") throw new Error(`Provider ${provider.id} does not support streaming`); const iterable = await handler(intelligenceClone(request), context, capability); if (!iterable || typeof iterable[Symbol.asyncIterator] !== "function") throw new Error("Intelligence stream must be an async iterable"); this.stats.streams++; return { provider: provider.id, stream: iterable }; }
+    describe() { return { providers: Array.from(this.providers.values(), provider => ({ id: provider.id, kind: provider.kind, priority: provider.priority, capabilities: Array.from(provider.capabilities).sort() })).sort((a, b) => a.id.localeCompare(b.id)), tools: Array.from(this.tools.values(), tool => ({ name: tool.name, description: tool.description, schema: tool.schema })).sort((a, b) => a.name.localeCompare(b.name)) }; }
+    report() { return { providers: this.providers.size, tools: this.tools.size, preferLocal: this.preferLocal, stats: Object.assign({}, this.stats), limitations: "Provider orchestration only. Credentials, network transport, model hosting, moderation policy, billing, and trust decisions remain application responsibilities." }; }
+}
+
 class DecalGeometry extends Geometry {
     constructor(zarna, zarnb, zarnc) {
         super();
@@ -58930,6 +58990,10 @@ FaoxomJs.GPUResidencyManager2 = GPUResidencyManager2;
 
 FaoxomJs.RuntimeQualityContract = RuntimeQualityContract;
 
+FaoxomJs.FunctionIntelligenceProvider = FunctionIntelligenceProvider;
+
+FaoxomJs.IntelligenceRuntime = IntelligenceRuntime;
+
 FaoxomJs.CounterfactualRenderer = CounterfactualRenderer;
 
 FaoxomJs.PersistentGPUScene = PersistentGPUScene;
@@ -59504,6 +59568,10 @@ FaoxomJs.WebXRPlaneDetector = WebXRPlaneDetector;
 
 FaoxomJs.WebXRRoomMesh = WebXRRoomMesh;
 
+FaoxomJs.WebXRDepthSensing = WebXRDepthSensing;
+
+FaoxomJs.WebXRAnchorStore = WebXRAnchorStore;
+
 FaoxomJs.WebXRLightEstimator = WebXRLightEstimator;
 
 FaoxomJs.WebXRHaptics = WebXRHaptics;
@@ -59827,6 +59895,10 @@ FAOXOM["SpatialPortal"] = SpatialPortal;
 FAOXOM["CRDTDocument"] = CRDTDocument;
 FAOXOM["CRDTPresence"] = CRDTPresence;
 FAOXOM["SceneCRDTBridge"] = SceneCRDTBridge;
+FAOXOM["WebXRDepthSensing"] = WebXRDepthSensing;
+FAOXOM["WebXRAnchorStore"] = WebXRAnchorStore;
+FAOXOM["FunctionIntelligenceProvider"] = FunctionIntelligenceProvider;
+FAOXOM["IntelligenceRuntime"] = IntelligenceRuntime;
 FAOXOM["DecalGeometry"] = DecalGeometry;
 FAOXOM["Decal"] = Decal;
 FAOXOM["WorldStreamer"] = WorldStreamer;

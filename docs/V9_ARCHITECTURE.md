@@ -287,8 +287,39 @@ The world layer now exports `CRDTDocument`, `CRDTPresence`, and `SceneCRDTBridge
 
 This is a state-convergence layer, not a networking service. It does not provide transport, authentication, encryption, durable databases, server authority, anti-cheat policy, interest management, schema migration, or automatic conflict resolution for application-specific invariants.
 
+## Milestone 23: WebXR depth sensing
+
+`WebXRDepthSensing` consumes platform-provided CPU or GPU depth information:
+
+- CPU depth buffers and `getDepthInMeters` implementations normalize into meter-space arrays with optional temporal smoothing.
+- Pixel and normalized sampling, real-versus-virtual occlusion tests, full occlusion masks, depth copies, and camera-space point-cloud generation are included.
+- GPU depth textures remain exposed for renderer integration without pretending they are synchronously CPU-readable.
+
+Depth quality and availability are device-controlled. This layer does not infer unavailable depth, fill holes, calibrate sensors, or guarantee consistent accuracy across devices.
+
+## Milestone 24: tracked XR anchors
+
+`WebXRAnchorStore` provides stable runtime identities and metadata around platform anchors:
+
+- Anchors can be created from hit-test results or frame transforms, discovered through `trackedAnchors`, updated from reference-space poses, filtered by label, and queried by nearest position.
+- Tracking-loss transitions, platform deletion, deterministic IDs, statistics, and serializable pose snapshots are built in.
+- Serialized snapshots restore as explicitly virtual anchors and can seed application state without claiming platform relocalization.
+
+Persistent native anchors and relocalization remain dependent on browser and device APIs. A serialized pose is not equivalent to a platform-persisted spatial anchor.
+
+## Milestone 25: pluggable intelligence runtime
+
+The runtime layer now exports `FunctionIntelligenceProvider` and `IntelligenceRuntime`:
+
+- Local and cloud-classified providers declare capabilities, priority, availability, and function-based invocation without coupling the engine to a model vendor.
+- Deterministic routing can prefer local providers, fall back across failures, select a specific provider, enforce timeouts, pass cancellation signals, and expose attempt statistics.
+- Registered tools carry descriptions and schemas, execute through explicit allowlists, return structured results or errors, and support bounded provider follow-up rounds.
+- Async-iterable streaming, provider and tool introspection, and cloned request metadata support application-specific inference, embeddings, planning, or content workflows.
+
+This layer does not embed credentials, choose trust policy, host models, moderate content, estimate billing, or provide network transport. Applications remain responsible for provider security, privacy, consent, and output validation.
+
 ## Broader v9 program
 
-Later tracks cover broader XR and pluggable local or cloud intelligence.
+Future tracks remain gated by concrete use cases, deterministic tests, browser validation, fallback behavior, documentation, and release criteria.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
