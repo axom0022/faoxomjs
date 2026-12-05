@@ -8,7 +8,7 @@ import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, Ef
 
 import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, UVTexturePainter, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VirtualTexturePageCodec, GPUVirtualTextureResidency, VTSurface, VTShadowBaker } from "../textures/index.js";
 
-import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshCrowd, NavmeshManager, NetcodeSession, PortalSystem, SpatialPortal, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WebXRRoomMesh, WorldStreamer } from "../extras/index.js";
+import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, CRDTDocument, CRDTPresence, SceneCRDTBridge, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshCrowd, NavmeshManager, NetcodeSession, PortalSystem, SpatialPortal, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WebXRRoomMesh, WorldStreamer } from "../extras/index.js";
 
 import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RigDefinition, PoseRetargeter, HUMANOID_BONE_ALIASES, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
@@ -599,6 +599,12 @@ FaoxomJs.Pathfinder = Pathfinder;
 FaoxomJs.NavmeshManager = NavmeshManager;
 
 FaoxomJs.NavmeshCrowd = NavmeshCrowd;
+
+FaoxomJs.CRDTDocument = CRDTDocument;
+
+FaoxomJs.CRDTPresence = CRDTPresence;
+
+FaoxomJs.SceneCRDTBridge = SceneCRDTBridge;
 
 FaoxomJs.SpatialPortal = SpatialPortal;
 

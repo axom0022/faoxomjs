@@ -237,3 +237,47 @@ export class PortalSystem {
   restore(data: any): this;
   report(): any;
 }
+
+export interface CRDTOperation { id: string; actor: string; sequence: number; time: number; type: string; path: string; value?: any; delta?: number; tags?: string[]; }
+export class CRDTDocument {
+  actor: string; sequence: number; lamport: number; stats: Record<string, number>;
+  constructor(options: { actor: string | number });
+  set(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  delete(path: string | number | Array<string | number>): CRDTOperation;
+  increment(path: string | number | Array<string | number>, delta?: number): CRDTOperation;
+  add(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  remove(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  apply(operation: CRDTOperation): boolean;
+  applyAll(operations: CRDTOperation[]): number;
+  merge(other: CRDTDocument | CRDTOperation[] | { operations: CRDTOperation[] }): number;
+  get(path: any, fallback?: any): any;
+  has(path: any): boolean;
+  getCounter(path: any): number;
+  getSet(path: any): any[];
+  entry(path: any): any;
+  version(): Record<string, number>;
+  delta(version?: Record<string, number> | Map<string, number>): CRDTOperation[];
+  snapshot(): any;
+  restore(snapshot: any): this;
+  onOperation(listener: (operation: CRDTOperation, document: CRDTDocument) => void): () => boolean;
+  report(): any;
+}
+export class CRDTPresence {
+  actor: string; ttl: number; sequence: number; stats: Record<string, number>;
+  constructor(options?: { actor?: string | number; ttl?: number });
+  update(value: any, now?: number): any;
+  receive(packet: any, now?: number): boolean;
+  prune(now?: number): number;
+  list(now?: number): any[];
+  report(): any;
+}
+export class SceneCRDTBridge {
+  document: CRDTDocument; prefix: string; stats: Record<string, number>;
+  constructor(document: CRDTDocument, options?: { prefix?: string });
+  bind(id: string | number, object: any): this;
+  unbind(id: string | number): boolean;
+  writeTransform(id: string | number): CRDTOperation;
+  apply(id: string | number): boolean;
+  applyAll(): number;
+  report(): any;
+}

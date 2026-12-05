@@ -275,8 +275,20 @@ This is local steering rather than full reciprocal collision avoidance. It does 
 
 This baseline provides spatial math and orchestration, not a complete portal renderer. Stencil masking, oblique near-plane clipping, render-target scheduling, physics broadphase migration, audio propagation, and network authority remain external integrations.
 
+## Milestone 22: CRDT multiplayer state
+
+The world layer now exports `CRDTDocument`, `CRDTPresence`, and `SceneCRDTBridge` for transport-independent collaborative state:
+
+- Lamport timestamps, actor sequence numbers, version vectors, deterministic actor tie-breaking, operation deduplication, and delta generation support unordered and repeated delivery.
+- Last-writer-wins registers and tombstones, additive distributed counters, and observed-remove sets converge across peers while preserving concurrent additions.
+- Documents support operation listeners, full snapshots, restoration, peer merges, version-based deltas, and deterministic reports.
+- Ephemeral presence packets provide monotonic per-actor updates, stale-packet rejection, explicit clocks for deterministic expiry tests, and configurable time-to-live.
+- `SceneCRDTBridge` binds existing `Object3D`-compatible entities and synchronizes position, quaternion, and scale without replacing the existing scene API.
+
+This is a state-convergence layer, not a networking service. It does not provide transport, authentication, encryption, durable databases, server authority, anti-cheat policy, interest management, schema migration, or automatic conflict resolution for application-specific invariants.
+
 ## Broader v9 program
 
-Later tracks cover CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
+Later tracks cover broader XR and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

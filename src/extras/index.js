@@ -66,6 +66,8 @@ export * from "./NavmeshCrowd.js";
 
 export * from "./PortalSystem.js";
 
+export * from "./CRDTDocument.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";
