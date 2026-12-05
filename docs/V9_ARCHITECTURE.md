@@ -330,6 +330,18 @@ This layer does not embed credentials, choose trust policy, host models, moderat
 
 This is an explicit scene mutation layer, not a security sandbox. Asset loading, arbitrary scripts, semantic correctness, user permissions, multiplayer authority, and trust decisions remain application responsibilities.
 
+## Milestone 27: runtime permission and approval policy
+
+`RuntimePermissionPolicy` adds an in-process authorization boundary for tools, automation, and scene commands:
+
+- Principals receive direct grants or named roles containing allow patterns, deny patterns, resource scopes, and deterministic time-window quotas.
+- Exact and wildcard capability matching uses explicit-deny precedence and a configurable default effect.
+- Sensitive action and resource patterns can require bounded, expiring, limited-use approval tokens issued by the host application.
+- Decisions expose stable reason codes, maintain bounded audit history, count allows, denials, approvals, and quota failures, and accept explicit clocks for deterministic simulation and tests.
+- `SceneCommandRuntime` can enforce the policy per command with a configured principal or per-transaction principal and approval context before mutating the scene.
+
+This is an in-process policy engine, not an identity or security service. Identity verification, cryptographic tokens, tamper-proof audit storage, server-side enforcement, and organizational policy distribution remain external responsibilities.
+
 ## Broader v9 program
 
 Future tracks remain gated by concrete use cases, deterministic tests, browser validation, fallback behavior, documentation, and release criteria.

@@ -262,17 +262,34 @@ export interface SceneCommand {
 }
 export class SceneCommandRuntime {
   root: any; rootId: string; objects: Map<string, any>; factories: Map<string, Function>; allowedProperties: Set<string>; undoStack: any[]; redoStack: any[]; audit: any[]; stats: Record<string, number>;
-  constructor(root: any, options?: { rootId?: string; allowedProperties?: string[]; maxHistory?: number });
+  constructor(root: any, options?: { rootId?: string; allowedProperties?: string[]; maxHistory?: number; policy?: RuntimePermissionPolicy; principal?: string });
   registerFactory(type: string, factory: (options?: any, command?: SceneCommand) => any): this;
   removeFactory(type: string): boolean;
   register(id: string | number, object: any, parentId?: string | number): any;
   unregister(id: string | number, options?: { recursive?: boolean }): boolean;
   get(id: string | number): any | null;
   idOf(object: any): string | null;
-  execute(commands: SceneCommand | SceneCommand[], options?: { history?: boolean }): { commands: number };
+  execute(commands: SceneCommand | SceneCommand[], options?: { history?: boolean; principal?: string; approval?: string; now?: number }): { commands: number };
   undo(): boolean;
   redo(): boolean;
   schema(): { operations: string[]; factories: string[]; allowedProperties: string[] };
   executeResponse(response: any, options?: { history?: boolean }): { commands: number };
+  report(): any;
+}
+
+export interface PermissionDecision { allowed: boolean; principal: string; action: string; resource: string; reason: string; time: number; approvalRequired: boolean; }
+export class RuntimePermissionPolicy {
+  defaultEffect: "allow" | "deny"; roles: Map<string, any>; assignments: Map<string, Set<string>>; principals: Map<string, any>; audit: PermissionDecision[]; stats: Record<string, number>;
+  constructor(options?: { defaultEffect?: "allow" | "deny"; maxAudit?: number });
+  defineRole(name: string, definition?: { allow?: string | string[]; deny?: string | string[]; resources?: string | string[]; limits?: Array<{ action?: string; max: number; window?: number }> }): this;
+  removeRole(name: string): boolean;
+  assign(principal: string, roles: string | string[]): this;
+  grant(principal: string, definition?: any): this;
+  requireApproval(action: string, resource?: string): this;
+  issueApproval(principal: string, action: string, resource?: string, options?: { now?: number; ttl?: number; uses?: number }): string;
+  revokeApproval(token: string): boolean;
+  decide(principal: string, action: string, resource?: string, context?: { now?: number; approval?: string; consume?: boolean }): PermissionDecision;
+  authorize(principal: string, action: string, resource?: string, context?: { now?: number; approval?: string; consume?: boolean }): PermissionDecision;
+  prune(now?: number): number;
   report(): any;
 }

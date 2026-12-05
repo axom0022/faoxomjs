@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { Object3D } from "../src/core/Object3D.js";
+import { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.js";
+import { SceneCommandRuntime } from "../src/extras/SceneCommandRuntime.js";
+const policy=new RuntimePermissionPolicy({defaultEffect:"deny",maxAudit:20});
+policy.defineRole("editor",{allow:["scene.*","ai.complete"],deny:["scene.set.secret"],resources:["*"] ,limits:[{action:"ai.complete",max:2,window:100}]}); policy.assign("alice",["editor"]);
+assert.equal(policy.decide("alice","scene.create","cube",{now:0}).allowed,true); assert.equal(policy.decide("bob","scene.create","cube",{now:0}).allowed,false); assert.equal(policy.decide("alice","scene.set.secret","cube",{now:0}).reason,"explicit-deny");
+assert.equal(policy.decide("alice","ai.complete","model",{now:0}).allowed,true); assert.equal(policy.decide("alice","ai.complete","model",{now:10}).allowed,true); assert.equal(policy.decide("alice","ai.complete","model",{now:20}).reason,"quota-exceeded"); assert.equal(policy.decide("alice","ai.complete","model",{now:101}).allowed,true);
+policy.requireApproval("scene.remove","*"); assert.equal(policy.decide("alice","scene.remove","cube",{now:1000}).reason,"approval-required"); const token=policy.issueApproval("alice","scene.remove","cube",{now:1000,ttl:50}); assert.equal(policy.decide("alice","scene.remove","cube",{now:1010,approval:token}).allowed,true); assert.equal(policy.decide("alice","scene.remove","cube",{now:1011,approval:token}).allowed,false);
+const expired=policy.issueApproval("alice","scene.remove","cube",{now:2000,ttl:10}); assert.equal(policy.decide("alice","scene.remove","cube",{now:2011,approval:expired}).allowed,false); assert.equal(policy.prune(2011),1);
+const root=new Object3D, runtime=new SceneCommandRuntime(root,{policy,principal:"alice"}); runtime.execute({op:"create",id:"cube",type:"object"},{now:3000}); assert.ok(runtime.get("cube")); assert.throws(()=>runtime.execute({op:"remove",id:"cube"},{now:3000}),/approval-required/); const removeToken=policy.issueApproval("alice","scene.remove","cube",{now:3000}); runtime.execute({op:"remove",id:"cube"},{now:3001,approval:removeToken}); assert.equal(runtime.get("cube"),null);
+const deniedRuntime=new SceneCommandRuntime(new Object3D,{policy,principal:"bob"}); assert.throws(()=>deniedRuntime.execute({op:"create",id:"x",type:"object"},{now:0}),/Permission denied/);
+assert.equal(policy.report().pendingApprovals,0); assert.ok(policy.report().stats.denied>=4); assert.ok(policy.audit.length<=20); assert.throws(()=>policy.authorize("bob","scene.create","x",{now:0}),/Permission denied/);
+console.log("Runtime permission policy passed");

@@ -7,7 +7,7 @@ function sceneCommandQuaternion(value, fallback) { if (!value) return fallback.s
 class SceneCommandRuntime {
     constructor(root, options = {}) {
         if (!root || typeof root.add !== "function" || typeof root.remove !== "function") throw new Error("SceneCommandRuntime requires an Object3D-compatible root");
-        this.root = root; this.rootId = String(options.rootId || "root"); this.objects = new Map([[ this.rootId, root ]]); this.identities = new WeakMap([[ root, this.rootId ]]); this.factories = new Map; this.allowedProperties = new Set(options.allowedProperties || [ "name", "visible", "renderOrder", "userData" ]); this.undoStack = []; this.redoStack = []; this.audit = []; this.maxHistory = Math.max(0, options.maxHistory === undefined ? 100 : options.maxHistory | 0); this.stats = { transactions: 0, commands: 0, created: 0, removed: 0, transformed: 0, reparented: 0, properties: 0, undos: 0, redos: 0, failures: 0 };
+        this.root = root; this.rootId = String(options.rootId || "root"); this.policy = options.policy || null; this.principal = String(options.principal || "local"); this.objects = new Map([[ this.rootId, root ]]); this.identities = new WeakMap([[ root, this.rootId ]]); this.factories = new Map; this.allowedProperties = new Set(options.allowedProperties || [ "name", "visible", "renderOrder", "userData" ]); this.undoStack = []; this.redoStack = []; this.audit = []; this.maxHistory = Math.max(0, options.maxHistory === undefined ? 100 : options.maxHistory | 0); this.stats = { transactions: 0, commands: 0, created: 0, removed: 0, transformed: 0, reparented: 0, properties: 0, undos: 0, redos: 0, failures: 0 };
         this.registerFactory("object", () => new Object3D);
     }
     registerFactory(type, factory) { if (typeof factory !== "function") throw new Error("Scene command factory must be a function"); this.factories.set(String(type), factory); return this; }
@@ -40,7 +40,7 @@ class SceneCommandRuntime {
         throw new Error(`Unsupported internal scene command ${command.op}`);
     }
     execute(input, options = {}) {
-        const commands = Array.isArray(input) ? input.map(sceneCommandClone) : [ sceneCommandClone(input) ]; this._validate(commands); const inverses = [], started = this.audit.length;
+        const commands = Array.isArray(input) ? input.map(sceneCommandClone) : [ sceneCommandClone(input) ]; this._validate(commands); if (this.policy) { const principal = String(options.principal || this.principal); for (const command of commands) this.policy.authorize(principal, `scene.${command.op}`, String(command.id === undefined ? this.rootId : command.id), { approval: options.approval, now: options.now }); } const inverses = [], started = this.audit.length;
         try { for (const command of commands) { const inverse = this._apply(command); inverses.unshift(inverse); this.audit.push({ index: this.audit.length, command: sceneCommandClone(command) }); this.stats.commands++; } } catch (error) { for (const inverse of inverses) try { this._apply(inverse); } catch (_) {} this.audit.length = started; this.stats.failures++; throw error; }
         if (options.history !== false && this.maxHistory > 0) { this.undoStack.push({ undo: inverses, redo: commands }); if (this.undoStack.length > this.maxHistory) this.undoStack.shift(); this.redoStack.length = 0; }
         this.stats.transactions++; return { commands: commands.length };
@@ -49,6 +49,6 @@ class SceneCommandRuntime {
     redo() { const transaction = this.redoStack.pop(); if (!transaction) return false; const inverses = []; for (const command of transaction.redo) inverses.unshift(this._apply(command)); transaction.undo = inverses; this.undoStack.push(transaction); this.stats.redos++; return true; }
     schema() { return { operations: [ "create", "remove", "transform", "set", "reparent" ], factories: Array.from(this.factories.keys()).sort(), allowedProperties: Array.from(this.allowedProperties).sort() }; }
     executeResponse(response, options) { const commands = response && (response.commands || response.output && response.output.commands); if (!Array.isArray(commands)) throw new Error("Intelligence response does not contain scene commands"); return this.execute(commands, options); }
-    report() { return { objects: this.objects.size, factories: this.factories.size, undo: this.undoStack.length, redo: this.redoStack.length, audit: this.audit.length, stats: Object.assign({}, this.stats), limitations: "Explicit allowlisted scene mutation only. Asset loading, arbitrary code execution, semantic validation, permissions, and multiplayer authority remain external." }; }
+    report() { return { objects: this.objects.size, factories: this.factories.size, policy: !!this.policy, principal: this.principal, undo: this.undoStack.length, redo: this.redoStack.length, audit: this.audit.length, stats: Object.assign({}, this.stats), limitations: "Explicit allowlisted scene mutation only. Asset loading, arbitrary code execution, semantic validation, permissions, and multiplayer authority remain external." }; }
 }
 export { SceneCommandRuntime };

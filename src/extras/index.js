@@ -76,6 +76,8 @@ export * from "./IntelligenceRuntime.js";
 
 export * from "./SceneCommandRuntime.js";
 
+export * from "./RuntimePermissionPolicy.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";

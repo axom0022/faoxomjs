@@ -3,3 +3,4 @@ export { ArchetypeJobScheduler, ArchetypeQuery, ArchetypeTable, ArchetypeWorld, 
 export { CapabilityProfile, Engine, EngineWorld, FeatureManifest, FrameContext } from "../src/extras/EngineRuntime.js";
 export { FunctionIntelligenceProvider, IntelligenceRuntime } from "../src/extras/IntelligenceRuntime.js";
 export { SceneCommandRuntime } from "../src/extras/SceneCommandRuntime.js";
+export { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.js";
