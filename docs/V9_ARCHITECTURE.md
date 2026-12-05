@@ -318,6 +318,18 @@ The runtime layer now exports `FunctionIntelligenceProvider` and `IntelligenceRu
 
 This layer does not embed credentials, choose trust policy, host models, moderate content, estimate billing, or provide network transport. Applications remain responsible for provider security, privacy, consent, and output validation.
 
+## Milestone 26: validated scene command runtime
+
+`SceneCommandRuntime` provides an explicit mutation boundary for authored tools and intelligence-generated scene plans:
+
+- Existing `Object3D`-compatible roots and objects retain their normal APIs while receiving stable command IDs through a separate registry.
+- Allowlisted commands create factory-backed objects, remove objects, update transforms, set approved properties, and reparent hierarchy nodes.
+- Whole transactions are preflight validated, application failures roll back already-applied commands, and prototype or unapproved property writes are rejected.
+- Bounded undo and redo history covers creation, removal, transforms, properties, and hierarchy edits, while an audit log records accepted public commands.
+- A serializable schema describes permitted operations, factories, and properties, and `executeResponse` consumes structured command arrays from the pluggable intelligence runtime without evaluating code.
+
+This is an explicit scene mutation layer, not a security sandbox. Asset loading, arbitrary scripts, semantic correctness, user permissions, multiplayer authority, and trust decisions remain application responsibilities.
+
 ## Broader v9 program
 
 Future tracks remain gated by concrete use cases, deterministic tests, browser validation, fallback behavior, documentation, and release criteria.

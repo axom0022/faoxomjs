@@ -74,6 +74,8 @@ export * from "./WebXRAnchorStore.js";
 
 export * from "./IntelligenceRuntime.js";
 
+export * from "./SceneCommandRuntime.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";

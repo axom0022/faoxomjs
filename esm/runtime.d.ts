@@ -245,3 +245,34 @@ export class IntelligenceRuntime {
   describe(): any;
   report(): any;
 }
+
+export interface SceneCommand {
+  op: "create" | "remove" | "transform" | "set" | "reparent";
+  id: string | number;
+  type?: string;
+  parent?: string | number;
+  options?: any;
+  transform?: { position?: any; quaternion?: any; scale?: any };
+  position?: any;
+  quaternion?: any;
+  scale?: any;
+  property?: string;
+  value?: any;
+  properties?: Record<string, any>;
+}
+export class SceneCommandRuntime {
+  root: any; rootId: string; objects: Map<string, any>; factories: Map<string, Function>; allowedProperties: Set<string>; undoStack: any[]; redoStack: any[]; audit: any[]; stats: Record<string, number>;
+  constructor(root: any, options?: { rootId?: string; allowedProperties?: string[]; maxHistory?: number });
+  registerFactory(type: string, factory: (options?: any, command?: SceneCommand) => any): this;
+  removeFactory(type: string): boolean;
+  register(id: string | number, object: any, parentId?: string | number): any;
+  unregister(id: string | number, options?: { recursive?: boolean }): boolean;
+  get(id: string | number): any | null;
+  idOf(object: any): string | null;
+  execute(commands: SceneCommand | SceneCommand[], options?: { history?: boolean }): { commands: number };
+  undo(): boolean;
+  redo(): boolean;
+  schema(): { operations: string[]; factories: string[]; allowedProperties: string[] };
+  executeResponse(response: any, options?: { history?: boolean }): { commands: number };
+  report(): any;
+}
