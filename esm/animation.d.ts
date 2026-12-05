@@ -19,6 +19,25 @@ export class NeuralMotionModel {
   static fromJSON(data: any): NeuralMotionModel;
 }
 
+export class RigDefinition {
+  root: any; bones: any[]; parent: Int32Array; restPose: Float32Array; height: number; roles: Map<string, number>;
+  constructor(root: any, options?: { includeObjects?: boolean; mapping?: Record<string, string> });
+  index(roleOrName: string): number;
+  bone(roleOrName: string): any | null;
+  capturePose(target?: Float32Array): Float32Array;
+  applyPose(pose: ArrayLike<number>, weight?: number): this;
+  reset(weight?: number): this;
+  report(): any;
+}
+export class PoseRetargeter {
+  source: RigDefinition; target: RigDefinition; positionScale: number; mapping: any[]; stats: Record<string, number>;
+  constructor(sourceRig: RigDefinition, targetRig: RigDefinition, options?: { positionScale?: number; rootRole?: string; translateBones?: string[]; preserveScale?: boolean });
+  retargetPose(sourcePose: ArrayLike<number>, targetPose?: Float32Array): Float32Array;
+  retargetCurrent(options?: { target?: Float32Array; apply?: boolean; weight?: number }): Float32Array;
+  report(): any;
+}
+export const HUMANOID_BONE_ALIASES: Record<string, string[]>;
+
 export class NeuralMotionController {
   model: NeuralMotionModel;
   fixedDelta: number;

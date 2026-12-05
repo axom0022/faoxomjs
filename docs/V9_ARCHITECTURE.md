@@ -172,8 +172,19 @@ The animation layer now includes a deterministic neural-motion runtime:
 
 This is an inference and playback baseline, not a trained universal locomotion model. Applications must provide trained weights, matching feature normalization, output semantics, skeletal pose application, and contact or IK correction. Recurrent networks, ONNX import, GPU inference, model training, and automatic feature extraction remain future integrations.
 
+## Milestone 13: rig definitions and pose retargeting
+
+The animation layer now has a packed-pose rigging and runtime retargeting baseline:
+
+- `RigDefinition` discovers bone hierarchies, captures parent indices and local rest transforms, resolves common humanoid aliases, measures rig height, and packs position, quaternion, and scale into ten-float records.
+- Poses can be captured, blended onto live hierarchies, reset to rest state, and inspected for missing humanoid roles.
+- `PoseRetargeter` maps semantic roles first and normalized names second, transfers local rest-pose rotation deltas, scales selected translation channels by rig height, optionally transfers scale, and applies weighted results.
+- Mapping and pose statistics, explicit mapping overrides, Mixamo-style name normalization, typed declarations, deterministic hierarchy tests, and browser validation are included.
+
+This baseline does not infer arbitrary joint semantics or solve all differences in bone axes. Production characters can still require authored role maps, rest-axis calibration, twist distribution, joint limits, contact preservation, and IK cleanup. Existing `TwoBoneIKSolver`, `SkeletonRetargeter`, and `AnimationRetargeter` remain complementary tools.
+
 ## Broader v9 program
 
-Later tracks cover rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

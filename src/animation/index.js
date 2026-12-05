@@ -20,6 +20,7 @@ export * from "./TwoBoneIKSolver.js";
 
 export * from "./MotionMatcher.js";
 export * from "./NeuralMotion.js";
+export * from "./RigRetargeting.js";
 
 export * from "./AnimationRetargeter.js";
 
