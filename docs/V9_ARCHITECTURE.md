@@ -219,8 +219,20 @@ The XR layer now consumes platform-provided room meshes through `WebXRRoomMesh`:
 
 Room reconstruction depends on browser and device support. This layer does not fabricate geometry when mesh detection is unavailable, guarantee closed or watertight rooms, correct platform semantic labels, persist scans, or define privacy and consent policy. Applications must treat captured room geometry as sensitive spatial data.
 
+## Milestone 17: multi-screen off-axis frusta
+
+The camera layer now exports `MultiScreenFrustum` for calibrated display walls and tracked viewers:
+
+- Physical display planes are defined by lower-left, lower-right, and upper-left world-space corners and converted into generalized asymmetric projection matrices.
+- Eye updates produce a dedicated existing `PerspectiveCamera` per enabled display, with deterministic frustum, basis, distance, viewport, and scissor state.
+- Grid wall generation supports rows, columns, physical gaps, bezel compensation, wall orientation, pixel dimensions, and stable display IDs.
+- Sequential rendering orchestrates existing renderer viewport, scissor, and render calls, while enabled display selection permits partial walls.
+- Calibration state can be serialized and restored, and reports expose display, view, render, frame, and calibration counts.
+
+This is single-renderer sequential orchestration. It does not provide cross-device frame lock, hardware swap synchronization, network transport, distributed scene replication, or automatic physical calibration. Those capabilities require platform-specific synchronization and calibration systems outside this API.
+
 ## Broader v9 program
 
-Later tracks cover multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

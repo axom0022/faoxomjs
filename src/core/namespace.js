@@ -14,7 +14,7 @@ import { AnimationAction, AnimationClip, AnimationCompressor, AnimationControlle
 
 import { AssetLoader, AssetStreamManager, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
 
-import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
+import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, MultiScreenFrustum, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
 
 import { CameraHelper, DirectionalLightHelper, PointLightHelper, SkeletonHelper, StatsPanel } from "../helpers/index.js";
 
@@ -453,6 +453,8 @@ FaoxomJs.RectAreaLight = RectAreaLight;
 FaoxomJs.Camera = Camera;
 
 FaoxomJs.PerspectiveCamera = PerspectiveCamera;
+
+FaoxomJs.MultiScreenFrustum = MultiScreenFrustum;
 
 FaoxomJs.OrthographicCamera = OrthographicCamera;
 

@@ -144,6 +144,26 @@ export class PerspectiveCamera extends Camera {
   clearViewOffset(): void;
 }
 
+export interface MultiScreenDisplay { id: string | number; lowerLeft: Vector3; lowerRight: Vector3; upperLeft: Vector3; viewport: { x: number; y: number; width: number; height: number }; camera: PerspectiveCamera; enabled: boolean; metadata: any; bezel: { left: number; right: number; bottom: number; top: number }; projection: any; }
+export class MultiScreenFrustum {
+  near: number; far: number; eye: Vector3; displays: Map<string | number, MultiScreenDisplay>; stats: Record<string, number>;
+  constructor(options?: { near?: number; far?: number; eye?: Vector3 | ArrayLike<number> | { x: number; y: number; z: number } });
+  addDisplay(id: string | number, specification?: any): MultiScreenDisplay;
+  removeDisplay(id: string | number): boolean;
+  getDisplay(id: string | number): MultiScreenDisplay | null;
+  setDisplayEnabled(id: string | number, enabled?: boolean): this;
+  setEnabledDisplays(ids: Iterable<string | number>): this;
+  setEye(eye: any): this;
+  configureWall(options?: { rows?: number; columns?: number; width?: number; height?: number; gap?: number; gapX?: number; gapY?: number; origin?: any; right?: any; up?: any; prefix?: string; bezel?: any; viewportWidth?: number; viewportHeight?: number; pixelWidth?: number; pixelHeight?: number; viewportGapX?: number; viewportGapY?: number; viewportX?: number; viewportY?: number }): this;
+  calculate(record: MultiScreenDisplay, eye?: Vector3): any;
+  update(eye?: any): MultiScreenDisplay[];
+  render(renderer: any, scene: any, eye?: any, options?: { renderView?: (renderer: any, scene: any, camera: PerspectiveCamera, display: MultiScreenDisplay) => void }): MultiScreenDisplay[];
+  getViews(): MultiScreenDisplay[];
+  calibration(): any;
+  restore(calibration: any): this;
+  report(): any;
+}
+
 export class OrthographicCamera extends Camera {
   override type: string;
   zoom: number;
