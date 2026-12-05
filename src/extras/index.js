@@ -146,6 +146,7 @@ export * from "./RollbackSimulation.js";
 export * from "./ResidencyManager.js";
 
 export * from "./AutomaticLOD.js";
+export * from "./SemanticLOD.js";
 
 export * from "./BVH.js";
 
