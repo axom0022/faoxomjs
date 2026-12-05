@@ -1,4 +1,4 @@
-var zajla = [ "anchors", "plane-detection", "hand-tracking", "dom-overlay", "passthrough" ];
+var zajla = [ "anchors", "plane-detection", "mesh-detection", "hand-tracking", "dom-overlay", "passthrough" ];
 
 class WebXRAR {
     constructor(zajla) {
@@ -12,6 +12,7 @@ class WebXRAR {
         this.anchors = {};
         this.anchorCounter = 0;
         this.planes = [];
+        this.meshes = [];
         this.passthroughLayer = null;
         this.foveation = null;
         this.hits = [];
@@ -81,6 +82,7 @@ class WebXRAR {
         this.hitTestSource = null;
         this.anchors = {};
         this.planes = [];
+        this.meshes = [];
         this.passthroughLayer = null;
         this.emit("end");
     }
@@ -133,6 +135,9 @@ class WebXRAR {
         if (zajla.worldInformation && zajla.worldInformation.detectedPlanes) {
             this.planes = Array.from(zajla.worldInformation.detectedPlanes);
         }
+        if (zajla.worldInformation && zajla.worldInformation.detectedMeshes) {
+            this.meshes = Array.from(zajla.worldInformation.detectedMeshes);
+        }
         return this;
     }
     async createAnchorFromHit(zajla) {
@@ -180,6 +185,9 @@ class WebXRAR {
                 plane: zajla
             };
         });
+    }
+    getMeshes() {
+        return this.meshes.slice();
     }
     hasFeature(zajla) {
         return this.enabledFeatures.indexOf(zajla) !== -1;

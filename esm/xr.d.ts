@@ -30,6 +30,22 @@ export class WebXRPlaneDetector {
   update(frame: any, referenceSpace: any): DetectedPlane[];
 }
 
+export interface RoomMeshRecord { id: string; label: string; object: any; geometry: any; worldBounds: any; vertices: number; triangles: number; lastChangedTime: number; }
+export class WebXRRoomMesh {
+  root: Object3D;
+  records: Map<string, RoomMeshRecord>;
+  stats: Record<string, number>;
+  constructor(options?: { root?: Object3D; name?: string; referenceSpace?: any; materialFactory?: (label: string, source: any) => any });
+  update(frame: any, referenceSpace?: any): { added: RoomMeshRecord[]; updated: RoomMeshRecord[]; removed: RoomMeshRecord[] };
+  getMeshes(): RoomMeshRecord[];
+  getByLabel(label: string): RoomMeshRecord[];
+  nearest(point: Vector3 | { x: number; y: number; z: number }, label?: string): { record: RoomMeshRecord; distance: number } | null;
+  createOcclusionMaterial(factory?: (record: RoomMeshRecord) => any): this;
+  report(): any;
+  clear(): this;
+  dispose(): this;
+}
+
 export class WebXRLightEstimator {
   renderer: WebGLRenderer;
   directionalLight: DirectionalLight;
@@ -74,6 +90,7 @@ export class WebXRAR {
   removeAnchor(anchor: any): this;
   getAnchors(): WebXRAnchorEntry[];
   getPlanes(): any[];
+  getMeshes(): any[];
   setFoveation(level: number): this;
   getFoveation(): number;
   requestPassthrough(): any | null;

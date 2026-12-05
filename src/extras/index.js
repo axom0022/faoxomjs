@@ -121,6 +121,7 @@ export * from "./ContinuousLOD.js";
 export * from "./WebXRHandTracker.js";
 
 export * from "./WebXRPlaneDetector.js";
+export * from "./WebXRRoomMesh.js";
 
 export * from "./WebXRLightEstimator.js";
 

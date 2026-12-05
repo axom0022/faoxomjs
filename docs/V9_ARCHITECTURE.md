@@ -207,8 +207,20 @@ The in-painter is deterministic neighbor diffusion and dilation, not semantic or
 
 The manager schedules and retains decoded asset values, but it does not define a universal archive format, persist a browser cache, verify cryptographic content hashes, patch binary deltas, or automatically upload resources to a renderer. Applications still choose format loaders, dependency manifests, quality policies, and disposal behavior.
 
+## Milestone 16: WebXR room meshes
+
+The XR layer now consumes platform-provided room meshes through `WebXRRoomMesh`:
+
+- Incremental ingestion of `detectedMeshes`, stable runtime identities, `lastChangedTime` geometry rebuilds, pose updates, and removal tracking.
+- Typed vertex and index conversion into existing `Geometry` and `Mesh` objects with generated normals, bounds, semantic labels, and lifecycle cleanup.
+- A root group can be attached directly to a scene for visualization, depth occlusion, collision-source extraction, or spatial queries.
+- Label filtering, world-space nearest-bound queries, configurable materials, occlusion-material replacement, and mesh, vertex, triangle, and transition statistics are included.
+- `WebXRAR` now accepts the `mesh-detection` feature and exposes the current raw detected mesh set.
+
+Room reconstruction depends on browser and device support. This layer does not fabricate geometry when mesh detection is unavailable, guarantee closed or watertight rooms, correct platform semantic labels, persist scans, or define privacy and consent policy. Applications must treat captured room geometry as sensitive spatial data.
+
 ## Broader v9 program
 
-Later tracks cover room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
