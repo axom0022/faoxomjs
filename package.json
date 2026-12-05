@@ -43,6 +43,10 @@
       "types": "./esm/materials.d.ts",
       "default": "./esm/materials.js"
     },
+    "./textures": {
+      "types": "./esm/textures.d.ts",
+      "default": "./esm/textures.js"
+    },
     "./lighting": {
       "types": "./esm/lighting.d.ts",
       "default": "./esm/lighting.js"

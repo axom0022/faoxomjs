@@ -183,8 +183,20 @@ The animation layer now has a packed-pose rigging and runtime retargeting baseli
 
 This baseline does not infer arbitrary joint semantics or solve all differences in bone axes. Production characters can still require authored role maps, rest-axis calibration, twist distribution, joint limits, contact preservation, and IK cleanup. Existing `TwoBoneIKSolver`, `SkeletonRetargeter`, and `AnimationRetargeter` remain complementary tools.
 
+## Milestone 14: UV texture painting and in-painting
+
+The texture layer now exports `UVTexturePainter` for deterministic runtime atlas editing:
+
+- Typed RGBA and coverage buffers with configurable wrapping, vertical orientation, background state, snapshots, and reports.
+- Circular brush dabs with hardness and opacity, resampled UV strokes, source-over blending, and direct sampling.
+- Barycentric UV-triangle rasterization with interpolated vertex colors and whole-geometry rasterization for indexed or nonindexed meshes.
+- Iterative coverage-aware neighbor diffusion for hole filling and UV island padding, with orthogonal or diagonal neighborhoods.
+- Direct conversion to existing `DataTexture`, plus a new `faoxomjs/textures` ESM entry point and TypeScript declarations.
+
+The in-painter is deterministic neighbor diffusion and dilation, not semantic or generative image synthesis. It does not infer missing objects, understand material meaning, automatically detect UV island barriers, or synthesize high-frequency detail. Production authoring can provide masks and combine this layer with local or cloud image models later.
+
 ## Broader v9 program
 
-Later tracks cover UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

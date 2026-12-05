@@ -2,6 +2,7 @@ import * as math from "./math.js";
 import * as core from "./core.js";
 import * as geometry from "./geometry.js";
 import * as materials from "./materials.js";
+import * as textures from "./textures.js";
 import * as lighting from "./lighting.js";
 import * as postprocessing from "./postprocessing.js";
 import * as physics from "./physics.js";
@@ -20,6 +21,7 @@ export * from "./math.js";
 export * from "./core.js";
 export * from "./geometry.js";
 export * from "./materials.js";
+export * from "./textures.js";
 export * from "./lighting.js";
 export * from "./postprocessing.js";
 export * from "./physics.js";
@@ -43,6 +45,7 @@ declare const FaoxomJs: typeof math &
   typeof core &
   typeof geometry &
   typeof materials &
+  typeof textures &
   typeof lighting &
   typeof postprocessing &
   typeof physics &
