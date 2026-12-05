@@ -87,6 +87,19 @@ export const gpuFluidDensityWGSL: string;
 export const gpuFluidIntegrateWGSL: string;
 export const gpuSoftBodyWGSL: string;
 
+export class GPUWorldClipmap {
+  levelCount: number; resolution: number; baseSpacing: number; texture: any; view: any; levelBuffer: any; levels: any[]; stats: any;
+  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
+  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }): this;
+  extent(level: number): number;
+  update(center: { x: number; z: number } | { position: { x: number; z: number } }): { updated: number[]; pending: number };
+  sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): any;
+  readHeight(level: number, x: number, y: number): Promise<number>;
+  report(): any;
+  dispose(): this;
+}
+
 export class GPUParticleComputeSystem {
   device: any;
   particleCount: number;

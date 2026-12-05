@@ -113,8 +113,20 @@ The next broader v9 systems milestone adds:
 
 These are portable compute baselines rather than large-scale production solvers. Fluid neighbor evaluation is currently all-pairs, and soft-body particles currently scan all edges. The soft-body solver is explicit mass-spring integration, not XPBD, shape matching, or a volume-preserving tetrahedral solver. Spatial hashing, compact adjacency, multi-iteration constraints, and collision acceleration remain future scaling work.
 
+## Milestone 8: GPU world clipmaps
+
+The next broader v9 systems milestone adds `GPUWorldClipmap`:
+
+- Camera-relative, independently snapped height-field levels stored in a portable `r32float` texture array.
+- Configurable level count, resolution, base spacing, and bounded per-frame update scheduling.
+- CPU height-provider uploads with WebGPU row alignment, explicit level metadata, readable bindings, and single-texel readback.
+- Generated WGSL for level selection, height lookup, and finite-difference normals without requiring float32 texture filtering.
+- Update, pending-level, sample, bandwidth, and per-level statistics, plus lifecycle handling, exports, declarations, deterministic tests, and live Chromium WebGPU shader validation.
+
+The current clipmap is a height-field sampling foundation. It does not generate render geometry, represent overhangs, persist edits, or stream sparse world tiles. Texture lookup is nearest-texel for portable `r32float` support; filtered reconstruction can be added manually or enabled through negotiated device features.
+
 ## Broader v9 program
 
-Later tracks cover clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
