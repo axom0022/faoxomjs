@@ -10,7 +10,7 @@ import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, Cub
 
 import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshManager, NetcodeSession, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WorldStreamer } from "../extras/index.js";
 
-import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
+import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
 import { AssetLoader, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
 
@@ -479,6 +479,10 @@ FaoxomJs.BlendTree = BlendTree;
 FaoxomJs.TwoBoneIKSolver = TwoBoneIKSolver;
 
 FaoxomJs.MotionMatcher = MotionMatcher;
+
+FaoxomJs.NeuralMotionModel = NeuralMotionModel;
+
+FaoxomJs.NeuralMotionController = NeuralMotionController;
 
 FaoxomJs.FacialAnimation = FacialAnimation;
 

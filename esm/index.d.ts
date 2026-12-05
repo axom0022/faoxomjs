@@ -8,6 +8,7 @@ import * as physics from "./physics.js";
 import * as compute from "./compute.js";
 import * as loaders from "./loaders.js";
 import * as audio from "./audio.js";
+import * as animation from "./animation.js";
 import * as xr from "./xr.js";
 import * as react from "./react.js";
 import * as controls from "./controls.js";
@@ -25,6 +26,7 @@ export * from "./physics.js";
 export * from "./compute.js";
 export * from "./loaders.js";
 export * from "./audio.js";
+export * from "./animation.js";
 export * from "./xr.js";
 export * from "./react.js";
 export * from "./controls.js";
@@ -47,6 +49,7 @@ declare const FaoxomJs: typeof math &
   typeof compute &
   typeof loaders &
   typeof audio &
+  typeof animation &
   typeof xr &
   typeof react &
   typeof controls &

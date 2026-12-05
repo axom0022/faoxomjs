@@ -67,6 +67,10 @@
       "types": "./esm/audio.d.ts",
       "default": "./esm/audio.js"
     },
+    "./animation": {
+      "types": "./esm/animation.d.ts",
+      "default": "./esm/animation.js"
+    },
     "./xr": {
       "types": "./esm/xr.d.ts",
       "default": "./esm/xr.js"

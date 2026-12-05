@@ -19,6 +19,7 @@ export * from "./BlendTree.js";
 export * from "./TwoBoneIKSolver.js";
 
 export * from "./MotionMatcher.js";
+export * from "./NeuralMotion.js";
 
 export * from "./AnimationRetargeter.js";
 

@@ -160,8 +160,20 @@ The environmental baseline combines deterministic weather state with a GPU cloud
 
 This milestone provides weather state and procedural density, not a complete sky presentation. Multiple-scattering cloud lighting, atmosphere compositing, temporal reconstruction, cloud shadows, precipitation particles, wet surfaces, audio, and networking remain separate integrations. The deterministic weather controller is reproducible for identical calls, while GPU density values can vary slightly across devices.
 
+## Milestone 12: neural motion inference
+
+The animation layer now includes a deterministic neural-motion runtime:
+
+- `NeuralMotionModel` executes validated dense feed-forward networks with linear, ReLU, tanh, or sigmoid activations.
+- Input normalization, output denormalization, reusable typed-array workspaces, single-sample and batch inference, JSON round trips, and multiply-add statistics are built in.
+- `NeuralMotionController` runs inference at a fixed simulation interval, smooths predicted channels, supports residual output, integrates configurable root-velocity and yaw channels, bounds catch-up work, and reports dropped time.
+- Controller snapshots capture features, smoothed output, root position, yaw, time, and interpolation remainder for replay or rollback integration.
+- A new `faoxomjs/animation` ESM entry point exposes the neural-motion declarations and the wider animation module.
+
+This is an inference and playback baseline, not a trained universal locomotion model. Applications must provide trained weights, matching feature normalization, output semantics, skeletal pose application, and contact or IK correction. Recurrent networks, ONNX import, GPU inference, model training, and automatic feature extraction remain future integrations.
+
 ## Broader v9 program
 
-Later tracks cover neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
