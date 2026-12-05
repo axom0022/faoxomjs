@@ -149,8 +149,19 @@ The geometry layer now exports `CSG` with BSP-based solid operations:
 
 The baseline expects consistently wound, closed, manifold triangle solids. Coplanar or nearly coincident surfaces use a fixed epsilon and may require application-specific cleanup. It does not repair arbitrary meshes, weld output vertices, preserve tangents or skinning, perform exact arithmetic, or provide a GPU voxel CSG path.
 
+## Milestone 11: clouds and weather
+
+The environmental baseline combines deterministic weather state with a GPU cloud-density volume:
+
+- `WeatherSystem` provides clear, cloudy, rain, storm, and snow presets, smooth state transitions, directional wind, spatial override zones, precipitation classification, seeded lightning events, uniforms, and reports.
+- `GPUCloudVolume` generates a camera-independent `r32float` 3D density texture with four-octave procedural noise, height shaping, erosion, humidity, coverage, storm amplification, and wind advection.
+- The cloud volume exposes renderer bindings, generated WGSL density sampling and bounded ray-march helpers, asynchronous voxel readback, statistics, and lifecycle cleanup.
+- Mock-device coverage and real Chromium WebGPU validation exercise shader compilation, 3D compute dispatch, density generation, readback, and validation scopes.
+
+This milestone provides weather state and procedural density, not a complete sky presentation. Multiple-scattering cloud lighting, atmosphere compositing, temporal reconstruction, cloud shadows, precipitation particles, wet surfaces, audio, and networking remain separate integrations. The deterministic weather controller is reproducible for identical calls, while GPU density values can vary slightly across devices.
+
 ## Broader v9 program
 
-Later tracks cover clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

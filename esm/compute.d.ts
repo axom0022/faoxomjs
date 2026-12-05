@@ -59,6 +59,18 @@ export class GPUIndirectDrawBuffer {
   writeCommand(index: number, vertexCount: number, instanceCount: number, firstVertex?: number, firstInstance?: number): void;
 }
 
+export class GPUCloudVolume {
+  width: number; height: number; depth: number; texture: any; view: any; stats: any;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number });
+  update(weather?: any, options?: { position?: any; time?: number; encoder?: any }): this;
+  samplingWGSL(group?: number, binding?: number, name?: string): string;
+  bindings(): { texture: any; dimensions: number[]; format: string };
+  readDensity(x: number, y: number, z: number): Promise<number>;
+  report(): any;
+  dispose(): this;
+}
+export const gpuCloudVolumeWGSL: string;
+
 export class GPUFluidSimulation {
   count: number; maxParticles: number; stateIndex: number; stats: any;
   constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[] });

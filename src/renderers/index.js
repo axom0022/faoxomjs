@@ -116,6 +116,7 @@ export * from "./FrameProfiler.js";
 export * from "./GPUFrameBudgetController.js";
 export * from "./GPUDeformableSimulation.js";
 export * from "./GPUWorldClipmap.js";
+export * from "./GPUCloudVolume.js";
 
 export * from "./ShaderDX.js";
 

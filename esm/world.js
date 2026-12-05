@@ -2,4 +2,5 @@ export { GeometryPageCodec, RuntimeGeometryCache } from "../src/extras/Compresse
 export { OriginHierarchy, OriginNode } from "../src/extras/OriginHierarchy.js";
 export { UnifiedSpatialDatabase } from "../src/extras/UnifiedSpatialDatabase.js";
 export { PredictiveStreamer, WorldCell, WorldPartition } from "../src/extras/WorldPartition.js";
+export { WeatherSystem, WEATHER_PRESETS } from "../src/extras/WeatherSystem.js";
 export { GeometryPageResidency, IndirectCommandStream, VertexPullingStore, VirtualGeometryAsset, VirtualGeometryRuntime, VirtualGeometrySelector } from "../src/extras/VirtualGeometrySystem.js";

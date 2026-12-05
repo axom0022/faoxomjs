@@ -1,3 +1,21 @@
+export interface WeatherState { coverage: number; humidity: number; precipitation: number; storm: number; windSpeed: number; temperature: number; lightningRate: number; windX?: number; windZ?: number; precipitationType?: "none" | "rain" | "snow"; }
+export class WeatherSystem {
+  seed: number; time: number; state: WeatherState; target: WeatherState; stats: Record<string, number>;
+  constructor(options?: { seed?: number; time?: number; transitionSeconds?: number; windDirection?: number; preset?: string; state?: Partial<WeatherState> });
+  setPreset(name: "clear" | "cloudy" | "rain" | "storm" | "snow", transitionSeconds?: number): this;
+  setTarget(values?: Partial<WeatherState>): this;
+  setWind(direction: number, speed?: number): this;
+  addZone(options?: { x?: number; z?: number; radius?: number; falloff?: number; state?: Partial<WeatherState> }): number;
+  updateZone(id: number, patch?: any): boolean;
+  removeZone(id: number): boolean;
+  update(deltaSeconds: number): this;
+  sample(position?: { x?: number; z?: number }): WeatherState;
+  consumeEvents(): Array<{ type: "lightning"; time: number; x: number; z: number; intensity: number }>;
+  uniformData(position?: { x?: number; z?: number }): Float32Array;
+  report(): any;
+}
+export const WEATHER_PRESETS: Record<string, WeatherState>;
+
 export interface SpatialBounds {
   min: { x: number; y: number; z: number } | [number, number, number];
   max: { x: number; y: number; z: number } | [number, number, number];
