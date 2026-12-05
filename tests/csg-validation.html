@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import { BoxGeometry, CSG } from "/src/geometries/index.js";
+function volume(geometry){const p=geometry.attributes.position.array;let v=0;for(let i=0;i<p.length;i+=9)v+=p[i]*(p[i+4]*p[i+8]-p[i+5]*p[i+7])+p[i+1]*(p[i+5]*p[i+6]-p[i+3]*p[i+8])+p[i+2]*(p[i+3]*p[i+7]-p[i+4]*p[i+6]);return Math.abs(v/6);}
+try{const a=new BoxGeometry(2,2,2),b=new BoxGeometry(2,2,2).translate(1,0,0),union=CSG.union(a,b),subtract=CSG.subtract(a,b),intersect=CSG.intersect(a,b),volumes=[volume(union),volume(subtract),volume(intersect)],finite=[union,subtract,intersect].every(g=>Array.from(g.attributes.position.array).every(Number.isFinite));window.__CSG_RESULT__={pass:Math.abs(volumes[0]-12)<1e-4&&Math.abs(volumes[1]-4)<1e-4&&Math.abs(volumes[2]-4)<1e-4&&finite,volumes,triangles:[union,subtract,intersect].map(g=>g.userData.csg.triangles),bounds:{union:[union.boundingBox.min.x,union.boundingBox.max.x],intersection:[intersect.boundingBox.min.x,intersect.boundingBox.max.x]},errors:[]};}catch(error){window.__CSG_RESULT__={pass:false,errors:[error.stack||String(error)]};}
+</script>

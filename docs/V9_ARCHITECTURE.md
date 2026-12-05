@@ -138,8 +138,19 @@ The current clipmap is a height-field sampling foundation. It does not generate 
 
 This layer selects authored representations. It does not infer object meaning from meshes, generate simplified geometry, measure actual GPU visibility, or guarantee that impossible budgets can be met. Applications remain responsible for supplying meaningful categories, costs, bounds, and representations. `AutomaticLOD` remains available for geometric simplification and can provide representations to this policy layer.
 
+## Milestone 10: constructive solid geometry
+
+The geometry layer now exports `CSG` with BSP-based solid operations:
+
+- Union, subtraction, and intersection through static geometry helpers or fluent solid operations.
+- Indexed and nonindexed triangle input, optional mesh world transforms, interpolated normals and UVs at split planes, material-group propagation, and fresh bounds.
+- Nonindexed output that is directly consumable by existing `Geometry` and `Mesh` APIs.
+- Operation metadata with polygon and triangle counts, TypeScript declarations, namespace exports, deterministic volume tests, and browser validation.
+
+The baseline expects consistently wound, closed, manifold triangle solids. Coplanar or nearly coincident surfaces use a fixed epsilon and may require application-specific cleanup. It does not repair arbitrary meshes, weld output vertices, preserve tangents or skinning, perform exact arithmetic, or provide a GPU voxel CSG path.
+
 ## Broader v9 program
 
-Later tracks cover CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

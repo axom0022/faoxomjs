@@ -32,7 +32,7 @@ import { ACESFilmicToneMapping, AdditiveBlending, AgXToneMapping, BackSide, Buff
 
 import { Box3, CatmullRomCurve3, Color, CubicBezierCurve3, Curve, Euler, LineCurve3, Matrix3, Matrix4, NURBSCurve, NURBSSurface, NURBSUtils, Path, Plane, QuadraticBezierCurve3, Quaternion, Ray, Segment3, Shape, ShapePath, ShapeUtils, Sphere, Tri3, Vector2, Vector3, Vector4, faoxomclamp } from "../math/index.js";
 
-import { BeveledBoxGeometry, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, EdgeOutlineGeometry, ExtrudeGeometry, Geometry, GeometryFactory, IcosahedronGeometry, LatheGeometry, MeshDecimator, OctahedronGeometry, ParametricGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TetrahedronGeometry, TextGeometry, TorusGeometry, TorusKnotGeometry, TubeGeometry, VirtualGeometryStreamer, WideLineGeometry } from "../geometries/index.js";
+import { BeveledBoxGeometry, BoxGeometry, CSG, CSG_EPSILON, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, EdgeOutlineGeometry, ExtrudeGeometry, Geometry, GeometryFactory, IcosahedronGeometry, LatheGeometry, MeshDecimator, OctahedronGeometry, ParametricGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TetrahedronGeometry, TextGeometry, TorusGeometry, TorusKnotGeometry, TubeGeometry, VirtualGeometryStreamer, WideLineGeometry } from "../geometries/index.js";
 
 import { faoxommodelmodule } from "./facade.js";
 
@@ -149,6 +149,10 @@ FaoxomJs.ditherThreshold = ditherThreshold;
 FaoxomJs.ditheredOpacity = ditheredOpacity;
 
 FaoxomJs.Geometry = Geometry;
+
+FaoxomJs.CSG = CSG;
+
+FaoxomJs.CSG_EPSILON = CSG_EPSILON;
 
 FaoxomJs.GeometryFactory = GeometryFactory;
 
