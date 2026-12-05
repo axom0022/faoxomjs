@@ -47,3 +47,54 @@ export class AudioEnvironment {
   createReverb(impulseResponseBuffer: AudioBuffer): void;
   setObstruction(audioSource: PositionalAudio, obstructionAmount: number): void;
 }
+
+export class AcousticMaterial {
+  name: string;
+  absorption: Float32Array;
+  transmission: Float32Array;
+  scattering: number;
+  constructor(options?: { name?: string; absorption?: number | ArrayLike<number>; transmission?: number | ArrayLike<number>; scattering?: number }, bandCount?: number);
+  clone(): AcousticMaterial;
+  toJSON(): { name: string; absorption: number[]; transmission: number[]; scattering: number };
+}
+
+export interface AcousticArrival {
+  time: number;
+  distance: number;
+  bounce: number;
+  energy: Float32Array;
+  direction: import("./math.js").Vector3;
+  occluded: boolean;
+}
+
+export interface AcousticTraceResult {
+  source: import("./math.js").Vector3;
+  listener: import("./math.js").Vector3;
+  frequencies: Float32Array;
+  speedOfSound: number;
+  arrivals: AcousticArrival[];
+  rays: number;
+  maxBounces: number;
+  receiverRadius: number;
+}
+
+export class AcousticRayTracer {
+  frequencies: Float32Array;
+  speedOfSound: number;
+  airAbsorption: Float32Array;
+  materials: Map<string | number, AcousticMaterial>;
+  surfaces: any[];
+  stats: Record<string, number>;
+  constructor(options?: { frequencies?: ArrayLike<number>; speedOfSound?: number; airAbsorption?: number | ArrayLike<number>; defaultMaterial?: any });
+  addMaterial(id: string | number, options?: AcousticMaterial | { name?: string; absorption?: number | ArrayLike<number>; transmission?: number | ArrayLike<number>; scattering?: number }): AcousticMaterial;
+  removeMaterial(id: string | number): boolean;
+  addGeometry(id: string | number, geometryOrMesh: any, options?: { material?: string | number; materials?: ArrayLike<string | number>; matrix?: any }): this;
+  removeGeometry(id: string | number): boolean;
+  clearGeometry(): this;
+  build(options?: { maxLeafTris?: number; maxDepth?: number; spatialSplits?: boolean }): this;
+  trace(source: any, listener: any, options?: { rays?: number; maxBounces?: number; maxDistance?: number; receiverRadius?: number; energyFloor?: number; seed?: number; build?: any }): AcousticTraceResult;
+  synthesizeImpulseResponse(result: AcousticTraceResult, options?: { sampleRate?: number; duration?: number }): { sampleRate: number; duration: number; frequencies: Float32Array; bands: Float32Array[]; mono: Float32Array };
+  analyze(result: AcousticTraceResult): { arrivals: number; directEnergy: number; reflectedEnergy: number; earlyEnergy: number; lateEnergy: number; clarity80: number; centerTime: number };
+  report(): any;
+  dispose(): this;
+}

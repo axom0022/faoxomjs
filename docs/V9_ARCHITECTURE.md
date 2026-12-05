@@ -231,8 +231,21 @@ The camera layer now exports `MultiScreenFrustum` for calibrated display walls a
 
 This is single-renderer sequential orchestration. It does not provide cross-device frame lock, hardware swap synchronization, network transport, distributed scene replication, or automatic physical calibration. Those capabilities require platform-specific synchronization and calibration systems outside this API.
 
+## Milestone 18: acoustic ray tracing
+
+The audio layer now exports `AcousticMaterial` and `AcousticRayTracer` for deterministic geometric-acoustics simulation:
+
+- Indexed, nonindexed, raw, and mesh-backed triangle geometry is combined into the existing CPU `BVH`, including world-transform baking and per-triangle material assignment.
+- Configurable frequency bands model surface absorption, transmission, scattering, and distance-dependent air absorption.
+- Seeded multi-bounce rays combine specular reflection with stochastic diffuse scattering, listener-sphere capture, direct-path visibility, transmission loss, energy termination, and bounded propagation distance.
+- Trace results contain deterministic arrival times, distances, bounce counts, directions, occlusion state, and per-band energy.
+- Impulse-response synthesis produces per-band and mono sample buffers, while analysis reports direct, reflected, early, and late energy, clarity at 80 milliseconds, and center time.
+- Statistics expose BVH builds, traces, rays, segments, reflections, arrivals, and triangle tests.
+
+This is a CPU geometric-acoustics baseline. It does not model diffraction, wave interference, phase, moving-medium Doppler effects, dynamic BVH refits, automatic material inference, production HRTFs, or hardware acoustic acceleration. Applications must choose material coefficients, ray budgets, update cadence, and their Web Audio convolution or binaural integration.
+
 ## Broader v9 program
 
-Later tracks cover acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
+Later tracks cover procedural Foley, navmesh and crowds, portals, CRDT multiplayer, broader XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.

@@ -20,7 +20,7 @@ import { CameraHelper, DirectionalLightHelper, PointLightHelper, SkeletonHelper,
 
 import { CameraPositionNode, ColorNode, FloatNode, FresnelNode, MathNode, BasicNodeMaterial, StandardNodeMaterial, NodeMaterial, NoiseNode, NormalNode, OperatorNode, PositionNode, ShaderNode, TSLBufferPacker, TextureNode, TimerNode, UVNode, Vector2Node, Vector3Node, Vector4Node, tsl } from "../nodes/index.js";
 
-import { AudioEnvironment, AudioListener, PositionalAudio, SpatialAudioSystem } from "../audio/index.js";
+import { AcousticMaterial, AcousticRayTracer, AudioEnvironment, AudioListener, PositionalAudio, SpatialAudioSystem } from "../audio/index.js";
 
 import { AmbientLight, ClusteredLightingManager, DirectionalLight, HemisphereLight, Light, LightClusterGrid, PointLight, RectAreaLight, SpotLight } from "../lights/index.js";
 
@@ -1247,6 +1247,10 @@ FaoxomJs.AudioListener = AudioListener;
 FaoxomJs.PositionalAudio = PositionalAudio;
 
 FaoxomJs.AudioEnvironment = AudioEnvironment;
+
+FaoxomJs.AcousticMaterial = AcousticMaterial;
+
+FaoxomJs.AcousticRayTracer = AcousticRayTracer;
 
 FaoxomJs.WebXRHandTracker = WebXRHandTracker;
 
