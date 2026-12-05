@@ -114,6 +114,7 @@ export * from "./DeviceLossManager.js";
 
 export * from "./FrameProfiler.js";
 export * from "./GPUFrameBudgetController.js";
+export * from "./GPUDeformableSimulation.js";
 
 export * from "./ShaderDX.js";
 

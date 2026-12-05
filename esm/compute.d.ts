@@ -59,6 +59,34 @@ export class GPUIndirectDrawBuffer {
   writeCommand(index: number, vertexCount: number, instanceCount: number, firstVertex?: number, firstInstance?: number): void;
 }
 
+export class GPUFluidSimulation {
+  count: number; maxParticles: number; stateIndex: number; stats: any;
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[] });
+  setParticles(positions: ArrayLike<number>, velocities?: ArrayLike<number>): this;
+  encode(encoder: any, delta?: number): this;
+  execute(delta?: number): this;
+  bindings(): { particles: { buffer: any }; densities: { buffer: any }; count: number; stride: number };
+  readParticles(): Promise<Float32Array>;
+  report(): any;
+  dispose(): this;
+}
+
+export class GPUSoftBodySimulation {
+  count: number; edgeCount: number; stateIndex: number; stats: any;
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number });
+  setMesh(positions: ArrayLike<number>, edges: Array<ArrayLike<number> | { a: number; b: number; restLength?: number; stiffness?: number }>, options?: { invMasses?: ArrayLike<number>; stiffness?: number }): this;
+  encode(encoder: any, delta?: number): this;
+  execute(delta?: number): this;
+  bindings(): { particles: { buffer: any }; edges: { buffer: any }; count: number; edgeCount: number; stride: number };
+  readParticles(): Promise<Float32Array>;
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuFluidDensityWGSL: string;
+export const gpuFluidIntegrateWGSL: string;
+export const gpuSoftBodyWGSL: string;
+
 export class GPUParticleComputeSystem {
   device: any;
   particleCount: number;

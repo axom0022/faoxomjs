@@ -103,8 +103,18 @@ The first broader v9 systems milestone adds `RollbackSimulation` around `FixedSi
 
 Rollback correctness depends on deterministic simulation code and complete snapshots. The current floating-point physics path is not claimed to be bit-identical across browser engines or CPU architectures. Network input delay must be scheduled before inputs enter `RollbackSimulation`; its wrapped `FixedSimulation` therefore uses zero internal input delay.
 
+## Milestone 7: GPU deformable simulation baseline
+
+The next broader v9 systems milestone adds:
+
+- `GPUFluidSimulation`, with GPU density evaluation, pressure and viscosity forces, gravity, bounded integration, ping-pong particle state, readable storage bindings, and asynchronous readback.
+- `GPUSoftBodySimulation`, with GPU mass-spring forces, pinned particles through zero inverse mass, damping, gravity, ground response, ping-pong state, readable edge and particle bindings, and asynchronous readback.
+- Configurable capacities and physical parameters, update statistics, idempotent lifecycle handling, renderer and namespace exports, TypeScript declarations, deterministic mock coverage, and live Chromium WebGPU readback validation.
+
+These are portable compute baselines rather than large-scale production solvers. Fluid neighbor evaluation is currently all-pairs, and soft-body particles currently scan all edges. The soft-body solver is explicit mass-spring integration, not XPBD, shape matching, or a volume-preserving tetrahedral solver. Spatial hashing, compact adjacency, multi-iteration constraints, and collision acceleration remain future scaling work.
+
 ## Broader v9 program
 
-Later tracks cover compute fluids and soft bodies, clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
+Later tracks cover clipmap worlds, semantic LOD, CSG, clouds and weather, neural motion, rigging and retargeting, UV in-painting, asset streaming, room-mesh AR, multi-screen frusta, acoustic ray tracing, procedural Foley, navmesh and crowds, portals, CRDT multiplayer, XR, and pluggable local or cloud intelligence.
 
 These are roadmap tracks, not completed features. Each becomes part of the supported API only after declarations, deterministic tests, browser validation, fallback behavior, documentation, and release gates are complete.
