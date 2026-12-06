@@ -1,10 +1,12 @@
 # FaoxomJS
 
-[![NPM Version](https://img.shields.io/badge/version-v7-green.svg)](package.json)
+[![Package Version](https://img.shields.io/badge/version-9.0.0--alpha.0-orange.svg)](package.json)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](FaoxomJs.js)
 [![jsDelivr](https://data.jsdelivr.com/v1/package/gh/axom0022/faoxomjs/badge)](https://www.jsdelivr.com/package/gh/axom0022/faoxomjs)
 
 > Zero-dependency, high-performance, 3D for WebGL2 and WebGPU.
+
+The current v9 work is an alpha prerelease on the `v9-gpu-driven` development branch. The public `main` CDN examples below remain release-channel examples until v9 is explicitly pushed, tagged, and published.
 
 FaoxomJS provides a complete, modern 3D graphics and physics runtime in both a single standalone distribution file (`FaoxomJs.js` / `dist/faoxom.min.js`) and modular tree-shakable ESM packages (`esm/*`).
 
