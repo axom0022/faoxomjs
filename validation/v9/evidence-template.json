@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "gate": "REPLACE_WITH_GATE_ID",
+  "targetVersion": "9.0.0",
+  "status": "pass",
+  "sourceCommit": "REPLACE_WITH_FULL_40_CHARACTER_GIT_SHA",
+  "executedAt": "2026-10-07T00:00:00Z",
+  "environment": {
+    "location": "REPLACE",
+    "hardware": ["REPLACE"],
+    "operatingSystems": ["REPLACE"],
+    "browsersOrRuntimes": ["REPLACE"]
+  },
+  "executor": {
+    "name": "REPLACE",
+    "organization": "REPLACE"
+  },
+  "results": [
+    {
+      "id": "REPLACE_WITH_REQUIRED_CRITERION",
+      "pass": true,
+      "summary": "REPLACE_WITH_OBSERVED_RESULT",
+      "evidence": ["REPLACE_WITH_REPORT_SCREENSHOT_LOG_OR_TICKET_REFERENCE"]
+    }
+  ],
+  "approvals": [
+    {
+      "role": "release-owner",
+      "name": "REPLACE",
+      "approvedAt": "2026-10-07T00:00:00Z"
+    }
+  ],
+  "notes": "Do not include tokens, credentials, personal data, or confidential payloads."
+}

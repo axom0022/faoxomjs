@@ -1,8 +1,8 @@
 # Changelog
 
-## 9.0.0-alpha.0
+## 9.0.0
 
-FaoxomJS v9 is an unreleased alpha focused on GPU-driven rendering, deterministic runtime systems, large-world foundations, XR, collaboration, audio, and controlled intelligence integration.
+FaoxomJS v9 is a stable-release candidate focused on GPU-driven rendering, deterministic runtime systems, large-world foundations, XR, collaboration, audio, and controlled intelligence integration.
 
 ### Added
 
@@ -25,7 +25,7 @@ FaoxomJS v9 is an unreleased alpha focused on GPU-driven rendering, deterministi
 
 ### Release status
 
-- The v9 development branch has been pushed, but this version has not been tagged, published, released, or deployed.
+- The v9 development branch has been pushed and prepared for `9.0.0`, but it has not been merged, tagged, published, released, or deployed.
 - Physical XR, physical multi-screen, named hardware GPU, downstream application, privacy, and server-security gates remain external release requirements.
 
 See `docs/V9_ARCHITECTURE.md`, `docs/V9_MIGRATION.md`, and `docs/V9_RELEASE_READINESS.md`.

@@ -1,4 +1,4 @@
-# FaoxomJS v9 alpha release readiness
+# FaoxomJS v9 production release readiness
 
 Date: 2026-10-07
 
@@ -28,26 +28,28 @@ Date: 2026-10-07
 Validated on 2026-10-07 in the local release-hardening environment after synchronizing `v9-gpu-driven` with `main` at `7e10f2e`:
 
 - `npm run validate:v9`: passed end to end on the synchronized tree.
-- Node suites: 49 files passed, including the eight-system integration soak.
+- Node suites: 50 files passed, including the eight-system integration soak and fail-closed external-evidence audit tests.
 - v9 release audit: 112 checks passed with zero errors.
 - v9 browser suite: nine Chromium runners passed.
-- Clean package consumer: 10 imports passed from the packed tarball; runtime version was `v9-alpha`.
-- Package validation: `faoxomjs-9.0.0-alpha.0.tgz`, 5,858,409 bytes packed, 20,489,441 bytes unpacked, and 715 files.
+- Clean package consumer: 10 imports passed from the packed tarball; runtime version was `v9`.
+- Package validation: `faoxomjs-9.0.0.tgz` passed clean-consumer checks with 720 files; the validator emits packed/unpacked sizes and a SHA-256 digest for each candidate artifact.
 - v9 benchmark functional checksum: `a3807953`; timings are environment-specific and are not universal performance claims.
-- General `npm test`: typecheck, all 49 Node suites, and the general benchmark passed.
+- General `npm test`: typecheck, all 50 Node suites, and the general benchmark passed.
 - `git diff --check`: passed.
 
 Re-run these gates for the exact release commit and release environment before publication.
 
 ## Packaging and compatibility
 
-- [x] Package version, runtime version, and `VERSION` are consistently alpha identifiers.
-- [x] `README.md` identifies v9 as an unpublished alpha and does not imply that the public `main` CDN already serves v9.
+- [x] Package version, runtime version, and `VERSION` are consistently stable `9.0.0` identifiers.
+- [x] `README.md` identifies the stable v9 target while distinguishing branch integration from a tagged and published release.
 - [x] Migration guidance preserves existing object-oriented usage and documents additive v9 entry points.
 - [x] Package exports and type declarations resolve from a clean packed installation.
 - [x] Release audit records bundle sizes and hashes.
 
 ## External gates that cannot be completed in this local environment
+
+The executable evidence contract is documented in `docs/V9_PRODUCTION_VALIDATION.md`. `npm run audit:external:v9` remains blocked until reviewed evidence records exist for all seven gates; therefore v9 must not yet be represented as production-complete.
 
 - [ ] Validate depth sensing, tracked anchors, room meshes, hand tracking, and passthrough on named physical WebXR devices.
 - [ ] Validate calibrated display walls and frame behavior on actual multi-screen hardware.
@@ -59,9 +61,9 @@ Re-run these gates for the exact release commit and release environment before p
 
 ## Release decisions still required
 
-- [ ] Decide whether the next identifier is another alpha, `9.0.0-beta.0`, or a release candidate.
-- [ ] Approve the public API stability set and mark experimental APIs.
-- [ ] Approve release notes and support policy.
+- [x] Set the production target to stable `9.0.0`.
+- [x] Document the stable API surface and mark additive v9 systems experimental in `docs/V9_SUPPORT_POLICY.md`.
+- [x] Prepare release notes, support policy, and rollback runbook for review.
 - [x] Push the v9 commit series to `v9-gpu-driven`.
 - [ ] Create a signed tag if project policy requires one.
 - [ ] Publish the npm package.

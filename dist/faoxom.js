@@ -59717,7 +59717,7 @@ FaoxomJs.AtmospherePass = FaoxomJs.AtmosphereRenderer;
 
 FaoxomJs.ComputePass = FaoxomJs.GPUComputePass;
 
-FaoxomJs.VERSION = "v9-alpha";
+FaoxomJs.VERSION = "v9";
 
 var FAOXOM = {};
 FAOXOM["faoxomclamp"] = faoxomclamp;

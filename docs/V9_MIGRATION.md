@@ -1,15 +1,15 @@
-# Migrating to FaoxomJS v9 alpha
+# Migrating to FaoxomJS v9
 
 FaoxomJS v9 preserves the established object API. Existing `Scene`, `Mesh`, `Vector3`, cameras, materials, renderer calls, and scene-graph traversal remain valid. New high-performance and systems APIs are additive.
 
 ## Version and release status
 
-- Package version: `9.0.0-alpha.0`
-- Runtime version: `v9-alpha`
+- Package version: `9.0.0`
+- Runtime version: `v9`
 - Development branch: `v9-gpu-driven`
-- v9 is not yet tagged or published.
+- v9 is prepared for a stable release but is not yet merged, tagged, or published.
 
-Do not use the public `main` CDN URL as proof that v9 has shipped. Pin a commit or consume a locally packed alpha while evaluating it.
+Do not use the public `main` CDN URL as proof that v9 has shipped. Pin a commit or consume a locally packed release candidate while evaluating it.
 
 ## Existing applications
 
