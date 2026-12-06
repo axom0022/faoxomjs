@@ -293,3 +293,44 @@ export class RuntimePermissionPolicy {
   prune(now?: number): number;
   report(): any;
 }
+
+export class RuntimeTelemetry {
+  counters: Map<string, number>; gauges: Map<string, number>; events: any[]; completedSpans: any[]; stats: Record<string, number>;
+  constructor(options?: { maxEvents?: number; maxSpans?: number });
+  increment(name: string, value?: number): number;
+  gauge(name: string, value: number): number;
+  observe(name: string, value: number): number;
+  event(name: string, attributes?: Record<string, any>, time?: number): any;
+  startSpan(name: string, options?: { time?: number; parent?: string; attributes?: Record<string, any> }): string;
+  endSpan(id: string, options?: { time?: number; status?: string; attributes?: Record<string, any> }): any;
+  percentile(name: string, percentile: number): number | null;
+  histogram(name: string): any;
+  snapshot(): any;
+  merge(snapshot: any): this;
+  chromeTrace(): any[];
+  clear(): this;
+  report(): any;
+}
+export class StateArchive {
+  format: string; formatVersion: number; maxBytes: number; stats: Record<string, number>;
+  constructor(options?: { format?: string; formatVersion?: number; maxBytes?: number });
+  registerCodec(id: string, definition: { version?: number; encode(value: any, options?: any): any; decode(value: any, options?: any): any; migrations?: Record<number, (value: any, options?: any) => any> }): this;
+  removeCodec(id: string): boolean;
+  capture(sections: Record<string, any | { codec: string; value: any }>, options?: { created?: number; metadata?: any }): Uint8Array;
+  inspect(bytes: Uint8Array | ArrayBuffer): any;
+  restore(bytes: Uint8Array | ArrayBuffer, handlers?: Record<string, (value: any, inspection: any) => void>, options?: any): { metadata: any; created: number; checksum: string; sections: Record<string, any> };
+  report(): any;
+}
+export interface WorkflowNode { id: string; handler: string; depends?: string[]; input?: any; condition?: boolean | ((state: any) => boolean | Promise<boolean>); retries?: number; timeout?: number; capability?: string; options?: any; }
+export class WorkflowRuntime {
+  handlers: Map<string, Function>; nodes: Map<string, WorkflowNode>; order: string[] | null; lastRun: any; stats: Record<string, number>;
+  constructor(options?: { intelligence?: IntelligenceRuntime; telemetry?: RuntimeTelemetry });
+  registerHandler(name: string, handler: (input: any, execution: any) => any): this;
+  removeHandler(name: string): boolean;
+  define(nodes: WorkflowNode[]): this;
+  addNode(node: WorkflowNode): this;
+  compile(): string[];
+  execute(context?: any, options?: { checkpoint?: any; signal?: AbortSignal; continueOnError?: boolean; now?: number }): Promise<any>;
+  describe(): any;
+  report(): any;
+}

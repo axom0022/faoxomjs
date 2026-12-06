@@ -4,3 +4,6 @@ export { CapabilityProfile, Engine, EngineWorld, FeatureManifest, FrameContext }
 export { FunctionIntelligenceProvider, IntelligenceRuntime } from "../src/extras/IntelligenceRuntime.js";
 export { SceneCommandRuntime } from "../src/extras/SceneCommandRuntime.js";
 export { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.js";
+export { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
+export { StateArchive } from "../src/extras/StateArchive.js";
+export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";

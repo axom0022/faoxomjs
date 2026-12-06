@@ -342,6 +342,37 @@ This is an explicit scene mutation layer, not a security sandbox. Asset loading,
 
 This is an in-process policy engine, not an identity or security service. Identity verification, cryptographic tokens, tamper-proof audit storage, server-side enforcement, and organizational policy distribution remain external responsibilities.
 
+## Milestone 28: runtime telemetry
+
+`RuntimeTelemetry` provides dependency-free in-memory observability:
+
+- Named counters, gauges, raw observations, bounded events, and parent-aware spans accept explicit clocks for deterministic tests and replay.
+- Histogram summaries include count, sum, range, mean, and interpolated p50, p95, and p99 values.
+- Snapshots, merges, bounded retention, dropped-span accounting, and Chrome Trace Event export support diagnostics without selecting a telemetry vendor.
+
+Export transport, durable retention, distributed trace correlation, privacy policy, and production sampling remain application responsibilities.
+
+## Milestone 29: versioned state archives
+
+`StateArchive` packages subsystem state into deterministic, size-bounded byte envelopes:
+
+- Stable key ordering, format metadata, section codecs, codec versions, migration chains, restore callbacks, and archive inspection are built in.
+- A checksum detects accidental corruption before decode, and newer unknown format or codec versions fail explicitly rather than being guessed.
+- Applications can archive CRDT snapshots, telemetry, settings, simulation state, or custom data through registered codecs.
+
+The checksum is deliberately non-cryptographic. Encryption, signatures, compression, durable storage, transactional filesystem writes, and application schema policy remain external.
+
+## Milestone 30: deterministic workflow graphs
+
+`WorkflowRuntime` orchestrates bounded in-process directed acyclic graphs:
+
+- Stable topological compilation rejects missing handlers, missing dependencies, and cycles.
+- Registered handlers receive dependency outputs and execution context, with per-node conditions, retries, timeouts, cancellation checks, and optional continue-on-error behavior.
+- Checkpoints resume completed or skipped nodes, structured events describe attempts and outcomes, and optional telemetry records node spans.
+- An optional `IntelligenceRuntime` handler routes workflow nodes through configured local or cloud intelligence providers without coupling graph execution to a model vendor.
+
+This is deterministic in-process orchestration, not a distributed queue. Durable scheduling, sandboxing, worker isolation, exactly-once external effects, and cluster coordination remain external.
+
 ## Broader v9 program
 
 Future tracks remain gated by concrete use cases, deterministic tests, browser validation, fallback behavior, documentation, and release criteria.

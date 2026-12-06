@@ -78,6 +78,12 @@ export * from "./SceneCommandRuntime.js";
 
 export * from "./RuntimePermissionPolicy.js";
 
+export * from "./RuntimeTelemetry.js";
+
+export * from "./StateArchive.js";
+
+export * from "./WorkflowRuntime.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";

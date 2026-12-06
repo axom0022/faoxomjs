@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
+const telemetry=new RuntimeTelemetry({maxEvents:2,maxSpans:2}); telemetry.increment("frames"); telemetry.increment("frames",2); telemetry.gauge("memory",128); for(const value of [1,2,3,4])telemetry.observe("latency",value);
+assert.equal(telemetry.percentile("latency",.5),2.5); assert.ok(Math.abs(telemetry.histogram("latency").p95-3.85)<1e-9);
+telemetry.event("start",{mode:"test"},10); telemetry.event("middle",{},20); telemetry.event("end",{},30); assert.deepEqual(telemetry.events.map(value=>value.name),["middle","end"]);
+const span=telemetry.startSpan("frame",{time:100,attributes:{frame:1}}); const ended=telemetry.endSpan(span,{time:116,status:"ok"}); assert.equal(ended.duration,16); assert.equal(telemetry.histogram("span.frame.duration").mean,16);
+const second=telemetry.startSpan("work",{time:120}); telemetry.endSpan(second,{time:125}); const third=telemetry.startSpan("late",{time:130}); telemetry.endSpan(third,{time:132}); assert.equal(telemetry.completedSpans.length,2); assert.equal(telemetry.report().stats.spansDropped,1);
+const trace=telemetry.chromeTrace(); assert.ok(trace.every((value,index)=>index===0||trace[index-1].ts<=value.ts)); assert.ok(trace.some(value=>value.ph==="X"));
+const snapshot=telemetry.snapshot(), merged=new RuntimeTelemetry().merge(snapshot); assert.equal(merged.snapshot().counters.frames,3); assert.equal(merged.snapshot().gauges.memory,128); assert.equal(merged.histogram("latency").mean,2.5); assert.throws(()=>telemetry.gauge("bad",Infinity),/finite/); telemetry.clear(); assert.equal(telemetry.report().counters,0);
+console.log("Runtime telemetry passed");
