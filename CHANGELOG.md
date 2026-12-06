@@ -25,7 +25,7 @@ FaoxomJS v9 is an unreleased alpha focused on GPU-driven rendering, deterministi
 
 ### Release status
 
-- This version has not been pushed, tagged, published, or deployed.
+- The v9 development branch has been pushed, but this version has not been tagged, published, released, or deployed.
 - Physical XR, physical multi-screen, named hardware GPU, downstream application, privacy, and server-security gates remain external release requirements.
 
 See `docs/V9_ARCHITECTURE.md`, `docs/V9_MIGRATION.md`, and `docs/V9_RELEASE_READINESS.md`.

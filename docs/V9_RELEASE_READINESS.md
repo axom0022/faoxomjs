@@ -25,14 +25,14 @@ Date: 2026-10-07
 
 ## Final local validation record
 
-Validated on 2026-10-07 in the local release-hardening environment:
+Validated on 2026-10-07 in the local release-hardening environment after synchronizing `v9-gpu-driven` with `main` at `7e10f2e`:
 
-- `npm run validate:v9`: passed end to end.
+- `npm run validate:v9`: passed end to end on the synchronized tree.
 - Node suites: 49 files passed, including the eight-system integration soak.
 - v9 release audit: 112 checks passed with zero errors.
 - v9 browser suite: nine Chromium runners passed.
 - Clean package consumer: 10 imports passed from the packed tarball; runtime version was `v9-alpha`.
-- Package dry run: `faoxomjs-9.0.0-alpha.0.tgz`, 5,858,043 bytes packed and 20,488,432 bytes unpacked.
+- Package validation: `faoxomjs-9.0.0-alpha.0.tgz`, 5,858,409 bytes packed, 20,489,441 bytes unpacked, and 715 files.
 - v9 benchmark functional checksum: `a3807953`; timings are environment-specific and are not universal performance claims.
 - General `npm test`: typecheck, all 49 Node suites, and the general benchmark passed.
 - `git diff --check`: passed.
@@ -62,7 +62,7 @@ Re-run these gates for the exact release commit and release environment before p
 - [ ] Decide whether the next identifier is another alpha, `9.0.0-beta.0`, or a release candidate.
 - [ ] Approve the public API stability set and mark experimental APIs.
 - [ ] Approve release notes and support policy.
-- [ ] Push the local v9 commit series.
+- [x] Push the v9 commit series to `v9-gpu-driven`.
 - [ ] Create a signed tag if project policy requires one.
 - [ ] Publish the npm package.
 - [ ] Create the GitHub release.
