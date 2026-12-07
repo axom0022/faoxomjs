@@ -9,7 +9,7 @@ Measured against the synchronized v8 `main` baseline before final production-evi
 - 30 implemented architecture milestones.
 - 167 changed files.
 - 10,723 added lines and 69 removed lines.
-- 49 deterministic Node test files in the complete suite.
+- 51 deterministic Node test files in the production-hardened suite.
 - Nine Chromium validation runners in the v9 browser suite.
 - 112 release-audit checks.
 - Eight systems exercised together by the integration soak test.

@@ -47,6 +47,19 @@ All features are also exposed through the root namespace bundle.
 7. Keep multiplayer transport and authority outside `CRDTDocument`; it provides convergence, not authentication or networking.
 8. Validate generated archives and command payloads before crossing trust boundaries.
 
+## Remote decoder security
+
+Embedded Meshopt, Draco, and Basis decoders remain the default. Fetching executable decoder JavaScript or decoder WASM from the network is disabled unless `allowRemoteDecoders: true` is set. Cross-origin decoder resources must also match an entry in `trustedDecoderOrigins`; credential-bearing URLs, redirects, non-HTTPS cross-origin URLs, and relative URLs outside a browser are rejected.
+
+```js
+const loader = new AssetLoader({
+  allowRemoteDecoders: true,
+  trustedDecoderOrigins: ["https://static.example.com"]
+});
+```
+
+Only trust origins controlled by the application. Embedded decoder JavaScript is bundled code but still requires an environment whose Content Security Policy permits its evaluation.
+
 ## Important baseline limitations
 
 - Portable WebGPU has no universal multi-draw-indirect call.

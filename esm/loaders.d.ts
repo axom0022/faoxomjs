@@ -121,7 +121,30 @@ export class KTX2Loader {
   load(url: string, onLoad: (texture: any) => void, onProgress?: (event: ProgressEvent) => void, onError?: (err: any) => void): void;
 }
 
+export interface AssetLoaderOptions {
+  cache?: boolean;
+  onProgress?: ((event: any) => void) | null;
+  onError?: ((error: any) => void) | null;
+  decoderPaths?: {
+    meshopt: string;
+    draco: string;
+    dracoWasm: string;
+    basis: string;
+    basisWasm: string;
+  };
+  allowRemoteDecoders?: boolean;
+  trustedDecoderOrigins?: string[];
+}
+
 export class AssetLoader {
+  constructor(options?: AssetLoaderOptions);
+  readonly allowRemoteDecoders: boolean;
+  readonly trustedDecoderOrigins: string[];
+  decoderResourceURL(url: string): string;
+  load(url: string, onLoad?: (asset: any) => void, onProgress?: (event: any) => void): Promise<any> | void;
+  loadModel(url: string, options?: any): Promise<any>;
+  loadTexture(url: string, options?: any): Promise<any>;
+  loadBinary(url: string): Promise<ArrayBuffer>;
   static loadGLTF(url: string): Promise<GLTFResult>;
   static loadOBJ(url: string): Promise<Group>;
   static loadFBX(url: string): Promise<Group>;

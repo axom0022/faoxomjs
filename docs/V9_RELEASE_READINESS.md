@@ -22,19 +22,20 @@ Date: 2026-10-07
 - [x] Browser validations cover every completed milestone, including combined-system validation.
 - [x] Package packing and clean temporary-consumer import validation pass.
 - [x] `git diff --check` passes.
+- [x] Local dependency, source-pattern, security-boundary, and privacy-boundary review is documented; it does not replace independent application review.
 
 ## Final local validation record
 
 Validated on 2026-10-07 in the local release-hardening environment after synchronizing `v9-gpu-driven` with `main` at `7e10f2e`:
 
 - `npm run validate:v9`: passed end to end on the synchronized tree.
-- Node suites: 50 files passed, including the eight-system integration soak and fail-closed external-evidence audit tests.
+- Node suites: 51 files passed, including the eight-system integration soak, fail-closed external-evidence audit tests, and remote-decoder security tests.
 - v9 release audit: 112 checks passed with zero errors.
 - v9 browser suite: nine Chromium runners passed.
 - Clean package consumer: 10 imports passed from the packed tarball; runtime version was `v9`.
-- Package validation: `faoxomjs-9.0.0.tgz` passed clean-consumer checks with 720 files; the validator emits packed/unpacked sizes and a SHA-256 digest for each candidate artifact.
+- Package validation: `faoxomjs-9.0.0.tgz` passed clean-consumer checks with 721 files; the validator emits packed/unpacked sizes and a SHA-256 digest for each candidate artifact.
 - v9 benchmark functional checksum: `a3807953`; timings are environment-specific and are not universal performance claims.
-- General `npm test`: typecheck, all 50 Node suites, and the general benchmark passed.
+- General `npm test`: typecheck, all 51 Node suites, and the general benchmark passed.
 - `git diff --check`: passed.
 
 Re-run these gates for the exact release commit and release environment before publication.

@@ -35726,6 +35726,31 @@ class AssetLoader {
             basis: "/decoders/basis_transcoder.js",
             basisWasm: "/decoders/basis_transcoder.wasm"
         };
+        this.allowRemoteDecoders = this.options.allowRemoteDecoders === true;
+        this.trustedDecoderOrigins = Array.isArray(this.options.trustedDecoderOrigins) ? this.options.trustedDecoderOrigins.slice() : [];
+    }
+    decoderResourceURL(zalva) {
+        if (!this.allowRemoteDecoders) throw new Error("Remote decoder loading is disabled. Use embedded decoders or explicitly set allowRemoteDecoders with trustedDecoderOrigins.");
+        var zalvb = typeof globalThis !== "undefined" && globalThis.location && globalThis.location.href ? globalThis.location.href : undefined;
+        var zalvc;
+        try {
+            zalvc = zalvb ? new URL(zalva, zalvb) : new URL(zalva);
+        } catch (zalvd) {
+            throw new Error("Remote decoder URL must be absolute outside a browser environment");
+        }
+        if (zalvc.username || zalvc.password) throw new Error("Remote decoder URLs must not contain credentials");
+        if (zalvc.protocol !== "https:" && !(zalvc.protocol === "http:" && zalvb && zalvc.origin === new URL(zalvb).origin)) throw new Error("Remote decoders require HTTPS or an explicitly enabled same-origin HTTP development page");
+        var zalve = zalvb && zalvc.origin === new URL(zalvb).origin;
+        if (!zalve && this.trustedDecoderOrigins.indexOf(zalvc.origin) === -1) throw new Error("Remote decoder origin is not trusted: " + zalvc.origin);
+        return zalvc.href;
+    }
+    async fetchDecoderResource(zalva) {
+        var zalvb = await fetch(this.decoderResourceURL(zalva), {
+            credentials: "omit",
+            redirect: "error"
+        });
+        if (!zalvb.ok) throw new Error("Decoder request failed: " + zalva);
+        return zalvb;
     }
     async loadDecoderScript(zalva, zalvb) {
         if (this.decoderCache[zalvb]) return this.decoderCache[zalvb];
@@ -35735,8 +35760,7 @@ class AssetLoader {
             var zalve = faoxomembeddeddecodersource[zalvc];
             zalvd = typeof atob === "function" ? (new TextDecoder).decode(new Uint8Array(faoxombase64bytes(zalve))) : typeof Buffer !== "undefined" ? Buffer.from(zalve.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8") : "";
         } else {
-            var zalvf = await fetch(zalva);
-            if (!zalvf.ok) throw new Error("Decoder request failed: " + zalva);
+            var zalvf = await this.fetchDecoderResource(zalva);
             zalvd = await zalvf.text();
         }
         var zalvg = new Function("process", zalvd + "\nreturn typeof " + zalvb + " !== 'undefined' ? " + zalvb + " : null;");
@@ -35753,7 +35777,7 @@ class AssetLoader {
     async loadDracoDecoder() {
         if (this.decoderCache.dracoModule) return this.decoderCache.dracoModule;
         var zalva = await this.loadDecoderScript(this.decoderPaths.draco, "DracoDecoderModule");
-        var zalvb = faoxomembeddeddecoderwasm.draco ? faoxombase64bytes(faoxomembeddeddecoderwasm.draco) : await (await fetch(this.decoderPaths.dracoWasm)).arrayBuffer();
+        var zalvb = faoxomembeddeddecoderwasm.draco ? faoxombase64bytes(faoxomembeddeddecoderwasm.draco) : await (await this.fetchDecoderResource(this.decoderPaths.dracoWasm)).arrayBuffer();
         var zalvc = await zalva({
             wasmBinary: zalvb
         });
@@ -35767,7 +35791,7 @@ class AssetLoader {
         return zalva;
     }
     async loadBasisWasm() {
-        return faoxomembeddeddecoderwasm.basis ? faoxombase64bytes(faoxomembeddeddecoderwasm.basis) : await (await fetch(this.decoderPaths.basisWasm)).arrayBuffer();
+        return faoxomembeddeddecoderwasm.basis ? faoxombase64bytes(faoxomembeddeddecoderwasm.basis) : await (await this.fetchDecoderResource(this.decoderPaths.basisWasm)).arrayBuffer();
     }
     async loadBasisModule() {
         if (this.decoderCache.basisRuntime) return this.decoderCache.basisRuntime;
