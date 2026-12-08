@@ -6,9 +6,8 @@
 
 > Zero-dependency, high-performance, 3D for WebGL2 and WebGPU.
 
-FaoxomJS v9 targets the stable `9.0.0` release and is developed on `v9-gpu-driven`. Until it is merged, tagged, and published, pin the validated branch commit for evaluation; the `main` CDN examples follow the repository's current integration branch.
 
-FaoxomJS provides a complete, modern 3D graphics and physics runtime in both a single standalone distribution file (`FaoxomJs.js` / `dist/faoxom.min.js`) and modular tree-shakable ESM packages (`esm/*`).
+FaoxomJS provides a complete, modern 3D graphics and physics runtime
 
 ---
 
