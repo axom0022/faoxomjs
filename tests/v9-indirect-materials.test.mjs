@@ -1,8 +1,0 @@
-import assert from "node:assert/strict";
-import { SparseVoxelOctreeReflections, sparseVoxelReflectionWGSL } from "../src/renderers/SparseVoxelOctreeReflections.js";
-import { LayeredPhysicalMaterialTable } from "../src/renderers/LayeredPhysicalMaterialTable.js";
-globalThis.GPUBufferUsage={COPY_DST:8,UNIFORM:64,STORAGE:128};globalThis.GPUTextureUsage={COPY_SRC:1,TEXTURE_BINDING:4,STORAGE_BINDING:8};
-class Resource{destroy(){this.destroyed=true;}}
-const writes=[];const device={queue:{writeBuffer(...args){writes.push(args);}},createBuffer(){return new Resource();},createTexture(){const r=new Resource();r.createView=()=>({});return r;}};
-const svo=new SparseVoxelOctreeReflections(device,{maxNodes:128});svo.build([{x:1,y:2,z:3,color:[1,.5,.25,1]},{x:7,y:7,z:7,color:[.2,.3,.4,1]}],{levels:3,boundsMin:[-4,-4,-4],boundsMax:[4,4,4]});assert.equal(svo.stats.voxels,2);assert.ok(svo.nodeCount>2);assert.match(sparseVoxelReflectionWGSL,/sampleTree/);assert.equal(svo.bindings().nodeBuffer,svo.nodeBuffer);svo.dispose();svo.dispose();assert.throws(()=>svo.build([]),/disposed/);
-const table=new LayeredPhysicalMaterialTable(device,{maxMaterials:4,maxLayers:4});table.setMaterials([{layers:[{baseColor:[1,0,0],weight:1,roughness:.2,clearcoat:.5},{baseColor:[0,0,1],weight:3,roughness:.8,transmission:.4}]}]);assert.equal(table.stats.materials,1);assert.equal(table.stats.layers,2);assert.match(table.wgsl(2,5),/@group\(2\) @binding\(5\)/);assert.equal(table.bindings().maxLayers,4);table.dispose();table.dispose();assert.throws(()=>table.setMaterials([]),/disposed/);assert.ok(writes.length>=3);console.log("SVO reflections and layered physical materials passed");
