@@ -69,6 +69,24 @@ export class Geometry extends BufferGeometry {
   isGeometry: boolean;
 }
 
+export class CSG {
+  polygons: any[];
+  constructor(polygons?: any[]);
+  clone(): CSG;
+  toPolygons(): any[];
+  union(other: CSG | BufferGeometry | Mesh): CSG;
+  subtract(other: CSG | BufferGeometry | Mesh): CSG;
+  intersect(other: CSG | BufferGeometry | Mesh): CSG;
+  inverse(): CSG;
+  toGeometry(options?: { uv?: boolean }): BufferGeometry;
+  static from(input: CSG | BufferGeometry | Mesh): CSG;
+  static fromGeometry(input: BufferGeometry | Mesh): CSG;
+  static union(a: CSG | BufferGeometry | Mesh, b: CSG | BufferGeometry | Mesh, options?: { uv?: boolean }): BufferGeometry;
+  static subtract(a: CSG | BufferGeometry | Mesh, b: CSG | BufferGeometry | Mesh, options?: { uv?: boolean }): BufferGeometry;
+  static intersect(a: CSG | BufferGeometry | Mesh, b: CSG | BufferGeometry | Mesh, options?: { uv?: boolean }): BufferGeometry;
+}
+export const CSG_EPSILON: number;
+
 export class BoxGeometry extends BufferGeometry {
   parameters: { width: number; height: number; depth: number; widthSegments: number; heightSegments: number; depthSegments: number };
   constructor(width?: number, height?: number, depth?: number, widthSegments?: number, heightSegments?: number, depthSegments?: number);

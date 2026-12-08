@@ -113,6 +113,10 @@ export * from "./ResourceLedger.js";
 export * from "./DeviceLossManager.js";
 
 export * from "./FrameProfiler.js";
+export * from "./GPUFrameBudgetController.js";
+export * from "./GPUDeformableSimulation.js";
+export * from "./GPUWorldClipmap.js";
+export * from "./GPUCloudVolume.js";
 
 export * from "./ShaderDX.js";
 
@@ -130,6 +134,18 @@ export * from "./faoxompassparity.js";
 
 export * from "./PersistentGPUScene.js";
 
+export * from "./GPUDrivenWorldPipeline.js";
+
+export * from "./QuantizedVertexCodec.js";
+
+export * from "./GPUDrivenVisibilityBuffer.js";
+
+export * from "./GPUAnimationPipeline.js";
+
+export * from "./RadianceCascadeGI.js";
+export * from "./SparseVoxelOctreeReflections.js";
+export * from "./LayeredPhysicalMaterialTable.js";
+
 export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";
@@ -141,6 +157,7 @@ export * from "./VirtualGeometryGPUHierarchy.js";
 export * from "./VirtualShadowMap.js";
 
 export * from "./TemporalSuperResolution.js";
+export * from "./TemporalFrameSynthesis.js";
 
 export * from "./AdvancedLighting.js";
 

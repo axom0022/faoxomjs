@@ -62,6 +62,28 @@ export * from "./Pathfinder.js";
 
 export * from "./NavmeshManager.js";
 
+export * from "./NavmeshCrowd.js";
+
+export * from "./PortalSystem.js";
+
+export * from "./CRDTDocument.js";
+
+export * from "./WebXRDepthSensing.js";
+
+export * from "./WebXRAnchorStore.js";
+
+export * from "./IntelligenceRuntime.js";
+
+export * from "./SceneCommandRuntime.js";
+
+export * from "./RuntimePermissionPolicy.js";
+
+export * from "./RuntimeTelemetry.js";
+
+export * from "./StateArchive.js";
+
+export * from "./WorkflowRuntime.js";
+
 export * from "./Decal.js";
 
 export * from "./WorldStreamer.js";
@@ -121,6 +143,7 @@ export * from "./ContinuousLOD.js";
 export * from "./WebXRHandTracker.js";
 
 export * from "./WebXRPlaneDetector.js";
+export * from "./WebXRRoomMesh.js";
 
 export * from "./WebXRLightEstimator.js";
 
@@ -141,10 +164,13 @@ export * from "./FloatingOrigin.js";
 export * from "./GPUBroadphase.js";
 
 export * from "./FixedSimulation.js";
+export * from "./RollbackSimulation.js";
 
 export * from "./ResidencyManager.js";
 
 export * from "./AutomaticLOD.js";
+export * from "./SemanticLOD.js";
+export * from "./WeatherSystem.js";
 
 export * from "./BVH.js";
 
@@ -175,6 +201,7 @@ export * from "./DecalProjector.js";
 export * from "./CrossOrigin.js";
 
 export * from "./SharedRingBuffer.js";
+export * from "./SharedCommandChannel.js";
 
 export * from "./NetcodeSession.js";
 

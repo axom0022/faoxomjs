@@ -7,6 +7,7 @@ import { WebGPURenderer } from "../renderers/WebGPURenderer.js";
 import { FaoxLoader } from "./Faox.js";
 
 import { PNGCodec } from "./PNGCodec.js";
+import { SharedCommandChannel, OFFSCREEN_COMMANDS } from "./SharedCommandChannel.js";
 
 var zajta = typeof WorkerGlobalScope !== "undefined" && typeof self !== "undefined" && self instanceof WorkerGlobalScope ? self : null;
 
@@ -21,7 +22,10 @@ function createWorkerEngine(zajta) {
         colorView: null,
         depthTexture: null,
         loader: null,
-        frames: 0
+        frames: 0,
+        commandChannel: null,
+        commandTimer: null,
+        sharedCommands: 0
     };
     function zajtc() {
         var zajta = zajtb.renderer.device;
@@ -90,6 +94,8 @@ function createWorkerEngine(zajta) {
         zajtb.camera.updateProjectionMatrix();
         zajtb.camera.updateMatrixWorld(true);
     }
+    function sharedResize(width, height) { zajtb.width = Math.max(1, width || zajtb.width); zajtb.height = Math.max(1, height || zajtb.height); if (zajtb.renderer) { zajtb.renderer.resize(zajtb.width, zajtb.height); if (zajtb.camera) { zajtb.camera.aspect = zajtb.width / zajtb.height; zajtb.camera.updateProjectionMatrix(); } zajtc(); } }
+    function pollSharedCommands() { if (!zajtb.commandChannel) return; var processed = zajtb.commandChannel.drain(function(command) { var values=command.values;if(command.opcode===OFFSCREEN_COMMANDS.RESIZE)sharedResize(values[0],values[1]);else if(command.opcode===OFFSCREEN_COMMANDS.CAMERA)zajtf({fov:values[0],position:[values[1],values[2],values[3]],target:[values[4],values[5],values[6]]});else if(command.opcode===OFFSCREEN_COMMANDS.FRAME&&zajtb.scene){var frame=zajtg();zajta.postMessage({type:"frame",draws:frame.draws,triangles:frame.triangles,frames:frame.frames,sequence:command.sequence});}else if(command.opcode===OFFSCREEN_COMMANDS.STOP)zajtb.commandChannel.close(); }); if(processed){zajtb.sharedCommands+=processed;zajta.postMessage({type:"shared-commands",processed:processed,total:zajtb.sharedCommands,width:zajtb.width,height:zajtb.height,acknowledged:zajtb.commandChannel.acknowledged()});} if(zajtb.commandChannel&&!zajtb.commandChannel.report().closed)zajtb.commandTimer=setTimeout(pollSharedCommands,1); }
     function zajtg() {
         if (!zajtb.renderer || !zajtb.scene || !zajtb.camera) throw new Error("worker engine not ready (init + load required)");
         zajtb.renderer.renderToView(zajtb.scene, zajtb.camera, zajtb.colorView, zajtb.depthTexture.createView(), "rgba8unorm");
@@ -120,6 +126,7 @@ function createWorkerEngine(zajta) {
                 zajtb.camera.updateMatrixWorld(true);
                 zajtj.resize(zajtb.width, zajtb.height);
                 zajtc();
+                if (zajti.commandBuffer) { zajtb.commandChannel = new SharedCommandChannel({ buffer: zajti.commandBuffer }); pollSharedCommands(); }
                 zajta.postMessage({
                     type: "ready",
                     width: zajtb.width,
@@ -170,16 +177,7 @@ function createWorkerEngine(zajta) {
                     png: zajtt
                 }, [ zajtt.buffer ]);
             } else if (zajti.type === "resize") {
-                zajtb.width = zajti.width || zajtb.width;
-                zajtb.height = zajti.height || zajtb.height;
-                if (zajtb.renderer) {
-                    zajtb.renderer.resize(zajtb.width, zajtb.height);
-                    if (zajtb.camera) {
-                        zajtb.camera.aspect = zajtb.width / zajtb.height;
-                        zajtb.camera.updateProjectionMatrix();
-                    }
-                    zajtc();
-                }
+                sharedResize(zajti.width, zajti.height);
                 zajta.postMessage({
                     type: "resized",
                     width: zajtb.width,
@@ -196,6 +194,10 @@ function createWorkerEngine(zajta) {
                         zajtb.renderer.dispose();
                     } catch (zajta) {}
                 }
+                if (zajtb.commandTimer) clearTimeout(zajtb.commandTimer);
+                if (zajtb.commandChannel) zajtb.commandChannel.dispose();
+                zajtb.commandTimer = null;
+                zajtb.commandChannel = null;
                 zajtb.renderer = null;
                 zajtb.scene = null;
                 zajtb.colorTexture = null;

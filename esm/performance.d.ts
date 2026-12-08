@@ -58,6 +58,18 @@ export class PerfGovernor {
 }
 
 export class AutomaticLOD { constructor(options?: any); }
+export interface SemanticLODRepresentation { id?: string; minPixels?: number; triangles?: number; drawCalls?: number; memoryBytes?: number; [key: string]: any; }
+export class SemanticLODManager {
+  count: number; capacity: number; frame: number; stats: Record<string, number>;
+  constructor(options?: { capacity?: number; hysteresis?: number; cooldownFrames?: number; categoryWeights?: Record<string, number>; budgets?: { triangles?: number; drawCalls?: number; memoryBytes?: number } });
+  register(options: { position?: { x: number; y: number; z: number }; x?: number; y?: number; z?: number; radius?: number; importance?: number; category?: string; critical?: boolean; focused?: boolean; interactive?: boolean; allowCull?: boolean; initialLevel?: number; object?: any; userData?: any; representations: SemanticLODRepresentation[] }): number;
+  unregister(handle: number): boolean;
+  update(handle: number, patch?: any): this;
+  select(camera?: any, budgets?: { triangles?: number; drawCalls?: number; memoryBytes?: number }): any;
+  gpuSnapshot(): Float32Array;
+  report(): any;
+  clear(): this;
+}
 export class MegaGeometry { constructor(options?: any); }
 export class GPUDrivenPipeline { constructor(renderer?: any, options?: any); }
 

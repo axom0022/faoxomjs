@@ -1,3 +1,5 @@
+import { SharedCommandChannel, OFFSCREEN_COMMANDS } from "./SharedCommandChannel.js";
+
 class OffscreenEngine {
     constructor(zaiea) {
         zaiea = zaiea || {};
@@ -19,6 +21,12 @@ class OffscreenEngine {
         this._waiters = [];
         this._transferred = false;
         this._terminated = false;
+        this.sharedCommands = zaiea.sharedCommands !== false;
+        this.commandCapacity = Math.max(8, zaiea.commandCapacity || 64);
+        this.commandChannel = null;
+        this.commandMode = "postMessage";
+        this.stats.sharedCommands = 0;
+        this.stats.commandFallbacks = 0;
     }
     on(zaiea, zaieb) {
         if (typeof zaieb !== "function") return this;
@@ -85,7 +93,9 @@ class OffscreenEngine {
                 zaieb.lastDraws = zaiec.draws;
                 zaieb.stats.renders++;
             }
+            if (zaiec.type === "frame") { zaieb.lastDraws = zaiec.draws; zaieb.stats.renders++; }
             if (zaiec.type === "loaded") zaieb.stats.loaded++;
+            if (zaiec.type === "shared-commands") zaieb.stats.workerSharedCommands = zaiec.total;
             if (zaiec.type === "error") zaieb.emit("error", zaiec.message, zaiec.command);
             zaieb._resolveWaiters(zaiec);
             zaieb.emit(zaiec.type, zaiec);
@@ -94,13 +104,16 @@ class OffscreenEngine {
             zaieb.emit("error", zaiea && zaiea.message ? zaiea.message : "worker error", "worker");
         };
         var zaiec = this._waitFor("ready");
+        var zaied = null;
+        if (this.sharedCommands && typeof SharedArrayBuffer !== "undefined" && (typeof crossOriginIsolated === "undefined" || crossOriginIsolated)) { try { this.commandChannel = new SharedCommandChannel({ capacity: this.commandCapacity }); this.commandMode = "shared"; zaied = this.commandChannel.buffer; } catch (zaiea) { this.commandChannel = null; } }
         this.worker.postMessage({
             type: "init",
             canvas: zaiea,
             width: this.width,
             height: this.height,
             background: this.background,
-            fov: this.fov
+            fov: this.fov,
+            commandBuffer: zaied
         }, [ zaiea ]);
         await zaiec;
         this.ready = true;
@@ -127,12 +140,13 @@ class OffscreenEngine {
     setCamera(zaiea) {
         if (!this.ready) throw new Error("OffscreenEngine not initialized");
         zaiea = zaiea || {};
-        this.worker.postMessage({
+        var zaieb = zaiea.position || [ 0, 0, 5 ], zaiec = zaiea.target || [ 0, 0, 0 ], zaied = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.CAMERA, [ zaiea.fov || this.fov, zaieb[0], zaieb[1], zaieb[2], zaiec[0], zaiec[1], zaiec[2] ]);
+        if (zaied) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "camera",
             fov: zaiea.fov,
             position: zaiea.position,
             target: zaiea.target
-        });
+        }); }
         return this;
     }
     async render() {
@@ -167,11 +181,12 @@ class OffscreenEngine {
         if (!this.ready) return this;
         this.width = Math.max(1, Math.floor(zaiea || this.width));
         this.height = Math.max(1, Math.floor(zaieb || this.height));
-        this.worker.postMessage({
+        var zaiec = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.RESIZE, [ this.width, this.height ]);
+        if (zaiec) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "resize",
             width: this.width,
             height: this.height
-        });
+        }); }
         return this;
     }
     async ping() {
@@ -189,9 +204,10 @@ class OffscreenEngine {
         var zaiea = this;
         var zaieb = function() {
             if (!zaiea._loopActive || zaiea._terminated) return;
-            zaiea.worker.postMessage({
+            var zaiec = zaiea.commandChannel && zaiea.commandChannel.send(OFFSCREEN_COMMANDS.FRAME, [ typeof performance !== "undefined" && performance.now ? performance.now() : Date.now() ]);
+            if (zaiec) zaiea.stats.sharedCommands++; else { zaiea.stats.commandFallbacks++; zaiea.worker.postMessage({
                 type: "render"
-            });
+            }); }
             zaiea._frameHandle = requestAnimationFrame(zaieb);
         };
         this._frameHandle = requestAnimationFrame(zaieb);
@@ -203,11 +219,14 @@ class OffscreenEngine {
         this._frameHandle = undefined;
         return this;
     }
+    report() { return { ready: this.ready, width: this.width, height: this.height, commandMode: this.commandMode, commandChannel: this.commandChannel ? this.commandChannel.report() : null, stats: Object.assign({}, this.stats) }; }
     terminate() {
         this.stop();
         this._terminated = true;
+        if (this.commandChannel) this.commandChannel.dispose();
         if (this.worker) this.worker.terminate();
         this.worker = null;
+        this.commandChannel = null;
         this.ready = false;
         return this;
     }

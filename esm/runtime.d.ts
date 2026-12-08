@@ -226,3 +226,111 @@ export class ApplicationLifecycle {
   report(): any;
   dispose(): this;
 }
+
+export class FunctionIntelligenceProvider {
+  id: string; kind: string; priority: number; capabilities: Set<string>; handlers: Record<string, Function>;
+  constructor(id: string, handlers?: Record<string, Function>, options?: { kind?: "local" | "cloud" | string; priority?: number; capabilities?: string[] });
+  available(context?: any): boolean | Promise<boolean>;
+  invoke(capability: string, request: any, context?: any): any;
+}
+export class IntelligenceRuntime {
+  providers: Map<string, FunctionIntelligenceProvider>; tools: Map<string, any>; preferLocal: boolean; timeout: number; maxToolRounds: number; stats: Record<string, number>;
+  constructor(options?: { preferLocal?: boolean; timeout?: number; maxToolRounds?: number });
+  registerProvider(id: string, provider: FunctionIntelligenceProvider | Record<string, Function>, options?: any): FunctionIntelligenceProvider;
+  removeProvider(id: string): boolean;
+  registerTool(name: string, definition: { description?: string; schema?: any }, handler: (argumentsValue: any, context: any) => any): this;
+  removeTool(name: string): boolean;
+  request(capability: string, request: any, options?: { provider?: string; fallback?: boolean; timeout?: number; signal?: AbortSignal; tools?: false | string[]; metadata?: any }): Promise<{ provider: string; capability: string; output: any; attempts: number }>;
+  stream(capability: string, request: any, options?: any): Promise<{ provider: string; stream: AsyncIterable<any> }>;
+  describe(): any;
+  report(): any;
+}
+
+export interface SceneCommand {
+  op: "create" | "remove" | "transform" | "set" | "reparent";
+  id: string | number;
+  type?: string;
+  parent?: string | number;
+  options?: any;
+  transform?: { position?: any; quaternion?: any; scale?: any };
+  position?: any;
+  quaternion?: any;
+  scale?: any;
+  property?: string;
+  value?: any;
+  properties?: Record<string, any>;
+}
+export class SceneCommandRuntime {
+  root: any; rootId: string; objects: Map<string, any>; factories: Map<string, Function>; allowedProperties: Set<string>; undoStack: any[]; redoStack: any[]; audit: any[]; stats: Record<string, number>;
+  constructor(root: any, options?: { rootId?: string; allowedProperties?: string[]; maxHistory?: number; policy?: RuntimePermissionPolicy; principal?: string });
+  registerFactory(type: string, factory: (options?: any, command?: SceneCommand) => any): this;
+  removeFactory(type: string): boolean;
+  register(id: string | number, object: any, parentId?: string | number): any;
+  unregister(id: string | number, options?: { recursive?: boolean }): boolean;
+  get(id: string | number): any | null;
+  idOf(object: any): string | null;
+  execute(commands: SceneCommand | SceneCommand[], options?: { history?: boolean; principal?: string; approval?: string; now?: number }): { commands: number };
+  undo(): boolean;
+  redo(): boolean;
+  schema(): { operations: string[]; factories: string[]; allowedProperties: string[] };
+  executeResponse(response: any, options?: { history?: boolean }): { commands: number };
+  report(): any;
+}
+
+export interface PermissionDecision { allowed: boolean; principal: string; action: string; resource: string; reason: string; time: number; approvalRequired: boolean; }
+export class RuntimePermissionPolicy {
+  defaultEffect: "allow" | "deny"; roles: Map<string, any>; assignments: Map<string, Set<string>>; principals: Map<string, any>; audit: PermissionDecision[]; stats: Record<string, number>;
+  constructor(options?: { defaultEffect?: "allow" | "deny"; maxAudit?: number });
+  defineRole(name: string, definition?: { allow?: string | string[]; deny?: string | string[]; resources?: string | string[]; limits?: Array<{ action?: string; max: number; window?: number }> }): this;
+  removeRole(name: string): boolean;
+  assign(principal: string, roles: string | string[]): this;
+  grant(principal: string, definition?: any): this;
+  requireApproval(action: string, resource?: string): this;
+  issueApproval(principal: string, action: string, resource?: string, options?: { now?: number; ttl?: number; uses?: number }): string;
+  revokeApproval(token: string): boolean;
+  decide(principal: string, action: string, resource?: string, context?: { now?: number; approval?: string; consume?: boolean }): PermissionDecision;
+  authorize(principal: string, action: string, resource?: string, context?: { now?: number; approval?: string; consume?: boolean }): PermissionDecision;
+  prune(now?: number): number;
+  report(): any;
+}
+
+export class RuntimeTelemetry {
+  counters: Map<string, number>; gauges: Map<string, number>; events: any[]; completedSpans: any[]; stats: Record<string, number>;
+  constructor(options?: { maxEvents?: number; maxSpans?: number });
+  increment(name: string, value?: number): number;
+  gauge(name: string, value: number): number;
+  observe(name: string, value: number): number;
+  event(name: string, attributes?: Record<string, any>, time?: number): any;
+  startSpan(name: string, options?: { time?: number; parent?: string; attributes?: Record<string, any> }): string;
+  endSpan(id: string, options?: { time?: number; status?: string; attributes?: Record<string, any> }): any;
+  percentile(name: string, percentile: number): number | null;
+  histogram(name: string): any;
+  snapshot(): any;
+  merge(snapshot: any): this;
+  chromeTrace(): any[];
+  clear(): this;
+  report(): any;
+}
+export class StateArchive {
+  format: string; formatVersion: number; maxBytes: number; stats: Record<string, number>;
+  constructor(options?: { format?: string; formatVersion?: number; maxBytes?: number });
+  registerCodec(id: string, definition: { version?: number; encode(value: any, options?: any): any; decode(value: any, options?: any): any; migrations?: Record<number, (value: any, options?: any) => any> }): this;
+  removeCodec(id: string): boolean;
+  capture(sections: Record<string, any | { codec: string; value: any }>, options?: { created?: number; metadata?: any }): Uint8Array;
+  inspect(bytes: Uint8Array | ArrayBuffer): any;
+  restore(bytes: Uint8Array | ArrayBuffer, handlers?: Record<string, (value: any, inspection: any) => void>, options?: any): { metadata: any; created: number; checksum: string; sections: Record<string, any> };
+  report(): any;
+}
+export interface WorkflowNode { id: string; handler: string; depends?: string[]; input?: any; condition?: boolean | ((state: any) => boolean | Promise<boolean>); retries?: number; timeout?: number; capability?: string; options?: any; }
+export class WorkflowRuntime {
+  handlers: Map<string, Function>; nodes: Map<string, WorkflowNode>; order: string[] | null; lastRun: any; stats: Record<string, number>;
+  constructor(options?: { intelligence?: IntelligenceRuntime; telemetry?: RuntimeTelemetry });
+  registerHandler(name: string, handler: (input: any, execution: any) => any): this;
+  removeHandler(name: string): boolean;
+  define(nodes: WorkflowNode[]): this;
+  addNode(node: WorkflowNode): this;
+  compile(): string[];
+  execute(context?: any, options?: { checkpoint?: any; signal?: AbortSignal; continueOnError?: boolean; now?: number }): Promise<any>;
+  describe(): any;
+  report(): any;
+}

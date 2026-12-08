@@ -2,25 +2,25 @@ import { FaoxomJs } from "./facade.js";
 
 import { Scene } from "../scenes/index.js";
 
-import { MeshletSet, MegaGeometry, FXOMVGS, PCGRandom, PCGNoise, PCGTerrain, PCGScatter, PCGDungeon, PCGGrammar, FaoxWriter, FaoxPacker, FaoxLoader, FAOX_VERSION, FloatingOrigin, GPUBroadphase, FixedSimulation, ResidencyManager, AutomaticLOD, simplifyQuadric, bayer8, ditherThreshold, ditheredOpacity, BVH, TerrainClipmap, ScatterField, GameInput, PerfGovernor, AdaptiveFrameBudget, VisibilityBudget, FrameTaskScheduler, RenderBenchmark, Engine, EngineWorld, FrameContext, CapabilityProfile, FeatureManifest, ArchetypeWorld, ArchetypeQuery, ArchetypeTable, ArchetypeJobScheduler, ComponentSchema, ApplicationLifecycle, GPUResidencyManager2, RuntimeQualityContract, CounterfactualRenderer, UnifiedSpatialDatabase, WorldPartition, WorldCell, PredictiveStreamer, OriginHierarchy, OriginNode, GeometryPageCodec, RuntimeGeometryCache, VirtualGeometryAsset, GeometryPageResidency, VirtualGeometrySelector, VertexPullingStore, IndirectCommandStream, VirtualGeometryRuntime, PNGCodec, HeadlessRenderer, WebXRAR, TaskPool, OffscreenEngine, FaoxomSceneElement } from "../extras/index.js";
+import { MeshletSet, MegaGeometry, FXOMVGS, PCGRandom, PCGNoise, PCGTerrain, PCGScatter, PCGDungeon, PCGGrammar, FaoxWriter, FaoxPacker, FaoxLoader, FAOX_VERSION, FloatingOrigin, GPUBroadphase, FixedSimulation, RollbackSimulation, ResidencyManager, AutomaticLOD, SemanticLODManager, WeatherSystem, WEATHER_PRESETS, simplifyQuadric, bayer8, ditherThreshold, ditheredOpacity, BVH, TerrainClipmap, ScatterField, GameInput, PerfGovernor, AdaptiveFrameBudget, VisibilityBudget, FrameTaskScheduler, RenderBenchmark, Engine, EngineWorld, FrameContext, CapabilityProfile, FeatureManifest, ArchetypeWorld, ArchetypeQuery, ArchetypeTable, ArchetypeJobScheduler, ComponentSchema, ApplicationLifecycle, GPUResidencyManager2, RuntimeQualityContract, CounterfactualRenderer, UnifiedSpatialDatabase, WorldPartition, WorldCell, PredictiveStreamer, OriginHierarchy, OriginNode, GeometryPageCodec, RuntimeGeometryCache, VirtualGeometryAsset, GeometryPageResidency, VirtualGeometrySelector, VertexPullingStore, IndirectCommandStream, VirtualGeometryRuntime, PNGCodec, HeadlessRenderer, WebXRAR, TaskPool, OffscreenEngine, FaoxomSceneElement } from "../extras/index.js";
 
-import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, EffectComposer, FXAAPass, FXOMDGIAR, FrameGraph, GBufferTarget, GPUCompute, GPUComputePass, GPUCullingPipeline, GPUIndirectDrawBuffer, GPURayQuery, GPURTShadows, GPURTReflections, GPUMeshletCuller, VirtualGeometryVisibilityPipeline, VirtualGeometryGPUHierarchy, VirtualShadowMap, TemporalSuperResolution, FoveatedQualityRegions, AdaptiveHybridReflections, ReSTIRDirectLighting, HybridDiffuseGI, SpatiotemporalGIDenoiser, AdvancedLightingPipeline, RayQueryLightingBridge, AdvancedLightingQualityController, AdvancedLightingFrameGraph, ClusteredLighting, GPUDrivenPipeline, GTAOPass, HBAOPass, HiZBuffer, HiZOcclusion, OcclusionCuller, Pass, PostProcessPass, PostProcessingComposer, ProgressiveBloomPass, RenderPass, RenderTarget, SSAOPass, SSGIPass, SSRPass, ScreenSpaceReflectionsPass, SunBeam, TAAPass, VignettePass, VolumetricPass, WebGLRenderTarget, WebGLRenderer, WebGPUBloomPass, WebGPUCompute, WebGPUFXAAPass, WebGPUPostProcessPass, WebGPUPostProcessingComposer, WebGPURenderer, WebGPUResourceManager, WebGPUToneMappingPass, OITRenderer, FroxelLighting, AtmosphereRenderer, GaussianSplatRenderer, FFTOcean, GPUParticles, SkinnedCrowd, ResourceLedger, DeviceLossManager, FrameProfiler, PersistentGPUScene, BindlessMaterialTable, TextureHandleHeap, CausalFrameGraph } from "../renderers/index.js";
+import { BloomPass, BokehDepthOfFieldPass, CascadedShadowMap, ColorGradePass, EffectComposer, FXAAPass, FXOMDGIAR, FrameGraph, GBufferTarget, GPUCompute, GPUComputePass, GPUCullingPipeline, GPUIndirectDrawBuffer, GPURayQuery, GPURTShadows, GPURTReflections, GPUMeshletCuller, VirtualGeometryVisibilityPipeline, VirtualGeometryGPUHierarchy, VirtualShadowMap, TemporalSuperResolution, FoveatedQualityRegions, GPUOpticalFlowEstimator, ArtifactGatedFrameInterpolator, AdaptiveHybridReflections, ReSTIRDirectLighting, HybridDiffuseGI, SpatiotemporalGIDenoiser, AdvancedLightingPipeline, RayQueryLightingBridge, AdvancedLightingQualityController, AdvancedLightingFrameGraph, ClusteredLighting, GPUDrivenPipeline, GTAOPass, HBAOPass, HiZBuffer, HiZOcclusion, OcclusionCuller, Pass, PostProcessPass, PostProcessingComposer, ProgressiveBloomPass, RenderPass, RenderTarget, SSAOPass, SSGIPass, SSRPass, ScreenSpaceReflectionsPass, SunBeam, TAAPass, VignettePass, VolumetricPass, WebGLRenderTarget, WebGLRenderer, WebGPUBloomPass, WebGPUCompute, WebGPUFXAAPass, WebGPUPostProcessPass, WebGPUPostProcessingComposer, WebGPURenderer, WebGPUResourceManager, WebGPUToneMappingPass, OITRenderer, FroxelLighting, AtmosphereRenderer, GaussianSplatRenderer, FFTOcean, GPUParticles, SkinnedCrowd, ResourceLedger, DeviceLossManager, FrameProfiler, GPUFrameBudgetController, GPUFluidSimulation, GPUSoftBodySimulation, GPUWorldClipmap, GPUCloudVolume, gpuCloudVolumeWGSL, PersistentGPUScene, GPUBufferArena, GPUDrivenWorldPipeline, GPUDrivenVisibilityBuffer, GPUAnimationPipeline, RadianceCascadeGI, SparseVoxelOctreeReflections, LayeredPhysicalMaterialTable, QuantizedVertexCodec, BindlessMaterialTable, TextureHandleHeap, CausalFrameGraph } from "../renderers/index.js";
 
-import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VTSurface, VTShadowBaker } from "../textures/index.js";
+import { CompressedCubeTexture, CompressedTexture3D, CompressedTextureArray, CubeTexture, Data3DTexture, DataArrayTexture, DataTexture, DepthTexture, HDRTexture, PREMEnv, PMREMGenerator, Texture, UVTexturePainter, TextureFormatSelector, TextureStreamer, VideoTexture, VirtualTexture, VTStreamer, VirtualTexturePageCodec, GPUVirtualTextureResidency, VTSurface, VTShadowBaker } from "../textures/index.js";
 
-import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshManager, NetcodeSession, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WorldStreamer } from "../extras/index.js";
+import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, BoxCollider, BreakableConstraint, CanaryGrid, CapsuleCollider, CCDSolver, CharacterController, Cloth, ClothSimulation, CollisionShape, CompoundCollisionShape, Constraint, ContinuousLOD, CRDTDocument, CRDTPresence, SceneCRDTBridge, ConvexCollisionShape, ConvexHullCollider, CrossOrigin, CylinderCollisionShape, Decal, DestructionBody, DistanceConstraint, DistanceJoint, EPA, FaoxomReact, FixedConstraint, FrameKeyChain, Fluid, GJK, GPUParticleComputeSystem, FunctionIntelligenceProvider, IntelligenceRuntime, SceneCommandRuntime, RuntimePermissionPolicy, RuntimeTelemetry, StateArchive, WorkflowRuntime, GPUStateVault, HeightfieldShape, HingeJoint, IntegrityVM, Inspector, JointLimit, MeshCollisionShape, Navmesh, NavmeshCrowd, NavmeshManager, NetcodeSession, PortalSystem, SpatialPortal, Pathfinder, PhysicsDebugRenderer, PhysicsWorld, PlaneCollider, ProtectedValue, Ragdoll, RagdollChain, ReflectionProbe, ReflectionProbeEnvironment, ReplayPlayer, ReplayRecorder, RigidBody, Rope, SPHFluidSimulation, SharedCounter, SharedRingBuffer, SharedCommandChannel, OFFSCREEN_COMMANDS, SliderJoint, SoftBody, SoftBodySimulation, SphereCollider, SpeedhackDetector, SpringConstraint, SpringJoint, Terrain, TerrainManager, TriMeshBVH, TriMeshCollider, TrustedInput, Vehicle, VehicleWheel, WebXRHandTracker, WebXRHaptics, WebXRInputVisualizer, WebXRLightEstimator, WebXRManager, WebXRPlaneDetector, WebXRRoomMesh, WebXRDepthSensing, WebXRAnchorStore, WorldStreamer } from "../extras/index.js";
 
-import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
+import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RigDefinition, PoseRetargeter, HUMANOID_BONE_ALIASES, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
-import { AssetLoader, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
+import { AssetLoader, AssetStreamManager, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
 
-import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
+import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, MultiScreenFrustum, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
 
 import { CameraHelper, DirectionalLightHelper, PointLightHelper, SkeletonHelper, StatsPanel } from "../helpers/index.js";
 
 import { CameraPositionNode, ColorNode, FloatNode, FresnelNode, MathNode, BasicNodeMaterial, StandardNodeMaterial, NodeMaterial, NoiseNode, NormalNode, OperatorNode, PositionNode, ShaderNode, TSLBufferPacker, TextureNode, TimerNode, UVNode, Vector2Node, Vector3Node, Vector4Node, tsl } from "../nodes/index.js";
 
-import { AudioEnvironment, AudioListener, PositionalAudio, SpatialAudioSystem } from "../audio/index.js";
+import { AcousticMaterial, AcousticRayTracer, AudioEnvironment, AudioListener, FOLEY_MATERIALS, PositionalAudio, ProceduralFoley, SpatialAudioSystem } from "../audio/index.js";
 
 import { AmbientLight, ClusteredLightingManager, DirectionalLight, HemisphereLight, Light, LightClusterGrid, PointLight, RectAreaLight, SpotLight } from "../lights/index.js";
 
@@ -32,7 +32,7 @@ import { ACESFilmicToneMapping, AdditiveBlending, AgXToneMapping, BackSide, Buff
 
 import { Box3, CatmullRomCurve3, Color, CubicBezierCurve3, Curve, Euler, LineCurve3, Matrix3, Matrix4, NURBSCurve, NURBSSurface, NURBSUtils, Path, Plane, QuadraticBezierCurve3, Quaternion, Ray, Segment3, Shape, ShapePath, ShapeUtils, Sphere, Tri3, Vector2, Vector3, Vector4, faoxomclamp } from "../math/index.js";
 
-import { BeveledBoxGeometry, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, EdgeOutlineGeometry, ExtrudeGeometry, Geometry, GeometryFactory, IcosahedronGeometry, LatheGeometry, MeshDecimator, OctahedronGeometry, ParametricGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TetrahedronGeometry, TextGeometry, TorusGeometry, TorusKnotGeometry, TubeGeometry, VirtualGeometryStreamer, WideLineGeometry } from "../geometries/index.js";
+import { BeveledBoxGeometry, BoxGeometry, CSG, CSG_EPSILON, CircleGeometry, ConeGeometry, CylinderGeometry, DodecahedronGeometry, EdgeOutlineGeometry, ExtrudeGeometry, Geometry, GeometryFactory, IcosahedronGeometry, LatheGeometry, MeshDecimator, OctahedronGeometry, ParametricGeometry, PlaneGeometry, RingGeometry, ShapeGeometry, SphereGeometry, TetrahedronGeometry, TextGeometry, TorusGeometry, TorusKnotGeometry, TubeGeometry, VirtualGeometryStreamer, WideLineGeometry } from "../geometries/index.js";
 
 import { faoxommodelmodule } from "./facade.js";
 
@@ -136,6 +136,12 @@ FaoxomJs.ResidencyManager = ResidencyManager;
 
 FaoxomJs.AutomaticLOD = AutomaticLOD;
 
+FaoxomJs.SemanticLODManager = SemanticLODManager;
+
+FaoxomJs.WeatherSystem = WeatherSystem;
+
+FaoxomJs.WEATHER_PRESETS = WEATHER_PRESETS;
+
 FaoxomJs.BVH = BVH;
 
 FaoxomJs.simplifyQuadric = simplifyQuadric;
@@ -147,6 +153,10 @@ FaoxomJs.ditherThreshold = ditherThreshold;
 FaoxomJs.ditheredOpacity = ditheredOpacity;
 
 FaoxomJs.Geometry = Geometry;
+
+FaoxomJs.CSG = CSG;
+
+FaoxomJs.CSG_EPSILON = CSG_EPSILON;
 
 FaoxomJs.GeometryFactory = GeometryFactory;
 
@@ -209,6 +219,10 @@ FaoxomJs.TextureStreamer = TextureStreamer;
 FaoxomJs.VirtualTexture = VirtualTexture;
 
 FaoxomJs.VTStreamer = VTStreamer;
+
+FaoxomJs.VirtualTexturePageCodec = VirtualTexturePageCodec;
+
+FaoxomJs.GPUVirtualTextureResidency = GPUVirtualTextureResidency;
 
 FaoxomJs.VTSurface = VTSurface;
 
@@ -400,6 +414,8 @@ FaoxomJs.MathUtils = {
 
 FaoxomJs.Texture = Texture;
 
+FaoxomJs.UVTexturePainter = UVTexturePainter;
+
 FaoxomJs.LoadingManager = LoadingManager;
 
 FaoxomJs.FileLoader = FileLoader;
@@ -438,6 +454,8 @@ FaoxomJs.Camera = Camera;
 
 FaoxomJs.PerspectiveCamera = PerspectiveCamera;
 
+FaoxomJs.MultiScreenFrustum = MultiScreenFrustum;
+
 FaoxomJs.OrthographicCamera = OrthographicCamera;
 
 FaoxomJs.Bone = Bone;
@@ -465,6 +483,16 @@ FaoxomJs.BlendTree = BlendTree;
 FaoxomJs.TwoBoneIKSolver = TwoBoneIKSolver;
 
 FaoxomJs.MotionMatcher = MotionMatcher;
+
+FaoxomJs.NeuralMotionModel = NeuralMotionModel;
+
+FaoxomJs.NeuralMotionController = NeuralMotionController;
+
+FaoxomJs.RigDefinition = RigDefinition;
+
+FaoxomJs.PoseRetargeter = PoseRetargeter;
+
+FaoxomJs.HUMANOID_BONE_ALIASES = HUMANOID_BONE_ALIASES;
 
 FaoxomJs.FacialAnimation = FacialAnimation;
 
@@ -499,6 +527,10 @@ FaoxomJs.ReplayRecorder = ReplayRecorder;
 FaoxomJs.SharedCounter = SharedCounter;
 
 FaoxomJs.SharedRingBuffer = SharedRingBuffer;
+
+FaoxomJs.SharedCommandChannel = SharedCommandChannel;
+
+FaoxomJs.OFFSCREEN_COMMANDS = OFFSCREEN_COMMANDS;
 
 FaoxomJs.SpeedhackDetector = SpeedhackDetector;
 
@@ -565,6 +597,18 @@ FaoxomJs.Navmesh = Navmesh;
 FaoxomJs.Pathfinder = Pathfinder;
 
 FaoxomJs.NavmeshManager = NavmeshManager;
+
+FaoxomJs.NavmeshCrowd = NavmeshCrowd;
+
+FaoxomJs.CRDTDocument = CRDTDocument;
+
+FaoxomJs.CRDTPresence = CRDTPresence;
+
+FaoxomJs.SceneCRDTBridge = SceneCRDTBridge;
+
+FaoxomJs.SpatialPortal = SpatialPortal;
+
+FaoxomJs.PortalSystem = PortalSystem;
 
 FaoxomJs.InputManager = InputManager;
 
@@ -656,9 +700,39 @@ FaoxomJs.GPUResidencyManager2 = GPUResidencyManager2;
 
 FaoxomJs.RuntimeQualityContract = RuntimeQualityContract;
 
+FaoxomJs.FunctionIntelligenceProvider = FunctionIntelligenceProvider;
+
+FaoxomJs.IntelligenceRuntime = IntelligenceRuntime;
+
+FaoxomJs.SceneCommandRuntime = SceneCommandRuntime;
+
+FaoxomJs.RuntimePermissionPolicy = RuntimePermissionPolicy;
+
+FaoxomJs.RuntimeTelemetry = RuntimeTelemetry;
+
+FaoxomJs.StateArchive = StateArchive;
+
+FaoxomJs.WorkflowRuntime = WorkflowRuntime;
+
 FaoxomJs.CounterfactualRenderer = CounterfactualRenderer;
 
 FaoxomJs.PersistentGPUScene = PersistentGPUScene;
+
+FaoxomJs.GPUBufferArena = GPUBufferArena;
+
+FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
+
+FaoxomJs.GPUDrivenVisibilityBuffer = GPUDrivenVisibilityBuffer;
+
+FaoxomJs.GPUAnimationPipeline = GPUAnimationPipeline;
+
+FaoxomJs.RadianceCascadeGI = RadianceCascadeGI;
+
+FaoxomJs.SparseVoxelOctreeReflections = SparseVoxelOctreeReflections;
+
+FaoxomJs.LayeredPhysicalMaterialTable = LayeredPhysicalMaterialTable;
+
+FaoxomJs.QuantizedVertexCodec = QuantizedVertexCodec;
 
 FaoxomJs.BindlessMaterialTable = BindlessMaterialTable;
 
@@ -704,6 +778,18 @@ FaoxomJs.DeviceLossManager = DeviceLossManager;
 
 FaoxomJs.FrameProfiler = FrameProfiler;
 
+FaoxomJs.GPUFrameBudgetController = GPUFrameBudgetController;
+
+FaoxomJs.GPUFluidSimulation = GPUFluidSimulation;
+
+FaoxomJs.GPUSoftBodySimulation = GPUSoftBodySimulation;
+
+FaoxomJs.GPUWorldClipmap = GPUWorldClipmap;
+
+FaoxomJs.GPUCloudVolume = GPUCloudVolume;
+
+FaoxomJs.gpuCloudVolumeWGSL = gpuCloudVolumeWGSL;
+
 FaoxomJs.WebXRAR = WebXRAR;
 
 FaoxomJs.TaskPool = TaskPool;
@@ -729,6 +815,8 @@ FaoxomJs.PostProcessingComposer = PostProcessingComposer;
 FaoxomJs.WebGLRenderer = WebGLRenderer;
 
 FaoxomJs.AssetLoader = AssetLoader;
+
+FaoxomJs.AssetStreamManager = AssetStreamManager;
 
 FaoxomJs.registerModel = function(zagea, zageb, zagec) {
     faoxomregistermodel(zagea, zageb, zagec);
@@ -1096,6 +1184,8 @@ FaoxomJs.GPUBroadphase = GPUBroadphase;
 
 FaoxomJs.FixedSimulation = FixedSimulation;
 
+FaoxomJs.RollbackSimulation = RollbackSimulation;
+
 FaoxomJs.MegaGeometry = MegaGeometry;
 
 FaoxomJs.GPUMeshletCuller = GPUMeshletCuller;
@@ -1107,6 +1197,10 @@ FaoxomJs.VirtualGeometryGPUHierarchy = VirtualGeometryGPUHierarchy;
 FaoxomJs.VirtualShadowMap = VirtualShadowMap;
 
 FaoxomJs.TemporalSuperResolution = TemporalSuperResolution;
+
+FaoxomJs.GPUOpticalFlowEstimator = GPUOpticalFlowEstimator;
+
+FaoxomJs.ArtifactGatedFrameInterpolator = ArtifactGatedFrameInterpolator;
 
 FaoxomJs.FoveatedQualityRegions = FoveatedQualityRegions;
 
@@ -1180,9 +1274,23 @@ FaoxomJs.PositionalAudio = PositionalAudio;
 
 FaoxomJs.AudioEnvironment = AudioEnvironment;
 
+FaoxomJs.AcousticMaterial = AcousticMaterial;
+
+FaoxomJs.AcousticRayTracer = AcousticRayTracer;
+
+FaoxomJs.ProceduralFoley = ProceduralFoley;
+
+FaoxomJs.FOLEY_MATERIALS = FOLEY_MATERIALS;
+
 FaoxomJs.WebXRHandTracker = WebXRHandTracker;
 
 FaoxomJs.WebXRPlaneDetector = WebXRPlaneDetector;
+
+FaoxomJs.WebXRRoomMesh = WebXRRoomMesh;
+
+FaoxomJs.WebXRDepthSensing = WebXRDepthSensing;
+
+FaoxomJs.WebXRAnchorStore = WebXRAnchorStore;
 
 FaoxomJs.WebXRLightEstimator = WebXRLightEstimator;
 
@@ -1194,4 +1302,4 @@ FaoxomJs.AtmospherePass = FaoxomJs.AtmosphereRenderer;
 
 FaoxomJs.ComputePass = FaoxomJs.GPUComputePass;
 
-FaoxomJs.VERSION = "v8";
+FaoxomJs.VERSION = "v9";

@@ -1,3 +1,21 @@
+export interface WeatherState { coverage: number; humidity: number; precipitation: number; storm: number; windSpeed: number; temperature: number; lightningRate: number; windX?: number; windZ?: number; precipitationType?: "none" | "rain" | "snow"; }
+export class WeatherSystem {
+  seed: number; time: number; state: WeatherState; target: WeatherState; stats: Record<string, number>;
+  constructor(options?: { seed?: number; time?: number; transitionSeconds?: number; windDirection?: number; preset?: string; state?: Partial<WeatherState> });
+  setPreset(name: "clear" | "cloudy" | "rain" | "storm" | "snow", transitionSeconds?: number): this;
+  setTarget(values?: Partial<WeatherState>): this;
+  setWind(direction: number, speed?: number): this;
+  addZone(options?: { x?: number; z?: number; radius?: number; falloff?: number; state?: Partial<WeatherState> }): number;
+  updateZone(id: number, patch?: any): boolean;
+  removeZone(id: number): boolean;
+  update(deltaSeconds: number): this;
+  sample(position?: { x?: number; z?: number }): WeatherState;
+  consumeEvents(): Array<{ type: "lightning"; time: number; x: number; z: number; intensity: number }>;
+  uniformData(position?: { x?: number; z?: number }): Float32Array;
+  report(): any;
+}
+export const WEATHER_PRESETS: Record<string, WeatherState>;
+
 export interface SpatialBounds {
   min: { x: number; y: number; z: number } | [number, number, number];
   max: { x: number; y: number; z: number } | [number, number, number];
@@ -178,4 +196,88 @@ export class VirtualGeometryRuntime {
   update(camera: any, options?: any): any;
   report(): any;
   dispose(): this;
+}
+
+export class NavmeshCrowd {
+  navmesh: any; capacity: number; fixedStep: number; stats: Record<string, number>;
+  constructor(navmesh: { findPath(start: any, target: any): any[] }, options?: { capacity?: number; fixedStep?: number; maxSubsteps?: number });
+  addAgent(options?: { position?: any; maxSpeed?: number; acceleration?: number; radius?: number }): string;
+  removeAgent(handle: string): boolean;
+  setTarget(handle: string, target: any): boolean;
+  clearTarget(handle: string): this;
+  update(deltaSeconds: number): number;
+  getAgent(handle: string, target?: any): { handle: string; position: any; velocity: any; hasTarget: boolean; waypoint: number };
+  forEach(callback: (agent: any, handle: string) => void): void;
+  snapshot(): any;
+  report(): any;
+}
+export class SpatialPortal {
+  id: string | number; center: any; normal: any; up: any; right: any; width: number; height: number; enabled: boolean; zone: any; target: string | number | null; metadata: any;
+  constructor(id: string | number, options?: any);
+  coordinates(point: any): any;
+  contains(point: any, margin?: number): boolean;
+  toJSON(): any;
+}
+export class PortalSystem {
+  portals: Map<string | number, SpatialPortal>; maxRecursion: number; epsilon: number; stats: Record<string, number>;
+  constructor(options?: { maxRecursion?: number; epsilon?: number });
+  addPortal(id: string | number, options?: any): SpatialPortal;
+  removePortal(id: string | number): boolean;
+  getPortal(id: string | number): SpatialPortal | null;
+  link(a: string | number, b: string | number, bidirectional?: boolean): this;
+  unlink(id: string | number, bidirectional?: boolean): boolean;
+  transformPoint(id: string | number, point: any, output?: any): any;
+  transformDirection(id: string | number, direction: any, output?: any): any;
+  crossing(id: string | number, previous: any, current: any, margin?: number): any;
+  traverse(id: string | number, previous: any, current: any, velocity?: any): any;
+  findTraversal(previous: any, current: any, velocity?: any): any;
+  visibleZones(startZone: any, depth?: number): Set<any>;
+  recursiveViews(startPortal: string | number, position: any, direction: any, depth?: number): any[];
+  serialize(): any;
+  restore(data: any): this;
+  report(): any;
+}
+
+export interface CRDTOperation { id: string; actor: string; sequence: number; time: number; type: string; path: string; value?: any; delta?: number; tags?: string[]; }
+export class CRDTDocument {
+  actor: string; sequence: number; lamport: number; stats: Record<string, number>;
+  constructor(options: { actor: string | number });
+  set(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  delete(path: string | number | Array<string | number>): CRDTOperation;
+  increment(path: string | number | Array<string | number>, delta?: number): CRDTOperation;
+  add(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  remove(path: string | number | Array<string | number>, value: any): CRDTOperation;
+  apply(operation: CRDTOperation): boolean;
+  applyAll(operations: CRDTOperation[]): number;
+  merge(other: CRDTDocument | CRDTOperation[] | { operations: CRDTOperation[] }): number;
+  get(path: any, fallback?: any): any;
+  has(path: any): boolean;
+  getCounter(path: any): number;
+  getSet(path: any): any[];
+  entry(path: any): any;
+  version(): Record<string, number>;
+  delta(version?: Record<string, number> | Map<string, number>): CRDTOperation[];
+  snapshot(): any;
+  restore(snapshot: any): this;
+  onOperation(listener: (operation: CRDTOperation, document: CRDTDocument) => void): () => boolean;
+  report(): any;
+}
+export class CRDTPresence {
+  actor: string; ttl: number; sequence: number; stats: Record<string, number>;
+  constructor(options?: { actor?: string | number; ttl?: number });
+  update(value: any, now?: number): any;
+  receive(packet: any, now?: number): boolean;
+  prune(now?: number): number;
+  list(now?: number): any[];
+  report(): any;
+}
+export class SceneCRDTBridge {
+  document: CRDTDocument; prefix: string; stats: Record<string, number>;
+  constructor(document: CRDTDocument, options?: { prefix?: string });
+  bind(id: string | number, object: any): this;
+  unbind(id: string | number): boolean;
+  writeTransform(id: string | number): CRDTOperation;
+  apply(id: string | number): boolean;
+  applyAll(): number;
+  report(): any;
 }

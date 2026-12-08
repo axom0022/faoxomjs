@@ -30,6 +30,22 @@ export class WebXRPlaneDetector {
   update(frame: any, referenceSpace: any): DetectedPlane[];
 }
 
+export interface RoomMeshRecord { id: string; label: string; object: any; geometry: any; worldBounds: any; vertices: number; triangles: number; lastChangedTime: number; }
+export class WebXRRoomMesh {
+  root: Object3D;
+  records: Map<string, RoomMeshRecord>;
+  stats: Record<string, number>;
+  constructor(options?: { root?: Object3D; name?: string; referenceSpace?: any; materialFactory?: (label: string, source: any) => any });
+  update(frame: any, referenceSpace?: any): { added: RoomMeshRecord[]; updated: RoomMeshRecord[]; removed: RoomMeshRecord[] };
+  getMeshes(): RoomMeshRecord[];
+  getByLabel(label: string): RoomMeshRecord[];
+  nearest(point: Vector3 | { x: number; y: number; z: number }, label?: string): { record: RoomMeshRecord; distance: number } | null;
+  createOcclusionMaterial(factory?: (record: RoomMeshRecord) => any): this;
+  report(): any;
+  clear(): this;
+  dispose(): this;
+}
+
 export class WebXRLightEstimator {
   renderer: WebGLRenderer;
   directionalLight: DirectionalLight;
@@ -74,8 +90,40 @@ export class WebXRAR {
   removeAnchor(anchor: any): this;
   getAnchors(): WebXRAnchorEntry[];
   getPlanes(): any[];
+  getMeshes(): any[];
   setFoveation(level: number): this;
   getFoveation(): number;
   requestPassthrough(): any | null;
   end(): Promise<any>;
+}
+
+export class WebXRDepthSensing {
+  smoothing: number; bias: number; width: number; height: number; meters: Float32Array | null; texture: any; stats: Record<string, number>;
+  constructor(options?: { smoothing?: number; bias?: number });
+  update(frame: any, view: any): boolean;
+  samplePixel(x: number, y: number): number | null;
+  sample(u: number, v: number): number | null;
+  isOccluded(u: number, v: number, virtualDepth: number, bias?: number): boolean;
+  createOcclusionMask(virtualDepths: ArrayLike<number>, options?: { bias?: number }): Uint8Array;
+  toPointCloud(options?: { step?: number; fx?: number; fy?: number; cx?: number; cy?: number }): Float32Array;
+  copyDepth(): Float32Array | null;
+  report(): any;
+  clear(): this;
+}
+export interface WebXRStoredAnchor { id: string; anchor: any; virtual: boolean; label: string; metadata: any; position: Vector3; quaternion: Quaternion; matrix: number[] | null; tracked: boolean; lastChangedTime: number; }
+export class WebXRAnchorStore {
+  referenceSpace: any; records: Map<string, WebXRStoredAnchor>; stats: Record<string, number>;
+  constructor(options?: { referenceSpace?: any });
+  add(anchor: any, options?: any): WebXRStoredAnchor;
+  createFromHit(hit: any, options?: any): Promise<WebXRStoredAnchor>;
+  create(frame: any, transform: any, space: any, options?: any): Promise<WebXRStoredAnchor>;
+  update(frame: any, referenceSpace?: any): WebXRStoredAnchor[];
+  remove(idOrRecord: string | WebXRStoredAnchor, options?: { deletePlatform?: boolean }): boolean;
+  get(id: string): WebXRStoredAnchor | null;
+  list(label?: string): WebXRStoredAnchor[];
+  nearest(point: any, label?: string): { record: WebXRStoredAnchor; distance: number } | null;
+  serialize(): any;
+  restore(data: any): this;
+  report(): any;
+  clear(options?: { deletePlatform?: boolean }): this;
 }

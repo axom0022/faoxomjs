@@ -1,4 +1,5 @@
 export * from "./Geometry.js";
+export * from "./CSG.js";
 
 export * from "./faoxomgeometry.js";
 

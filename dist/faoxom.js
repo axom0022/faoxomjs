@@ -19155,6 +19155,111 @@ class FrameProfiler {
 }
 
 
+const DEFAULT_GPU_QUALITY_LEVELS = [
+  { name:"minimum", resolutionScale:.5, settings:{ world:{lodBias:2.4,subpixelThreshold:2}, lighting:{qualityLevel:0}, radiance:{updateInterval:8}, reflections:{maxSteps:8}, opticalFlow:{searchRadius:1}, frameSynthesis:{enabled:false} } },
+  { name:"low", resolutionScale:.625, settings:{ world:{lodBias:1.9,subpixelThreshold:1.5}, lighting:{qualityLevel:1}, radiance:{updateInterval:4}, reflections:{maxSteps:16}, opticalFlow:{searchRadius:1}, frameSynthesis:{enabled:false} } },
+  { name:"medium", resolutionScale:.75, settings:{ world:{lodBias:1.5,subpixelThreshold:1}, lighting:{qualityLevel:2}, radiance:{updateInterval:2}, reflections:{maxSteps:24}, opticalFlow:{searchRadius:2}, frameSynthesis:{enabled:true} } },
+  { name:"high", resolutionScale:.875, settings:{ world:{lodBias:1.2,subpixelThreshold:.5}, lighting:{qualityLevel:3}, radiance:{updateInterval:1}, reflections:{maxSteps:40}, opticalFlow:{searchRadius:2}, frameSynthesis:{enabled:true} } },
+  { name:"ultra", resolutionScale:1, settings:{ world:{lodBias:1,subpixelThreshold:0}, lighting:{qualityLevel:4}, radiance:{updateInterval:1}, reflections:{maxSteps:56}, opticalFlow:{searchRadius:3}, frameSynthesis:{enabled:true} } }
+];
+
+class GPUFrameBudgetController {
+  constructor(options={}){this.targetFps=options.targetFps||60;this.frameBudgetMs=1000/this.targetFps;this.levels=(options.levels||DEFAULT_GPU_QUALITY_LEVELS).map(level=>({name:level.name,resolutionScale:level.resolutionScale,settings:Object.fromEntries(Object.entries(level.settings||{}).map(([name,value])=>[name,{...value}]))}));if(!this.levels.length)throw new Error("GPUFrameBudgetController requires at least one level");this.minLevel=Math.max(0,Math.min(this.levels.length-1,options.minLevel===undefined?0:options.minLevel|0));this.maxLevel=Math.max(this.minLevel,Math.min(this.levels.length-1,options.maxLevel===undefined?this.levels.length-1:options.maxLevel|0));this.level=Math.max(this.minLevel,Math.min(this.maxLevel,options.level===undefined?this.maxLevel:options.level|0));this.degradeThreshold=options.degradeThreshold||1.04;this.upgradeThreshold=options.upgradeThreshold||.72;this.degradeFrames=Math.max(1,options.degradeFrames||8);this.upgradeFrames=Math.max(1,options.upgradeFrames||120);this.cooldownFrames=Math.max(0,options.cooldownFrames===undefined?45:options.cooldownFrames);this.alpha=options.alpha||.08;this.passBudgets={...(options.passBudgets||{})};this.sampleCapacity=Math.max(30,options.sampleCount||180);this.samples=new Float32Array(this.sampleCapacity);this.sampleCursor=0;this.sampleLength=0;this.ema=0;this.gpuEMA=0;this.overFrames=0;this.underFrames=0;this.cooldown=0;this.manual=!!options.manual;this.targets=new Map();this.profiler=options.profiler||null;this.lastProfilerFrame=-1;this.onChange=typeof options.onChange==="function"?options.onChange:null;this.disposed=false;this.stats={frames:0,gpuFrames:0,cpuFallbackFrames:0,changes:0,downgrades:0,upgrades:0,frameMs:0,gpuMs:0,p95Ms:0,pressure:0,passPressure:0,lastBottleneck:null,lastReason:"initial",source:"none"};}
+  current(){return this.levels[this.level];}registerTarget(name,target,apply){if(this.disposed)throw new Error("GPUFrameBudgetController has been disposed");this.targets.set(name,{target,apply:typeof apply==="function"?apply:null});this.applyTarget(name,this.targets.get(name),"register");return this;}unregisterTarget(name){this.targets.delete(name);return this;}setProfiler(profiler){this.profiler=profiler;this.lastProfilerFrame=-1;return this;}setPassBudget(name,milliseconds){if(milliseconds===null||milliseconds===undefined)delete this.passBudgets[name];else this.passBudgets[name]=Math.max(.001,Number(milliseconds));return this;}
+  applyTarget(name,entry,reason){if(!entry||!entry.target)return;const level=this.current(),settings=level.settings[name]||{};if(entry.apply){entry.apply(entry.target,{...settings},level,reason,this);return;}Object.assign(entry.target,settings);if(name==="renderer"&&typeof entry.target.setResolutionScale==="function")entry.target.setResolutionScale(level.resolutionScale,reason);if(name==="lighting"&&typeof entry.target.setLevel==="function"&&settings.qualityLevel!==undefined)entry.target.setLevel(settings.qualityLevel,reason);}
+  apply(reason="manual"){for(const [name,entry] of this.targets)this.applyTarget(name,entry,reason);this.stats.lastReason=reason;return this;}percentile(value){if(!this.sampleLength)return 0;const sorted=Array.from(this.samples.subarray(0,this.sampleLength)).sort((a,b)=>a-b);return sorted[Math.max(0,Math.min(sorted.length-1,Math.ceil(sorted.length*value)-1))];}
+  sample(metrics={}){if(this.disposed)return this;const frameMs=Number(metrics.frameMs||metrics.cpuMs||0),gpuMs=Number(metrics.gpuMs||0);if(!(frameMs>0)&&!(gpuMs>0))return this;const effective=gpuMs>0?gpuMs:frameMs;this.samples[this.sampleCursor]=effective;this.sampleCursor=(this.sampleCursor+1)%this.sampleCapacity;if(this.sampleLength<this.sampleCapacity)this.sampleLength++;this.ema=this.ema?this.ema+this.alpha*(effective-this.ema):effective;if(gpuMs>0)this.gpuEMA=this.gpuEMA?this.gpuEMA+this.alpha*(gpuMs-this.gpuEMA):gpuMs;let passPressure=0,bottleneck=null;for(const pass of metrics.passes||[]){const budget=this.passBudgets[pass.name];const duration=pass.gpuMs!==null&&pass.gpuMs!==undefined?pass.gpuMs:pass.cpuMs;if(budget&&duration>=0&&duration/budget>passPressure){passPressure=duration/budget;bottleneck=pass.name;}}const pressure=Math.max(this.ema/this.frameBudgetMs,this.gpuEMA>0?this.gpuEMA/this.frameBudgetMs:0,passPressure);this.stats.frames++;this.stats.source=gpuMs>0?"gpu":"cpu";if(gpuMs>0)this.stats.gpuFrames++;else this.stats.cpuFallbackFrames++;this.stats.frameMs=this.ema;this.stats.gpuMs=this.gpuEMA;this.stats.pressure=pressure;this.stats.passPressure=passPressure;this.stats.lastBottleneck=bottleneck;if((this.stats.frames&15)===0)this.stats.p95Ms=this.percentile(.95);if(this.manual)return this;if(this.cooldown>0){this.cooldown--;return this;}if(pressure>this.degradeThreshold){this.overFrames++;this.underFrames=0;if(this.overFrames>=this.degradeFrames&&this.level>this.minLevel)this.setLevel(this.level-1,bottleneck?`pass-pressure:${bottleneck}`:"frame-pressure");}else if(pressure<this.upgradeThreshold&&this.percentile(.95)<this.frameBudgetMs*.85){this.underFrames++;this.overFrames=0;if(this.underFrames>=this.upgradeFrames&&this.level<this.maxLevel)this.setLevel(this.level+1,"frame-headroom");}else{this.overFrames=0;this.underFrames=0;}return this;}
+  sampleProfiler(profiler=this.profiler){if(!profiler||!profiler.history||!profiler.history.length)return this;const frame=profiler.history[profiler.history.length-1];if(frame.frame===this.lastProfilerFrame)return this;this.lastProfilerFrame=frame.frame;return this.sample({frameMs:frame.totalCpuMs,gpuMs:frame.source==="gpu"?frame.totalGpuMs:0,passes:frame.passes});}
+  setLevel(level,reason="manual"){level=Math.max(this.minLevel,Math.min(this.maxLevel,level|0));if(level===this.level)return this;const previous=this.level;this.level=level;this.cooldown=this.cooldownFrames;this.overFrames=0;this.underFrames=0;this.stats.changes++;if(level<previous)this.stats.downgrades++;else this.stats.upgrades++;this.apply(reason);if(this.onChange)this.onChange(this.current(),this.levels[previous],reason,this);return this;}forceLevel(level){this.manual=true;return this.setLevel(level,"manual-force");}releaseAuto(){this.manual=false;return this;}reset(){this.samples.fill(0);this.sampleCursor=this.sampleLength=0;this.ema=this.gpuEMA=0;this.overFrames=this.underFrames=this.cooldown=0;return this;}serialize(){return{version:1,level:this.level,manual:this.manual,targetFps:this.targetFps,passBudgets:{...this.passBudgets}};}restore(state={}){if(state.version!==undefined&&state.version!==1)throw new Error("Unsupported GPUFrameBudgetController state version");if(state.passBudgets)this.passBudgets={...state.passBudgets};this.manual=!!state.manual;if(state.level!==undefined)this.setLevel(state.level,"restore");return this;}report(){return{targetFps:this.targetFps,frameBudgetMs:this.frameBudgetMs,level:this.level,levelName:this.current().name,manual:this.manual,quality:{resolutionScale:this.current().resolutionScale,settings:Object.fromEntries(Object.entries(this.current().settings).map(([name,value])=>[name,{...value}]))},passBudgets:{...this.passBudgets},targets:Array.from(this.targets.keys()),timestampQueries:!!(this.profiler&&this.profiler._gpuTimers),stats:{...this.stats}};}dispose(){if(this.disposed)return this;this.disposed=true;this.targets.clear();this.profiler=null;this.onChange=null;return this;}
+}
+
+
+const gpuFluidDensityWGSL=`
+struct Parameters{counts:vec4<u32>,fluid:vec4<f32>,gravityDt:vec4<f32>,boundsMin:vec4<f32>,boundsMax:vec4<f32>};struct Particle{position:vec4<f32>,velocity:vec4<f32>};@group(0) @binding(0)var<uniform>p:Parameters;@group(0) @binding(1)var<storage,read>state:array<Particle>;@group(0) @binding(2)var<storage,read_write>densities:array<f32>;
+@compute @workgroup_size(64)fn main(@builtin(global_invocation_id)id:vec3<u32>){let i=id.x;if(i>=p.counts.x){return;}let h=p.fluid.x;let h2=h*h;var density=0.0;for(var j=0u;j<p.counts.x;j++){let delta=state[i].position.xyz-state[j].position.xyz;let r2=dot(delta,delta);if(r2<h2){let q=h2-r2;density+=q*q*q;}}densities[i]=max(density,p.fluid.y*0.01);}`;
+const gpuFluidIntegrateWGSL=`
+struct Parameters{counts:vec4<u32>,fluid:vec4<f32>,gravityDt:vec4<f32>,boundsMin:vec4<f32>,boundsMax:vec4<f32>};struct Particle{position:vec4<f32>,velocity:vec4<f32>};@group(0) @binding(0)var<uniform>p:Parameters;@group(0) @binding(1)var<storage,read>state:array<Particle>;@group(0) @binding(2)var<storage,read>densities:array<f32>;@group(0) @binding(3)var<storage,read_write>nextState:array<Particle>;
+@compute @workgroup_size(64)fn main(@builtin(global_invocation_id)id:vec3<u32>){let i=id.x;if(i>=p.counts.x){return;}let h=p.fluid.x;let rest=p.fluid.y;let pressureI=p.fluid.z*(densities[i]-rest);var force=p.gravityDt.xyz*densities[i];for(var j=0u;j<p.counts.x;j++){if(i==j){continue;}let delta=state[i].position.xyz-state[j].position.xyz;let distance=length(delta);if(distance>0.00001&&distance<h){let direction=delta/distance;let pressureJ=p.fluid.z*(densities[j]-rest);let pressure=-direction*(pressureI+pressureJ)*0.5*(h-distance)*(h-distance)/max(densities[j],0.0001);let viscosity=(state[j].velocity.xyz-state[i].velocity.xyz)*p.fluid.w*(h-distance);force+=pressure+viscosity;}}let dt=p.gravityDt.w;var velocity=state[i].velocity.xyz+force/max(densities[i],0.0001)*dt;var position=state[i].position.xyz+velocity*dt;for(var axis=0u;axis<3u;axis++){if(position[axis]<p.boundsMin[axis]){position[axis]=p.boundsMin[axis];velocity[axis]=abs(velocity[axis])*0.35;}if(position[axis]>p.boundsMax[axis]){position[axis]=p.boundsMax[axis];velocity[axis]=-abs(velocity[axis])*0.35;}}nextState[i].position=vec4<f32>(position,1.0);nextState[i].velocity=vec4<f32>(velocity,0.0);}`;
+const gpuSoftBodyWGSL=`
+struct Parameters{counts:vec4<u32>,settings:vec4<f32>,gravity:vec4<f32>};struct Particle{position:vec4<f32>,velocity:vec4<f32>};struct Edge{indices:vec4<u32>,parameters:vec4<f32>};@group(0) @binding(0)var<uniform>p:Parameters;@group(0) @binding(1)var<storage,read>state:array<Particle>;@group(0) @binding(2)var<storage,read>edges:array<Edge>;@group(0) @binding(3)var<storage,read_write>nextState:array<Particle>;
+@compute @workgroup_size(64)fn main(@builtin(global_invocation_id)id:vec3<u32>){let i=id.x;if(i>=p.counts.x){return;}let invMass=state[i].position.w;if(invMass<=0.0){nextState[i]=state[i];return;}var force=p.gravity.xyz/invMass;for(var edgeIndex=0u;edgeIndex<p.counts.y;edgeIndex++){let edge=edges[edgeIndex];var other=0xffffffffu;if(edge.indices.x==i){other=edge.indices.y;}else if(edge.indices.y==i){other=edge.indices.x;}if(other!=0xffffffffu){let delta=state[other].position.xyz-state[i].position.xyz;let distance=length(delta);if(distance>0.00001){force+=delta/distance*(distance-edge.parameters.x)*edge.parameters.y;}}}let dt=p.settings.x;var velocity=(state[i].velocity.xyz+force*invMass*dt)*p.settings.y;var position=state[i].position.xyz+velocity*dt;if(position.y<p.settings.z){position.y=p.settings.z;velocity.y=abs(velocity.y)*p.settings.w;}nextState[i].position=vec4<f32>(position,invMass);nextState[i].velocity=vec4<f32>(velocity,0.0);}`;
+class GPUFluidSimulation{constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUFluidSimulation requires a WebGPU device or renderer");this.maxParticles=Math.max(1,options.maxParticles||1024);this.smoothingRadius=options.smoothingRadius||.4;this.restDensity=options.restDensity||1;this.stiffness=options.stiffness||8;this.viscosity=options.viscosity===undefined?.1:options.viscosity;this.gravity=options.gravity||[0,-9.81,0];this.boundsMin=options.boundsMin||[-5,0,-5];this.boundsMax=options.boundsMax||[5,10,5];this.count=0;this.stateIndex=0;this.disposed=false;const B=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC;this.states=[this.device.createBuffer({size:this.maxParticles*32,usage:B}),this.device.createBuffer({size:this.maxParticles*32,usage:B})];this.densityBuffer=this.device.createBuffer({size:Math.ceil(this.maxParticles*4/16)*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_SRC});this.uniformBuffer=this.device.createBuffer({size:80,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.stats={frames:0,particles:0,pairTests:0,uploads:0,uploadedBytes:0};}
+assertAlive(){if(this.disposed)throw new Error("GPUFluidSimulation has been disposed");}setParticles(positions,velocities){this.assertAlive();this.count=Math.min(this.maxParticles,Math.floor((positions&&positions.length||0)/3));const data=new Float32Array(this.maxParticles*8);for(let i=0;i<this.count;i++){data[i*8]=positions[i*3];data[i*8+1]=positions[i*3+1];data[i*8+2]=positions[i*3+2];data[i*8+3]=1;data[i*8+4]=velocities?velocities[i*3]||0:0;data[i*8+5]=velocities?velocities[i*3+1]||0:0;data[i*8+6]=velocities?velocities[i*3+2]||0:0;}this.device.queue.writeBuffer(this.states[0],0,data);this.device.queue.writeBuffer(this.states[1],0,data);this.stateIndex=0;this.stats.particles=this.count;this.stats.uploads++;this.stats.uploadedBytes+=this.count*32;return this;}ensurePipelines(){if(!this.densityPipeline)this.densityPipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuFluidDensityWGSL}),entryPoint:"main"}});if(!this.integratePipeline)this.integratePipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuFluidIntegrateWGSL}),entryPoint:"main"}});}
+encode(encoder,delta=1/60){this.assertAlive();if(!this.count)return this;this.ensurePipelines();const data=new ArrayBuffer(80),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.count;f[4]=this.smoothingRadius;f[5]=this.restDensity;f[6]=this.stiffness;f[7]=this.viscosity;f.set(this.gravity,8);f[11]=Math.min(.033,Math.max(0,delta));f.set(this.boundsMin,12);f.set(this.boundsMax,16);this.device.queue.writeBuffer(this.uniformBuffer,0,data);const current=this.states[this.stateIndex],next=this.states[1-this.stateIndex],densityBind=this.device.createBindGroup({layout:this.densityPipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:current}},{binding:2,resource:{buffer:this.densityBuffer}}]}),integrateBind=this.device.createBindGroup({layout:this.integratePipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:current}},{binding:2,resource:{buffer:this.densityBuffer}},{binding:3,resource:{buffer:next}}]});let pass=encoder.beginComputePass({label:"SPH density"});pass.setPipeline(this.densityPipeline);pass.setBindGroup(0,densityBind);pass.dispatchWorkgroups(Math.ceil(this.count/64));pass.end();pass=encoder.beginComputePass({label:"SPH forces and integration"});pass.setPipeline(this.integratePipeline);pass.setBindGroup(0,integrateBind);pass.dispatchWorkgroups(Math.ceil(this.count/64));pass.end();this.stateIndex=1-this.stateIndex;this.stats.frames++;this.stats.pairTests+=this.count*this.count;return this;}execute(delta){const encoder=this.device.createCommandEncoder({label:"GPU fluid simulation"});this.encode(encoder,delta);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{particles:{buffer:this.states[this.stateIndex]},densities:{buffer:this.densityBuffer},count:this.count,stride:32};}async readParticles(){this.assertAlive();const size=Math.max(16,this.count*32),buffer=this.device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),encoder=this.device.createCommandEncoder();encoder.copyBufferToBuffer(this.states[this.stateIndex],0,buffer,0,size);this.device.queue.submit([encoder.finish()]);await buffer.mapAsync(GPUMapMode.READ);const result=new Float32Array(buffer.getMappedRange().slice(0));buffer.unmap();buffer.destroy();return result;}report(){return{count:this.count,maxParticles:this.maxParticles,stateIndex:this.stateIndex,stats:{...this.stats},limitations:{neighbors:"Current portable baseline performs all-pairs SPH interaction. Spatial hashing is a future scaling path."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const b of [...this.states,this.densityBuffer,this.uniformBuffer])b.destroy();this.densityPipeline=this.integratePipeline=null;return this;}}
+class GPUSoftBodySimulation{constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUSoftBodySimulation requires a WebGPU device or renderer");this.maxParticles=Math.max(1,options.maxParticles||4096);this.maxEdges=Math.max(1,options.maxEdges||16384);this.damping=options.damping===undefined?.99:options.damping;this.gravity=options.gravity||[0,-9.81,0];this.ground=options.ground===undefined?0:options.ground;this.restitution=options.restitution===undefined?.25:options.restitution;this.count=0;this.edgeCount=0;this.stateIndex=0;this.disposed=false;const B=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC;this.states=[this.device.createBuffer({size:this.maxParticles*32,usage:B}),this.device.createBuffer({size:this.maxParticles*32,usage:B})];this.edgeBuffer=this.device.createBuffer({size:this.maxEdges*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.uniformBuffer=this.device.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.stats={frames:0,particles:0,edges:0,springTests:0,uploads:0,uploadedBytes:0};}
+assertAlive(){if(this.disposed)throw new Error("GPUSoftBodySimulation has been disposed");}setMesh(positions,edges,options={}){this.assertAlive();this.count=Math.min(this.maxParticles,Math.floor(positions.length/3));this.edgeCount=Math.min(this.maxEdges,edges.length);const state=new Float32Array(this.maxParticles*8),edgeData=new ArrayBuffer(this.maxEdges*32),eu=new Uint32Array(edgeData),ef=new Float32Array(edgeData);for(let i=0;i<this.count;i++){state[i*8]=positions[i*3];state[i*8+1]=positions[i*3+1];state[i*8+2]=positions[i*3+2];state[i*8+3]=options.invMasses?options.invMasses[i]:1;}for(let i=0;i<this.edgeCount;i++){const edge=edges[i],a=edge.a===undefined?edge[0]:edge.a,b=edge.b===undefined?edge[1]:edge.b,dx=positions[a*3]-positions[b*3],dy=positions[a*3+1]-positions[b*3+1],dz=positions[a*3+2]-positions[b*3+2],rest=edge.restLength===undefined?Math.hypot(dx,dy,dz):edge.restLength,stiffness=edge.stiffness===undefined?(options.stiffness||40):edge.stiffness,base=i*8;eu[base]=a;eu[base+1]=b;ef[base+4]=rest;ef[base+5]=stiffness;}this.device.queue.writeBuffer(this.states[0],0,state);this.device.queue.writeBuffer(this.states[1],0,state);this.device.queue.writeBuffer(this.edgeBuffer,0,edgeData,0,this.edgeCount*32);this.stateIndex=0;this.stats.particles=this.count;this.stats.edges=this.edgeCount;this.stats.uploads++;this.stats.uploadedBytes+=this.count*32+this.edgeCount*32;return this;}ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuSoftBodyWGSL}),entryPoint:"main"}});}encode(encoder,delta=1/60){this.assertAlive();if(!this.count)return this;this.ensurePipeline();const data=new ArrayBuffer(48),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.count;u[1]=this.edgeCount;f[4]=Math.min(.033,Math.max(0,delta));f[5]=this.damping;f[6]=this.ground;f[7]=this.restitution;f.set(this.gravity,8);this.device.queue.writeBuffer(this.uniformBuffer,0,data);const current=this.states[this.stateIndex],next=this.states[1-this.stateIndex],bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:current}},{binding:2,resource:{buffer:this.edgeBuffer}},{binding:3,resource:{buffer:next}}]}),pass=encoder.beginComputePass({label:"GPU mass-spring soft body"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.count/64));pass.end();this.stateIndex=1-this.stateIndex;this.stats.frames++;this.stats.springTests+=this.count*this.edgeCount;return this;}execute(delta){const encoder=this.device.createCommandEncoder({label:"GPU soft body"});this.encode(encoder,delta);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{particles:{buffer:this.states[this.stateIndex]},edges:{buffer:this.edgeBuffer},count:this.count,edgeCount:this.edgeCount,stride:32};}async readParticles(){this.assertAlive();const size=Math.max(16,this.count*32),buffer=this.device.createBuffer({size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),encoder=this.device.createCommandEncoder();encoder.copyBufferToBuffer(this.states[this.stateIndex],0,buffer,0,size);this.device.queue.submit([encoder.finish()]);await buffer.mapAsync(GPUMapMode.READ);const result=new Float32Array(buffer.getMappedRange().slice(0));buffer.unmap();buffer.destroy();return result;}report(){return{count:this.count,edgeCount:this.edgeCount,stateIndex:this.stateIndex,stats:{...this.stats},limitations:{solver:"Explicit mass-spring integration with all-edge scans per particle. This is not an XPBD volume-preserving solver."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const b of [...this.states,this.edgeBuffer,this.uniformBuffer])b.destroy();this.pipeline=null;return this;}}
+
+class GPUWorldClipmap{
+ constructor(deviceOrRenderer,provider,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUWorldClipmap requires a WebGPU device or renderer");this.provider=typeof provider==="function"?{heightAt:provider}:provider;if(!this.provider||typeof this.provider.heightAt!=="function")throw new Error("GPUWorldClipmap requires a heightAt provider");this.levelCount=Math.max(1,Math.min(8,options.levels||5));this.resolution=Math.max(4,Math.min(256,options.resolution||32));this.baseSpacing=Math.max(.0001,options.baseSpacing||1);this.maxUpdatesPerFrame=Math.max(0,options.maxUpdatesPerFrame===undefined?2:options.maxUpdatesPerFrame|0);this.levels=Array.from({length:this.levelCount},(_,level)=>({level,spacing:this.baseSpacing*Math.pow(2,level),center:[NaN,NaN],dirty:true,updates:0}));this.disposed=false;this.frame=0;const T=GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC;this.texture=this.device.createTexture({size:[this.resolution,this.resolution,this.levelCount],dimension:"2d",format:"r32float",usage:T});this.view=this.texture.createView({dimension:"2d-array",arrayLayerCount:this.levelCount});this.levelBuffer=this.device.createBuffer({size:this.levelCount*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.stats={frames:0,levelUpdates:0,heightSamples:0,uploadedBytes:0,pendingLevels:this.levelCount};}
+ assertAlive(){if(this.disposed)throw new Error("GPUWorldClipmap has been disposed");}setProvider(provider){this.assertAlive();this.provider=typeof provider==="function"?{heightAt:provider}:provider;if(!this.provider||typeof this.provider.heightAt!=="function")throw new Error("GPUWorldClipmap requires a heightAt provider");for(const level of this.levels)level.dirty=true;return this;}extent(level){return(this.resolution-1)*this.levels[level].spacing*.5;}snap(value,spacing){return Math.round(value/spacing)*spacing;}update(center){this.assertAlive();const source=center&&center.position?center.position:center||{x:0,z:0},x=Number(source.x||0),z=Number(source.z||0),updated=[];for(const level of this.levels){const snapStep=level.spacing*2,cx=this.snap(x,snapStep),cz=this.snap(z,snapStep);if(level.center[0]!==cx||level.center[1]!==cz){level.center=[cx,cz];level.dirty=true;}if(level.dirty&&(this.maxUpdatesPerFrame===0||updated.length<this.maxUpdatesPerFrame||level.level===0)){this.uploadLevel(level);updated.push(level.level);}}this.uploadMetadata();this.frame++;this.stats.frames++;this.stats.pendingLevels=this.levels.filter(level=>level.dirty).length;return{updated,pending:this.stats.pendingLevels};}
+ uploadLevel(level){const rowBytes=Math.ceil(this.resolution*4/256)*256,rowFloats=rowBytes/4,data=new Float32Array(rowFloats*this.resolution),extent=this.extent(level.level);for(let y=0;y<this.resolution;y++)for(let x=0;x<this.resolution;x++){const wx=level.center[0]-extent+x*level.spacing,wz=level.center[1]-extent+y*level.spacing;data[y*rowFloats+x]=Number(this.provider.heightAt(wx,wz,level.level))||0;}this.device.queue.writeTexture({texture:this.texture,origin:[0,0,level.level]},data,{bytesPerRow:rowBytes,rowsPerImage:this.resolution},[this.resolution,this.resolution,1]);level.dirty=false;level.updates++;this.stats.levelUpdates++;this.stats.heightSamples+=this.resolution*this.resolution;this.stats.uploadedBytes+=this.resolution*this.resolution*4;return this;}
+ uploadMetadata(){const data=new Float32Array(this.levelCount*8);for(const level of this.levels){const base=level.level*8;data[base]=level.center[0];data[base+1]=level.center[1];data[base+2]=this.extent(level.level);data[base+3]=level.spacing;data[base+4]=1/Math.max(level.spacing,.000001);data[base+5]=this.resolution;}this.device.queue.writeBuffer(this.levelBuffer,0,data);}
+ sampleWGSL(group=0,firstBinding=0,name="sampleWorldClipmap"){return`struct WorldClipmapLevel{centerExtent:vec4<f32>,texel:vec4<f32>};@group(${group}) @binding(${firstBinding})var<storage,read> worldClipmapLevels:array<WorldClipmapLevel>;@group(${group}) @binding(${firstBinding+1})var worldClipmapTexture:texture_2d_array<f32>;fn ${name}(worldXZ:vec2<f32>)->f32{var selected=${this.levelCount-1}u;for(var level=0u;level<${this.levelCount}u;level++){let info=worldClipmapLevels[level];if(max(abs(worldXZ.x-info.centerExtent.x),abs(worldXZ.y-info.centerExtent.y))<=info.centerExtent.z){selected=level;break;}}let info=worldClipmapLevels[selected];let uv=clamp((worldXZ-info.centerExtent.xy)/(info.centerExtent.z*2.0)+0.5,vec2<f32>(0.0),vec2<f32>(1.0));let pixel=vec2<i32>(uv*f32(${this.resolution-1})+0.5);return textureLoad(worldClipmapTexture,pixel,i32(selected),0).r;}fn ${name}Normal(worldXZ:vec2<f32>)->vec3<f32>{let level=worldClipmapLevels[0];let step=level.centerExtent.w;let dx=${name}(worldXZ+vec2<f32>(step,0.0))-${name}(worldXZ-vec2<f32>(step,0.0));let dz=${name}(worldXZ+vec2<f32>(0.0,step))-${name}(worldXZ-vec2<f32>(0.0,step));return normalize(vec3<f32>(-dx,2.0*step,-dz));}`;}
+ bindings(){return{levels:{buffer:this.levelBuffer},texture:this.view,levelCount:this.levelCount,resolution:this.resolution};}async readHeight(level,x,y){this.assertAlive();const buffer=this.device.createBuffer({size:256,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),encoder=this.device.createCommandEncoder();encoder.copyTextureToBuffer({texture:this.texture,origin:[x,y,level]},{buffer,bytesPerRow:256},[1,1,1]);this.device.queue.submit([encoder.finish()]);await buffer.mapAsync(GPUMapMode.READ);const value=new Float32Array(buffer.getMappedRange(),0,1)[0];buffer.unmap();buffer.destroy();return value;}report(){return{levelCount:this.levelCount,resolution:this.resolution,baseSpacing:this.baseSpacing,levels:this.levels.map(level=>({level:level.level,spacing:level.spacing,center:[...level.center],extent:this.extent(level.level),dirty:level.dirty,updates:level.updates})),stats:{...this.stats},limitations:{representation:"Height-field texture clipmaps only. Geometry generation, overhangs, persistent edits, and sparse tile streaming are separate systems."}};}dispose(){if(this.disposed)return this;this.disposed=true;this.texture.destroy();this.levelBuffer.destroy();this.texture=this.view=this.levelBuffer=null;return this;}
+}
+
+const gpuCloudVolumeWGSL = `
+struct CloudParams { dimensionsTime: vec4<f32>, windCoverage: vec4<f32>, shape: vec4<f32>, layer: vec4<f32> };
+@group(0) @binding(0) var<uniform> params: CloudParams;
+@group(0) @binding(1) var cloudDensity: texture_storage_3d<r32float, write>;
+fn hash3(p: vec3<i32>) -> f32 { var n = (u32(p.x) * 73856093u) ^ (u32(p.y) * 19349663u) ^ (u32(p.z) * 83492791u) ^ u32(params.layer.w); n = (n ^ (n >> 13u)) * 1274126177u; return f32(n ^ (n >> 16u)) / 4294967295.0; }
+fn valueNoise(p: vec3<f32>) -> f32 { let i = vec3<i32>(floor(p)); let f = fract(p); let u = f * f * (3.0 - 2.0 * f); var result = 0.0; for(var z=0;z<2;z++){for(var y=0;y<2;y++){for(var x=0;x<2;x++){let corner=vec3<i32>(x,y,z);let weight=mix(vec3<f32>(1.0)-u,u,vec3<f32>(corner));result += hash3(i+corner)*weight.x*weight.y*weight.z;}}} return result; }
+fn fbm(p0: vec3<f32>) -> f32 { var p=p0; var amplitude=0.5; var total=0.0; for(var octave=0;octave<4;octave++){total += valueNoise(p)*amplitude;p=p*2.03+vec3<f32>(17.1,9.2,13.7);amplitude*=0.5;} return total; }
+@compute @workgroup_size(4,4,4) fn cloudMain(@builtin(global_invocation_id) id: vec3<u32>) { let dims=vec3<u32>(params.dimensionsTime.xyz); if(any(id>=dims)){return;} let uvw=(vec3<f32>(id)+0.5)/vec3<f32>(dims); let wind=vec3<f32>(params.windCoverage.x,0.0,params.windCoverage.y)*params.dimensionsTime.w*0.001; let base=fbm(uvw*params.shape.x+wind); let detail=fbm(uvw*params.shape.y-wind*1.7); let heightProfile=smoothstep(0.0,params.layer.x,uvw.y)*(1.0-smoothstep(params.layer.y,1.0,uvw.y)); let threshold=1.0-params.windCoverage.z; let humidity=mix(0.65,1.1,params.windCoverage.w); let shaped=(base*humidity-threshold)*params.shape.z-detail*params.shape.w; let stormBoost=mix(1.0,1.7,params.layer.z); let density=clamp(shaped*heightProfile*stormBoost,0.0,1.0); textureStore(cloudDensity,vec3<i32>(id),vec4<f32>(density,0.0,0.0,1.0)); }
+`;
+
+class GPUCloudVolume {
+    constructor(deviceOrRenderer, options = {}) {
+        this.device = deviceOrRenderer && deviceOrRenderer.device ? deviceOrRenderer.device : deviceOrRenderer;
+        if (!this.device) throw new Error("GPUCloudVolume requires a WebGPU device or renderer");
+        this.width = Math.max(4, Math.min(256, options.width | 0 || 64));
+        this.height = Math.max(4, Math.min(256, options.height | 0 || 32));
+        this.depth = Math.max(4, Math.min(256, options.depth | 0 || 64));
+        this.baseScale = Number(options.baseScale) || 4;
+        this.detailScale = Number(options.detailScale) || 15;
+        this.density = options.density === undefined ? 1.8 : Number(options.density);
+        this.erosion = options.erosion === undefined ? .35 : Number(options.erosion);
+        this.seed = options.seed === undefined ? 1717 : options.seed | 0;
+        this.disposed = false;
+        this.parameterBuffer = this.device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        this.texture = this.device.createTexture({ size: [ this.width, this.height, this.depth ], dimension: "3d", format: "r32float", usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC });
+        this.view = this.texture.createView({ dimension: "3d" });
+        this.module = this.device.createShaderModule({ code: gpuCloudVolumeWGSL });
+        this.pipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.module, entryPoint: "cloudMain" } });
+        this.bindGroup = this.device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [ { binding: 0, resource: { buffer: this.parameterBuffer } }, { binding: 1, resource: this.view } ] });
+        this.stats = { updates: 0, voxelsGenerated: 0, dispatches: 0, uploadedBytes: 0 };
+        this.lastState = null;
+    }
+    assertAlive() { if (this.disposed) throw new Error("GPUCloudVolume has been disposed"); }
+    update(weather, options = {}) {
+        this.assertAlive();
+        const state = weather && typeof weather.sample === "function" ? weather.sample(options.position) : weather || {};
+        const time = options.time === undefined ? weather && weather.time || 0 : Number(options.time) || 0;
+        const windX = Number(state.windX) || 0, windZ = Number(state.windZ) || 0;
+        const data = new Float32Array([ this.width, this.height, this.depth, time, windX, windZ, Math.max(0, Math.min(1, Number(state.coverage) || 0)), Math.max(0, Math.min(1, Number(state.humidity) || 0)), this.baseScale, this.detailScale, this.density, this.erosion, .18, .72, Math.max(0, Math.min(1, Number(state.storm) || 0)), this.seed ]);
+        this.device.queue.writeBuffer(this.parameterBuffer, 0, data);
+        const encoder = options.encoder || this.device.createCommandEncoder(), pass = encoder.beginComputePass();
+        pass.setPipeline(this.pipeline); pass.setBindGroup(0, this.bindGroup); pass.dispatchWorkgroups(Math.ceil(this.width / 4), Math.ceil(this.height / 4), Math.ceil(this.depth / 4)); pass.end();
+        if (!options.encoder) this.device.queue.submit([ encoder.finish() ]);
+        this.lastState = { time, windX, windZ, coverage: data[6], humidity: data[7], storm: data[14] };
+        this.stats.updates++; this.stats.dispatches++; this.stats.voxelsGenerated += this.width * this.height * this.depth; this.stats.uploadedBytes += data.byteLength;
+        return this;
+    }
+    samplingWGSL(group = 0, binding = 0, name = "sampleCloudDensity") {
+        return `@group(${group}) @binding(${binding}) var cloudVolumeTexture:texture_3d<f32>;fn ${name}(uvw:vec3<f32>)->f32{let dims=textureDimensions(cloudVolumeTexture);let p=vec3<i32>(clamp(uvw,vec3<f32>(0.0),vec3<f32>(0.999999))*vec3<f32>(dims));return textureLoad(cloudVolumeTexture,p,0).r;}fn marchCloudVolume(rayOrigin:vec3<f32>,rayDirection:vec3<f32>,stepLength:f32,steps:u32)->vec2<f32>{var transmittance=1.0;var light=0.0;for(var i=0u;i<steps;i++){let p=rayOrigin+rayDirection*(f32(i)+0.5)*stepLength;let density=${name}(p);let extinction=density*stepLength;light+=transmittance*density*stepLength;transmittance*=exp(-extinction);if(transmittance<0.01){break;}}return vec2<f32>(light,transmittance);}`;
+    }
+    bindings() { this.assertAlive(); return { texture: this.view, dimensions: [ this.width, this.height, this.depth ], format: "r32float" }; }
+    async readDensity(x, y, z) {
+        this.assertAlive();
+        const buffer = this.device.createBuffer({ size: 256, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), encoder = this.device.createCommandEncoder();
+        encoder.copyTextureToBuffer({ texture: this.texture, origin: [ x, y, z ] }, { buffer, bytesPerRow: 256, rowsPerImage: 1 }, [ 1, 1, 1 ]); this.device.queue.submit([ encoder.finish() ]);
+        await buffer.mapAsync(GPUMapMode.READ); const value = new Float32Array(buffer.getMappedRange(), 0, 1)[0]; buffer.unmap(); buffer.destroy(); return value;
+    }
+    report() { return { dimensions: [ this.width, this.height, this.depth ], lastState: this.lastState && Object.assign({}, this.lastState), stats: Object.assign({}, this.stats), limitations: { clouds: "Procedural density volume only. Lighting integration, temporal reconstruction, cloud shadows, and precipitation rendering are separate passes." } }; }
+    dispose() { if (this.disposed) return this; this.disposed = true; this.texture.destroy(); this.parameterBuffer.destroy(); this.texture = this.view = this.parameterBuffer = this.bindGroup = this.pipeline = this.module = null; return this; }
+}
+
+
 var zatya = 40;
 
 class ShaderDX {
@@ -19867,7 +19972,7 @@ class PersistentGPUScene {
         this.nextid = 1;
         this.free = [];
         this.generations = new Uint32Array(this.capacity);
-        this.alive = new Uint8Array(this.capacity);
+        this.alive = new Uint32Array(this.capacity);
         this.transforms = new Float32Array(this.capacity * 16);
         this.previousTransforms = new Float32Array(this.capacity * 16);
         this.bounds = new Float32Array(this.capacity * 4);
@@ -19905,7 +20010,7 @@ class PersistentGPUScene {
             return value;
         };
         this.generations = copy(Uint32Array, this.generations, capacity);
-        this.alive = copy(Uint8Array, this.alive, capacity);
+        this.alive = copy(Uint32Array, this.alive, capacity);
         this.transforms = copy(Float32Array, this.transforms, capacity * 16);
         this.previousTransforms = copy(Float32Array, this.previousTransforms, capacity * 16);
         this.bounds = copy(Float32Array, this.bounds, capacity * 4);
@@ -20104,6 +20209,764 @@ class PersistentGPUScene {
     }
 }
 
+
+const QUANTIZED_VERTEX_FORMAT = "quantized-v1";
+const QUANTIZED_VERTEX_STRIDE = 20;
+const QUANTIZED_GEOMETRY_FLAG = 1;
+
+const quantizedVertexDecodeWGSL = `
+struct QuantizedVertex {
+    position: vec4<i32>,
+    normal: vec4<f32>,
+    uv: vec2<f32>,
+};
+fn decodeQuantizedPosition(value: vec4<i32>, offset: vec3<f32>, scale: vec3<f32>) -> vec3<f32> {
+    return offset + clamp(vec3<f32>(value.xyz) / 32767.0, vec3<f32>(-1.0), vec3<f32>(1.0)) * scale;
+}
+fn decodeQuantizedNormal(value: vec4<f32>) -> vec3<f32> {
+    return normalize(value.xyz);
+}`;
+
+class QuantizedVertexCodec {
+    constructor(options = {}) { this.positionBits = 16; this.normalBits = 16; this.uvBits = 16; this.stride = QUANTIZED_VERTEX_STRIDE; this.clampUV = options.clampUV !== false; }
+    array(value, name) { if (!value || value.length === undefined) throw new Error("QuantizedVertexCodec requires " + name); return value; }
+    encode(attributes) {
+        const positions = this.array(attributes.positions || attributes.position, "positions");
+        if (positions.length % 3) throw new Error("Quantized positions must contain xyz triples");
+        const count = positions.length / 3, normals = attributes.normals || attributes.normal || null, uvs = attributes.uvs || attributes.uv || null;
+        if (normals && normals.length < count * 3) throw new Error("Quantized normals do not match position count");
+        if (uvs && uvs.length < count * 2) throw new Error("Quantized UVs do not match position count");
+        const minimum = [Infinity, Infinity, Infinity], maximum = [-Infinity, -Infinity, -Infinity];
+        for (let vertex = 0; vertex < count; vertex++) for (let axis = 0; axis < 3; axis++) { const value = Number(positions[vertex * 3 + axis]); if (!Number.isFinite(value)) throw new Error("Quantized positions must be finite"); minimum[axis] = Math.min(minimum[axis], value); maximum[axis] = Math.max(maximum[axis], value); }
+        const offset = minimum.map((value, axis) => (value + maximum[axis]) * 0.5), scale = minimum.map((value, axis) => Math.max((maximum[axis] - value) * 0.5, 1e-20));
+        const bytes = new Uint8Array(count * this.stride), view = new DataView(bytes.buffer);
+        for (let vertex = 0; vertex < count; vertex++) {
+            const base = vertex * this.stride;
+            for (let axis = 0; axis < 3; axis++) view.setInt16(base + axis * 2, Math.max(-32767, Math.min(32767, Math.round((positions[vertex * 3 + axis] - offset[axis]) / scale[axis] * 32767))), true);
+            view.setInt16(base + 6, 0, true);
+            let nx = normals ? Number(normals[vertex * 3]) : 0, ny = normals ? Number(normals[vertex * 3 + 1]) : 0, nz = normals ? Number(normals[vertex * 3 + 2]) : 1;
+            const length = Math.hypot(nx, ny, nz) || 1; nx /= length; ny /= length; nz /= length;
+            view.setInt16(base + 8, Math.round(Math.max(-1, Math.min(1, nx)) * 32767), true); view.setInt16(base + 10, Math.round(Math.max(-1, Math.min(1, ny)) * 32767), true); view.setInt16(base + 12, Math.round(Math.max(-1, Math.min(1, nz)) * 32767), true); view.setInt16(base + 14, 0, true);
+            let u = uvs ? Number(uvs[vertex * 2]) : 0, v = uvs ? Number(uvs[vertex * 2 + 1]) : 0; if (this.clampUV) { u = Math.max(0, Math.min(1, u)); v = Math.max(0, Math.min(1, v)); }
+            view.setUint16(base + 16, Math.round(Math.max(0, Math.min(1, u)) * 65535), true); view.setUint16(base + 18, Math.round(Math.max(0, Math.min(1, v)) * 65535), true);
+        }
+        return { bytes, vertexCount: count, stride: this.stride, format: QUANTIZED_VERTEX_FORMAT, offset: [...offset, 0], scale: [...scale, 1], bounds: { minimum, maximum }, sourceBytes: (positions.byteLength ?? positions.length * 4) + (normals ? (normals.byteLength ?? normals.length * 4) : 0) + (uvs ? (uvs.byteLength ?? uvs.length * 4) : 0), encodedBytes: bytes.byteLength };
+    }
+    decode(encoded) {
+        const bytes = encoded.bytes || encoded, offset = encoded.offset || [0, 0, 0], scale = encoded.scale || [1, 1, 1], count = Math.floor(bytes.byteLength / this.stride), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), positions = new Float32Array(count * 3), normals = new Float32Array(count * 3), uvs = new Float32Array(count * 2);
+        for (let vertex = 0; vertex < count; vertex++) { const base = vertex * this.stride; for (let axis = 0; axis < 3; axis++) { positions[vertex * 3 + axis] = offset[axis] + view.getInt16(base + axis * 2, true) / 32767 * scale[axis]; normals[vertex * 3 + axis] = view.getInt16(base + 8 + axis * 2, true) / 32767; } uvs[vertex * 2] = view.getUint16(base + 16, true) / 65535; uvs[vertex * 2 + 1] = view.getUint16(base + 18, true) / 65535; }
+        return { positions, normals, uvs };
+    }
+}
+
+
+const gpuDrivenWorldCullWGSL = `
+struct Uniforms {
+    planes: array<vec4<f32>, 6>,
+    counts: vec4<u32>,
+    viewProjection: mat4x4<f32>,
+    occlusion: vec4<f32>,
+    lod: vec4<f32>,
+};
+struct DrawIndexedIndirect {
+    indexCount: u32,
+    instanceCount: u32,
+    firstIndex: u32,
+    baseVertex: i32,
+    firstInstance: u32,
+};
+struct GeometryRecord {
+    indexCount: u32,
+    firstIndex: u32,
+    baseVertex: i32,
+    flags: u32,
+    nextLod: u32,
+    lodThreshold: f32,
+    subpixelThreshold: f32,
+    meshletGroup: u32,
+    quantOffset: vec4<f32>,
+    quantScale: vec4<f32>,
+};
+struct Counter {
+    visible: atomic<u32>,
+    frustumCulled: atomic<u32>,
+    dead: atomic<u32>,
+    invalidGeometry: atomic<u32>,
+    occlusionCulled: atomic<u32>,
+    subpixelCulled: atomic<u32>,
+    lodTransitions: atomic<u32>,
+    temporalDeferred: atomic<u32>,
+};
+struct VisibilityRecord {
+    objectId: u32,
+    geometryId: u32,
+    lodFactor: f32,
+    flags: u32,
+};
+struct VisibilityOutput {
+    counter: Counter,
+    padding: array<u32, 56>,
+    records: array<VisibilityRecord>,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> transforms: array<mat4x4<f32>>;
+@group(0) @binding(2) var<storage, read> bounds: array<vec4<f32>>;
+struct Metadata { resources: vec4<u32>, state: vec4<u32> };
+@group(0) @binding(3) var<storage, read> metadata: array<Metadata>;
+@group(0) @binding(4) var<storage, read> alive: array<u32>;
+@group(0) @binding(5) var<storage, read> geometry: array<GeometryRecord>;
+@group(0) @binding(6) var<storage, read_write> commands: array<DrawIndexedIndirect>;
+@group(0) @binding(7) var<storage, read_write> output: VisibilityOutput;
+@group(0) @binding(8) var hizTexture: texture_2d<f32>;
+@group(0) @binding(9) var<storage, read_write> occlusionHistory: array<atomic<u32>>;
+
+fn visibleSphere(center: vec3<f32>, radius: f32) -> bool {
+    for (var plane = 0u; plane < 6u; plane++) {
+        if (dot(uniforms.planes[plane].xyz, center) + uniforms.planes[plane].w < -radius) { return false; }
+    }
+    return true;
+}
+
+fn projectedPixels(center: vec3<f32>, radius: f32) -> f32 {
+    let clip = uniforms.viewProjection * vec4<f32>(center, 1.0);
+    if (clip.w <= 0.00001) { return 1e9; }
+    let projectedRadius = radius * max(abs(uniforms.viewProjection[0][0]), abs(uniforms.viewProjection[1][1])) / clip.w;
+    return max(0.0, projectedRadius * max(uniforms.occlusion.x, uniforms.occlusion.y));
+}
+
+fn occludedSphere(center: vec3<f32>, radius: f32) -> bool {
+    if ((uniforms.counts.w & 1u) == 0u) { return false; }
+    let clip = uniforms.viewProjection * vec4<f32>(center, 1.0);
+    if (clip.w <= 0.00001) { return false; }
+    let ndc = clip.xyz / clip.w;
+    let projectedRadius = radius * max(abs(uniforms.viewProjection[0][0]), abs(uniforms.viewProjection[1][1])) / clip.w;
+    let uv = ndc.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
+    let pixelDiameter = max(1.0, projectedRadius * max(uniforms.occlusion.x, uniforms.occlusion.y));
+    let mip = u32(clamp(floor(log2(pixelDiameter)), 0.0, uniforms.occlusion.w));
+    let dimensions = vec2<f32>(textureDimensions(hizTexture, i32(mip)));
+    let extent = vec2<f32>(projectedRadius * 0.5);
+    let minimum = clamp(uv - extent, vec2<f32>(0.0), vec2<f32>(1.0));
+    let maximum = clamp(uv + extent, vec2<f32>(0.0), vec2<f32>(1.0));
+    let last = vec2<i32>(dimensions) - vec2<i32>(1);
+    let p0 = clamp(vec2<i32>(minimum * dimensions), vec2<i32>(0), last);
+    let p1 = clamp(vec2<i32>(vec2<f32>(maximum.x, minimum.y) * dimensions), vec2<i32>(0), last);
+    let p2 = clamp(vec2<i32>(vec2<f32>(minimum.x, maximum.y) * dimensions), vec2<i32>(0), last);
+    let p3 = clamp(vec2<i32>(maximum * dimensions), vec2<i32>(0), last);
+    let pc = clamp(vec2<i32>(uv * dimensions), vec2<i32>(0), last);
+    let d0 = textureLoad(hizTexture, p0, i32(mip)).r;
+    let d1 = textureLoad(hizTexture, p1, i32(mip)).r;
+    let d2 = textureLoad(hizTexture, p2, i32(mip)).r;
+    let d3 = textureLoad(hizTexture, p3, i32(mip)).r;
+    let dc = textureLoad(hizTexture, pc, i32(mip)).r;
+    let depthRadius = projectedRadius;
+    if ((uniforms.counts.w & 2u) != 0u) {
+        let nearestDepth = ndc.z + depthRadius;
+        let sampledDepth = min(dc, min(min(d0, d1), min(d2, d3)));
+        return nearestDepth < sampledDepth - uniforms.occlusion.z;
+    }
+    let nearestDepth = ndc.z - depthRadius;
+    let sampledDepth = max(dc, max(max(d0, d1), max(d2, d3)));
+    return nearestDepth > sampledDepth + uniforms.occlusion.z;
+}
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let id = invocation.x;
+    if (id >= uniforms.counts.x) { return; }
+    commands[id].instanceCount = 0u;
+    if (uniforms.lod.w > 0.5) { atomicStore(&occlusionHistory[id], 0u); }
+    if (alive[id] == 0u) { atomicStore(&occlusionHistory[id], 0u); atomicAdd(&output.counter.dead, 1u); return; }
+    let geometryId = metadata[id].resources.x;
+    if (geometryId >= uniforms.counts.y) { atomicAdd(&output.counter.invalidGeometry, 1u); return; }
+    let local = bounds[id];
+    let world = transforms[id];
+    let center = (world * vec4<f32>(local.xyz, 1.0)).xyz;
+    let sx = length(world[0].xyz); let sy = length(world[1].xyz); let sz = length(world[2].xyz);
+    let radius = local.w * max(sx, max(sy, sz));
+    if (!visibleSphere(center, radius)) { atomicStore(&occlusionHistory[id], 0u); atomicAdd(&output.counter.frustumCulled, 1u); return; }
+    if (occludedSphere(center, radius)) {
+        let latePass = (uniforms.counts.w & 4u) != 0u;
+        var confidence: u32;
+        if (latePass) { confidence = atomicLoad(&occlusionHistory[id]); }
+        else { confidence = atomicAdd(&occlusionHistory[id], 1u) + 1u; }
+        if (confidence >= u32(max(1.0, uniforms.lod.z))) { atomicAdd(&output.counter.occlusionCulled, 1u); return; }
+        atomicAdd(&output.counter.temporalDeferred, 1u);
+    } else { atomicStore(&occlusionHistory[id], 0u); }
+    let pixels = projectedPixels(center, radius);
+    var selected = geometryId;
+    var draw = geometry[selected];
+    var steps = 0u;
+    loop {
+        if (steps >= uniforms.counts.z || draw.nextLod >= uniforms.counts.y || draw.lodThreshold <= 0.0 || pixels >= draw.lodThreshold) { break; }
+        selected = draw.nextLod;
+        draw = geometry[selected];
+        steps++;
+    }
+    let subpixelLimit = max(uniforms.lod.x, draw.subpixelThreshold);
+    if (subpixelLimit > 0.0 && pixels < subpixelLimit) { atomicAdd(&output.counter.subpixelCulled, 1u); return; }
+    if (selected != geometryId) { atomicAdd(&output.counter.lodTransitions, 1u); }
+    let threshold = max(0.0001, draw.lodThreshold);
+    let lodFactor = select(1.0, clamp((pixels - threshold * 0.75) / (threshold * 0.5), 0.0, 1.0), draw.lodThreshold > 0.0);
+    commands[id].indexCount = draw.indexCount;
+    commands[id].instanceCount = 1u;
+    commands[id].firstIndex = draw.firstIndex;
+    commands[id].baseVertex = draw.baseVertex;
+    let slot = atomicAdd(&output.counter.visible, 1u);
+    commands[id].firstInstance = slot;
+    output.records[slot].objectId = id;
+    output.records[slot].geometryId = selected;
+    output.records[slot].lodFactor = lodFactor;
+    output.records[slot].flags = draw.flags;
+}`;
+
+class GPUBufferArena {
+    constructor(device, options = {}) {
+        this.device = device && device.device ? device.device : device || null;
+        this.vertexFormat = options.vertexFormat || "float32-position";
+        this.vertexStride = this.vertexFormat === QUANTIZED_VERTEX_FORMAT ? QUANTIZED_VERTEX_STRIDE : Math.max(4, options.vertexStride || 32);
+        this.quantizedCodec = options.quantizedCodec || new QuantizedVertexCodec(options);
+        this.vertexCapacity = Math.max(1024, options.vertexCapacity || 65536);
+        this.indexCapacity = Math.max(1024, options.indexCapacity || 196608);
+        this.vertices = new Uint8Array(this.vertexCapacity * this.vertexStride);
+        this.indices = new Uint32Array(this.indexCapacity);
+        this.vertexCount = 0; this.indexCount = 0; this.records = [];
+        this.vertexBuffer = null; this.indexBuffer = null; this.geometryBuffer = null;
+        this.vertexDirty = null; this.indexDirty = null; this.geometryDirty = false;
+        this.stats = { geometries: 0, uploads: 0, uploadedBytes: 0, resizes: 0, quantizedGeometries: 0, quantizedSourceBytes: 0, quantizedBytes: 0 };
+    }
+    usage(kind) {
+        const usage = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
+        return kind === "vertex" ? (usage.VERTEX || 32) | (usage.COPY_DST || 8) | (usage.STORAGE || 128) : kind === "index" ? (usage.INDEX || 16) | (usage.COPY_DST || 8) | (usage.STORAGE || 128) : (usage.STORAGE || 128) | (usage.COPY_DST || 8);
+    }
+    grow(vertexCount, indexCount) {
+        let resized = false;
+        if (vertexCount > this.vertexCapacity) { let capacity=this.vertexCapacity; while(capacity<vertexCount)capacity*=2; const next=new Uint8Array(capacity*this.vertexStride); next.set(this.vertices); this.vertices=next; this.vertexCapacity=capacity; resized=true; }
+        if (indexCount > this.indexCapacity) { let capacity=this.indexCapacity; while(capacity<indexCount)capacity*=2; const next=new Uint32Array(capacity); next.set(this.indices); this.indices=next; this.indexCapacity=capacity; resized=true; }
+        if (resized) { this.destroyBuffers(); this.vertexDirty={start:0,end:this.vertexCount}; this.indexDirty={start:0,end:this.indexCount}; this.geometryDirty=true; this.stats.resizes++; }
+    }
+    addGeometry(vertexBytes, indices, options = {}) {
+        const bytes = vertexBytes instanceof Uint8Array ? vertexBytes : new Uint8Array(vertexBytes.buffer || vertexBytes, vertexBytes.byteOffset || 0, vertexBytes.byteLength);
+        if (bytes.byteLength % this.vertexStride) throw new Error("GPUBufferArena vertex data must align to vertexStride");
+        const vertexCount=bytes.byteLength/this.vertexStride, indexData=indices instanceof Uint32Array?indices:Uint32Array.from(indices);
+        const firstVertex=this.vertexCount, firstIndex=this.indexCount;
+        this.grow(firstVertex+vertexCount,firstIndex+indexData.length);
+        this.vertices.set(bytes,firstVertex*this.vertexStride); this.indices.set(indexData,firstIndex);
+        this.vertexCount+=vertexCount; this.indexCount+=indexData.length;
+        this.vertexDirty={start:this.vertexDirty?Math.min(this.vertexDirty.start,firstVertex):firstVertex,end:this.vertexCount};
+        this.indexDirty={start:this.indexDirty?Math.min(this.indexDirty.start,firstIndex):firstIndex,end:this.indexCount};
+        const id=this.records.length; this.records.push({id,indexCount:indexData.length,firstIndex,baseVertex:firstVertex,flags:options.flags||0,nextLOD:options.nextLOD??0xffffffff,lodThreshold:Math.max(0,options.lodThreshold||0),subpixelThreshold:Math.max(0,options.subpixelThreshold||0),meshletGroup:options.meshletGroup||0,quantOffset:options.quantOffset||[0,0,0,0],quantScale:options.quantScale||[1,1,1,1]}); this.geometryDirty=true; this.stats.geometries=this.records.length; return id;
+    }
+    addQuantizedGeometry(attributes,indices,options={}){if(this.vertexFormat!==QUANTIZED_VERTEX_FORMAT)throw new Error("GPUBufferArena quantized geometry requires vertexFormat quantized-v1");const encoded=this.quantizedCodec.encode(attributes),id=this.addGeometry(encoded.bytes,indices,{...options,flags:(options.flags||0)|QUANTIZED_GEOMETRY_FLAG,quantOffset:encoded.offset,quantScale:encoded.scale});this.stats.quantizedGeometries++;this.stats.quantizedSourceBytes+=encoded.sourceBytes;this.stats.quantizedBytes+=encoded.encodedBytes;return id;}
+    addQuantizedLODChain(levels){if(!Array.isArray(levels)||!levels.length)throw new Error("GPUBufferArena quantized LOD chain requires levels");let next=null;const handles=new Array(levels.length);for(let n=levels.length-1;n>=0;n--){const level=levels[n];handles[n]=this.addQuantizedGeometry(level.attributes||level,level.indices,{...level,nextLOD:next??0xffffffff});next=handles[n];}return{root:handles[0],levels:handles};}
+    setLOD(id,nextLOD,threshold=0){const record=this.records[id];if(!record)throw new Error("GPUBufferArena unknown geometry "+id);if(nextLOD!==null&&nextLOD!==undefined&&!this.records[nextLOD])throw new Error("GPUBufferArena unknown LOD geometry "+nextLOD);record.nextLOD=nextLOD===null||nextLOD===undefined?0xffffffff:nextLOD;record.lodThreshold=Math.max(0,threshold);this.geometryDirty=true;return this;}
+    addLODChain(levels){if(!Array.isArray(levels)||levels.length===0)throw new Error("GPUBufferArena LOD chain requires at least one level");let next=null;const handles=new Array(levels.length);for(let n=levels.length-1;n>=0;n--){const level=levels[n];handles[n]=this.addGeometry(level.vertices,level.indices,{...level,nextLOD:next??0xffffffff});next=handles[n];}return{root:handles[0],levels:handles};}
+    addMeshletSet(meshlets){if(!Array.isArray(meshlets))throw new Error("GPUBufferArena meshlet set must be an array");return meshlets.map((meshlet,index)=>{const group=meshlet.meshletGroup??index+1;if(meshlet.levels){const chain=this.addLODChain(meshlet.levels.map(level=>({...level,meshletGroup:group})));return{...chain,meshletGroup:group};}const root=this.addGeometry(meshlet.vertices,meshlet.indices,{...meshlet,meshletGroup:group});return{root,levels:[root],meshletGroup:group};});}
+    ensureBuffers() {
+        if (!this.device) return;
+        if (!this.vertexBuffer) this.vertexBuffer=this.device.createBuffer({size:Math.max(4,this.vertices.byteLength),usage:this.usage("vertex")});
+        if (!this.indexBuffer) this.indexBuffer=this.device.createBuffer({size:Math.max(4,this.indices.byteLength),usage:this.usage("index")});
+        if (!this.geometryBuffer) this.geometryBuffer=this.device.createBuffer({size:Math.max(64,this.records.length*64),usage:this.usage("geometry")});
+    }
+    upload() {
+        if (!this.device || !this.device.queue) return 0; this.ensureBuffers(); let bytes=0;
+        if(this.vertexDirty){const start=this.vertexDirty.start*this.vertexStride,end=this.vertexDirty.end*this.vertexStride,view=this.vertices.subarray(start,end);this.device.queue.writeBuffer(this.vertexBuffer,start,view);bytes+=view.byteLength;this.vertexDirty=null;}
+        if(this.indexDirty){const start=this.indexDirty.start,end=this.indexDirty.end,view=this.indices.subarray(start,end);this.device.queue.writeBuffer(this.indexBuffer,start*4,view);bytes+=view.byteLength;this.indexDirty=null;}
+        if(this.geometryDirty){if(this.geometryBuffer&&this.geometryBuffer.size<this.records.length*64){this.geometryBuffer.destroy();this.geometryBuffer=null;this.ensureBuffers();}const data=new ArrayBuffer(this.records.length*64),u=new Uint32Array(data),i=new Int32Array(data),f=new Float32Array(data);for(let n=0;n<this.records.length;n++){const r=this.records[n],o=n*16;u[o]=r.indexCount;u[o+1]=r.firstIndex;i[o+2]=r.baseVertex;u[o+3]=r.flags;u[o+4]=r.nextLOD;f[o+5]=r.lodThreshold;f[o+6]=r.subpixelThreshold;u[o+7]=r.meshletGroup;f.set(r.quantOffset,o+8);f.set(r.quantScale,o+12);}if(data.byteLength)this.device.queue.writeBuffer(this.geometryBuffer,0,data);bytes+=data.byteLength;this.geometryDirty=false;}
+        this.stats.uploads++;this.stats.uploadedBytes+=bytes;return bytes;
+    }
+    destroyBuffers(){for(const name of ["vertexBuffer","indexBuffer","geometryBuffer"]){if(this[name]&&this[name].destroy)this[name].destroy();this[name]=null;}}
+    report(){return{vertexFormat:this.vertexFormat,vertexStride:this.vertexStride,vertexCount:this.vertexCount,indexCount:this.indexCount,vertexCapacity:this.vertexCapacity,indexCapacity:this.indexCapacity,stats:{...this.stats}};}
+    dispose(){this.destroyBuffers();return this;}
+}
+
+class GPUDrivenWorldPipeline {
+    constructor(deviceOrRenderer, options = {}) {
+        this.renderer=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer:null;this.device=this.renderer?this.renderer.device:deviceOrRenderer;
+        if(!this.device)throw new Error("GPUDrivenWorldPipeline requires a WebGPU device or renderer");
+        this.scene=options.scene||new PersistentGPUScene(this.device,{capacity:options.objectCapacity||1024});this.ownsScene=!options.scene;
+        this.arena=options.arena||new GPUBufferArena(this.device,options);this.ownsArena=!options.arena;
+        this.capacity=0;this.uniformBuffer=null;this.commandBuffer=null;this.visibleBuffer=null;this.occlusionHistoryBuffer=null;this.counterReadback=null;this.pipeline=null;this.bindGroup=null;this.bundle=null;this.hiz=null;this.hizView=null;this.fallbackHiZ=null;this.bundleSignature="";this.disposed=false;
+        this.uniformData=new ArrayBuffer(208);this.uniformFloats=new Float32Array(this.uniformData);this.uniformUints=new Uint32Array(this.uniformData);this.occlusionBias=options.occlusionBias??0.001;this.reverseDepth=!!options.reverseDepth;this.subpixelThreshold=Math.max(0,options.subpixelThreshold||0);this.maxLODSteps=Math.max(1,Math.min(32,options.maxLODSteps||8));this.occlusionConfidenceFrames=Math.max(1,Math.min(255,options.occlusionConfidenceFrames||2));this.cameraCutThreshold=Math.max(0,options.cameraCutThreshold??0.35);this.historyResetPending=true;this.previousViewProjection=null;this.latePass=false;
+        this.stats={frames:0,cullDispatches:0,bundleBuilds:0,bundleExecutions:0,visible:0,frustumCulled:0,dead:0,invalidGeometry:0,occlusionCulled:0,subpixelCulled:0,lodTransitions:0,temporalDeferred:0,lateCullDispatches:0,historyResets:0,uploadedBytes:0};
+    }
+    registerGeometry(vertices,indices,options){this.assertAlive();const id=this.arena.addGeometry(vertices,indices,options);this.bindGroup=null;this.bundle=null;return id;}
+    registerQuantizedGeometry(attributes,indices,options){this.assertAlive();const id=this.arena.addQuantizedGeometry(attributes,indices,options);this.bindGroup=null;this.bundle=null;return id;}
+    registerQuantizedLODChain(levels){this.assertAlive();const chain=this.arena.addQuantizedLODChain(levels);this.bindGroup=null;this.bundle=null;return chain;}
+    registerLODChain(levels){this.assertAlive();const chain=this.arena.addLODChain(levels);this.bindGroup=null;this.bundle=null;return chain;}
+    registerMeshletSet(meshlets){this.assertAlive();const set=this.arena.addMeshletSet(meshlets);this.bindGroup=null;this.bundle=null;return set;}
+    createMeshletInstances(meshletSet,values={}){this.assertAlive();return meshletSet.map((meshlet,index)=>this.createInstance(meshlet.root,typeof values==="function"?values(meshlet,index):values));}
+    createInstance(geometry,values={}){this.assertAlive();if(!this.arena.records[geometry])throw new Error("GPUDrivenWorldPipeline unknown geometry "+geometry);return this.scene.create({...values,geometry});}
+    setHiZ(hiz,options={}){this.assertAlive();this.hiz=hiz||null;this.hizView=hiz?(hiz.fullview||hiz.view||(hiz.texture&&hiz.texture.createView?hiz.texture.createView():null)):null;if(hiz&&!this.hizView)throw new Error("GPUDrivenWorldPipeline Hi-Z source requires a texture view");if(options.bias!==undefined)this.occlusionBias=Math.max(0,options.bias);if(options.reverseDepth!==undefined)this.reverseDepth=!!options.reverseDepth;this.bindGroup=null;return this;}
+    resetOcclusionHistory(){this.assertAlive();this.historyResetPending=true;return this;}
+    assertAlive(){if(this.disposed)throw new Error("GPUDrivenWorldPipeline has been disposed");}
+    destroy(name){if(this[name]&&this[name].destroy)this[name].destroy();this[name]=null;}
+    ensureCapacity(capacity){this.assertAlive();capacity=Math.max(1,capacity);if(capacity<=this.capacity)return this;let next=Math.max(16,this.capacity||16);while(next<capacity)next*=2;for(const name of ["commandBuffer","visibleBuffer","occlusionHistoryBuffer","counterReadback"])this.destroy(name);const U=typeof GPUBufferUsage!=="undefined"?GPUBufferUsage:{};this.commandBuffer=this.device.createBuffer({size:next*20,usage:(U.INDIRECT||256)|(U.STORAGE||128)|(U.COPY_DST||8)});this.visibleBuffer=this.device.createBuffer({size:256+next*16,usage:(U.STORAGE||128)|(U.COPY_SRC||4)|(U.COPY_DST||8)});this.occlusionHistoryBuffer=this.device.createBuffer({size:next*4,usage:(U.STORAGE||128)|(U.COPY_DST||8)});this.device.queue.writeBuffer(this.occlusionHistoryBuffer,0,new Uint32Array(next));this.counterReadback=this.device.createBuffer({size:32,usage:(U.MAP_READ||1)|(U.COPY_DST||8)});if(!this.uniformBuffer)this.uniformBuffer=this.device.createBuffer({size:208,usage:(U.UNIFORM||64)|(U.COPY_DST||8)});this.capacity=next;this.bindGroup=null;this.bundle=null;return this;}
+    ensurePipeline(){if(this.pipeline)return;this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuDrivenWorldCullWGSL}),entryPoint:"main"}});}
+    planes(camera){const matrix=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse),e=matrix.elements,p=[e[3]+e[0],e[7]+e[4],e[11]+e[8],e[15]+e[12],e[3]-e[0],e[7]-e[4],e[11]-e[8],e[15]-e[12],e[3]+e[1],e[7]+e[5],e[11]+e[9],e[15]+e[13],e[3]-e[1],e[7]-e[5],e[11]-e[9],e[15]-e[13],e[2],e[6],e[10],e[14],e[3]-e[2],e[7]-e[6],e[11]-e[10],e[15]-e[14]];for(let n=0;n<6;n++){const o=n*4,l=Math.hypot(p[o],p[o+1],p[o+2])||1;for(let c=0;c<4;c++)this.uniformFloats[o+c]=p[o+c]/l;}let cameraCut=!this.previousViewProjection;if(this.previousViewProjection){let delta=0;for(let n=0;n<16;n++)delta=Math.max(delta,Math.abs(e[n]-this.previousViewProjection[n]));cameraCut=delta>this.cameraCutThreshold;}const reset=this.historyResetPending||cameraCut;this.historyResetPending=false;this.previousViewProjection=Array.from(e);if(reset)this.stats.historyResets++;this.uniformUints[24]=this.scene.count;this.uniformUints[25]=this.arena.records.length;this.uniformUints[26]=this.maxLODSteps;this.uniformUints[27]=(this.hizView?1:0)|(this.reverseDepth?2:0)|(this.latePass?4:0);this.uniformFloats.set(e,28);const width=this.hiz&&this.hiz.width||1,height=this.hiz&&this.hiz.height||1,levels=this.hiz&&this.hiz.levels||1;this.uniformFloats[44]=width;this.uniformFloats[45]=height;this.uniformFloats[46]=this.occlusionBias;this.uniformFloats[47]=Math.max(0,levels-1);this.uniformFloats[48]=this.subpixelThreshold;this.uniformFloats[49]=this.maxLODSteps;this.uniformFloats[50]=this.occlusionConfidenceFrames;this.uniformFloats[51]=reset?1:0;return this.uniformData;}
+    ensureBindGroup(){this.ensurePipeline();this.ensureCapacity(this.scene.capacity);this.arena.upload();this.scene.upload();if(this.bindGroup)return;if(!this.fallbackHiZ){const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{};this.fallbackHiZ=this.device.createTexture({size:[1,1,1],format:"r32float",usage:(T.TEXTURE_BINDING||4)|(T.COPY_DST||2)});this.device.queue.writeTexture({texture:this.fallbackHiZ},new Float32Array([1]),{},[1,1,1]);}const alive=this.scene.gpubuffers.alive;if(alive&&alive.size%4!==0)throw new Error("PersistentGPUScene alive buffer must be 4-byte aligned");this.bindGroup=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:this.scene.gpubuffers.transforms}},{binding:2,resource:{buffer:this.scene.gpubuffers.bounds}},{binding:3,resource:{buffer:this.scene.gpubuffers.metadata}},{binding:4,resource:{buffer:this.scene.gpubuffers.alive}},{binding:5,resource:{buffer:this.arena.geometryBuffer}},{binding:6,resource:{buffer:this.commandBuffer}},{binding:7,resource:{buffer:this.visibleBuffer}},{binding:8,resource:this.hizView||this.fallbackHiZ.createView()},{binding:9,resource:{buffer:this.occlusionHistoryBuffer}}]});}
+    encodeCull(encoder,camera){this.assertAlive();this.ensureBindGroup();this.device.queue.writeBuffer(this.uniformBuffer,0,this.planes(camera));encoder.clearBuffer(this.visibleBuffer,0,32);const pass=encoder.beginComputePass({label:"GPU-driven world culling"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroup);pass.dispatchWorkgroups(Math.ceil(this.scene.count/64));pass.end();this.stats.cullDispatches++;return this;}
+    encodeLateCull(encoder,camera,hiz,options={}){this.assertAlive();if(hiz)this.setHiZ(hiz,options);this.latePass=true;try{this.encodeCull(encoder,camera);this.stats.lateCullDispatches++;}finally{this.latePass=false;}return this;}
+    visibilityOutput(){return{buffer:this.visibleBuffer,headerBytes:256,recordStride:16,fields:{objectId:0,geometryId:4,lodFactor:8,flags:12}};}
+    recordRenderBundle(descriptor,configure,cacheKey="default"){this.assertAlive();this.ensureCapacity(this.scene.capacity);const signature=cacheKey+"|"+JSON.stringify(descriptor)+"|"+this.capacity+"|"+this.arena.records.length+"|"+this.scene.count;if(this.bundle&&signature===this.bundleSignature)return this.bundle;const encoder=this.device.createRenderBundleEncoder(descriptor);encoder.setVertexBuffer(0,this.arena.vertexBuffer);encoder.setIndexBuffer(this.arena.indexBuffer,"uint32");if(configure)configure(encoder,this);for(let id=1;id<this.scene.count;id++)encoder.drawIndexedIndirect(this.commandBuffer,id*20);this.bundle=encoder.finish({label:"GPU-driven world render bundle"});this.bundleSignature=signature;this.stats.bundleBuilds++;return this.bundle;}
+    executeBundle(pass,descriptor,configure,cacheKey="default"){pass.executeBundles([this.recordRenderBundle(descriptor,configure,cacheKey)]);this.stats.bundleExecutions++;return this;}
+    execute(camera,encodeRender){this.assertAlive();const encoder=this.device.createCommandEncoder({label:"GPU-driven world frame"});this.encodeCull(encoder,camera);if(encodeRender)encodeRender(encoder,this);this.device.queue.submit([encoder.finish()]);this.stats.frames++;return this;}
+    async readStats(){this.assertAlive();const encoder=this.device.createCommandEncoder();encoder.copyBufferToBuffer(this.visibleBuffer,0,this.counterReadback,0,32);this.device.queue.submit([encoder.finish()]);await this.device.queue.onSubmittedWorkDone();await this.counterReadback.mapAsync(GPUMapMode.READ);const data=new Uint32Array(this.counterReadback.getMappedRange()).slice();this.counterReadback.unmap();this.stats.visible=data[0];this.stats.frustumCulled=data[1];this.stats.dead=data[2];this.stats.invalidGeometry=data[3];this.stats.occlusionCulled=data[4];this.stats.subpixelCulled=data[5];this.stats.lodTransitions=data[6];this.stats.temporalDeferred=data[7];return{...this.stats};}
+    report(){return{capacity:this.capacity,scene:this.scene.report(),arena:this.arena.report(),stats:{...this.stats},limitations:{multiDrawIndirect:"WebGPU does not expose portable multi-draw indirect; a cached render bundle records one indirect command per object without a per-frame JavaScript mesh loop.",occlusion:"Hi-Z culling uses temporal confidence, camera-cut resets, and an optional late recull. Standard depth requires max reduction; reverse depth requires min reduction.",lod:"LOD chains select indexed geometry on the GPU. Compact visibleBuffer records expose objectId, geometryId, lodFactor, and flags; materials must consume lodFactor to blend vertex detail."}};}
+    dispose(){if(this.disposed)return this;this.disposed=true;for(const name of ["uniformBuffer","commandBuffer","visibleBuffer","occlusionHistoryBuffer","counterReadback"])this.destroy(name);if(this.ownsScene)this.scene.dispose();if(this.ownsArena)this.arena.dispose();if(this.fallbackHiZ&&this.fallbackHiZ.destroy)this.fallbackHiZ.destroy();this.fallbackHiZ=null;this.pipeline=this.bindGroup=this.bundle=null;return this;}
+}
+
+
+const gpuDrivenVisibilityWGSL = `
+struct Uniforms {
+    planes: array<vec4<f32>, 6>,
+    counts: vec4<u32>,
+    viewProjection: mat4x4<f32>,
+    occlusion: vec4<f32>,
+    lod: vec4<f32>,
+};
+struct Metadata { resources: vec4<u32>, state: vec4<u32> };
+struct GeometryRecord {
+    indexCount: u32,
+    firstIndex: u32,
+    baseVertex: i32,
+    flags: u32,
+    nextLod: u32,
+    lodThreshold: f32,
+    subpixelThreshold: f32,
+    meshletGroup: u32,
+    quantOffset: vec4<f32>,
+    quantScale: vec4<f32>,
+};
+struct VisibilityRecord { objectId: u32, geometryId: u32, lodFactor: f32, flags: u32 };
+struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) @interpolate(flat) materialId: u32,
+    @location(1) @interpolate(flat) meshletId: u32,
+    @location(2) @interpolate(flat) objectId: u32,
+    @location(3) @interpolate(flat) geometryId: u32,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> transforms: array<mat4x4<f32>>;
+@group(0) @binding(2) var<storage, read> metadata: array<Metadata>;
+@group(0) @binding(3) var<storage, read> visibility: array<VisibilityRecord>;
+@group(0) @binding(4) var<storage, read> geometry: array<GeometryRecord>;
+
+@vertex
+fn vertexMain(@location(0) position: vec3<f32>, @builtin(instance_index) compactIndex: u32) -> VertexOutput {
+    let record = visibility[compactIndex];
+    let objectId = record.objectId;
+    let geometryId = record.geometryId;
+    var output: VertexOutput;
+    output.position = uniforms.viewProjection * transforms[objectId] * vec4<f32>(position, 1.0);
+    output.materialId = metadata[objectId].resources.y;
+    output.meshletId = geometry[geometryId].meshletGroup;
+    output.objectId = objectId;
+    output.geometryId = geometryId;
+    return output;
+}
+
+@fragment
+fn fragmentMain(input: VertexOutput) -> @location(0) vec4<u32> {
+    return vec4<u32>(input.materialId, input.meshletId, input.objectId, input.geometryId);
+}`;
+
+const gpuDrivenQuantizedVisibilityWGSL = gpuDrivenVisibilityWGSL
+    .replace("fn vertexMain(@location(0) position: vec3<f32>", "fn vertexMain(@location(0) quantizedPosition: vec4<i32>")
+    .replace("vec4<f32>(position, 1.0)", "vec4<f32>(geometry[geometryId].quantOffset.xyz + clamp(vec3<f32>(quantizedPosition.xyz) / 32767.0, vec3<f32>(-1.0), vec3<f32>(1.0)) * geometry[geometryId].quantScale.xyz, 1.0)");
+
+const gpuDrivenVisibilityShadeWGSL = `
+struct MaterialRecord { baseColor: vec4<f32>, emissiveRoughness: vec4<f32> };
+@group(0) @binding(0) var ids: texture_2d<u32>;
+@group(0) @binding(1) var<storage, read> materials: array<MaterialRecord>;
+@group(0) @binding(2) var outputTexture: texture_storage_2d<rgba16float, write>;
+
+fn diagnosticTint(meshletId: u32, objectId: u32) -> vec3<f32> {
+    let hash = f32((meshletId * 1664525u + objectId * 1013904223u) & 255u) / 255.0;
+    return vec3<f32>(0.92 + hash * 0.08, 0.94 + hash * 0.06, 1.0);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let dimensions = textureDimensions(outputTexture);
+    if (invocation.x >= dimensions.x || invocation.y >= dimensions.y) { return; }
+    let pixel = vec2<i32>(invocation.xy);
+    let visibility = textureLoad(ids, pixel, 0);
+    if (visibility.x == 0xffffffffu) {
+        textureStore(outputTexture, pixel, vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+    let materialCount = arrayLength(&materials);
+    if (visibility.x >= materialCount) {
+        textureStore(outputTexture, pixel, vec4<f32>(1.0, 0.0, 1.0, 1.0));
+        return;
+    }
+    let material = materials[visibility.x];
+    let color = material.baseColor.rgb * diagnosticTint(visibility.y, visibility.z) + material.emissiveRoughness.rgb;
+    textureStore(outputTexture, pixel, vec4<f32>(color, material.baseColor.a));
+}`;
+
+class GPUDrivenVisibilityBuffer {
+    constructor(world, options = {}) {
+        if (!world || !world.device || !world.arena || !world.scene) throw new Error("GPUDrivenVisibilityBuffer requires a GPUDrivenWorldPipeline");
+        this.world = world;
+        this.device = world.device;
+        this.width = 0;
+        this.height = 0;
+        this.colorFormat = options.colorFormat || "rgba32uint";
+        this.outputFormat = options.outputFormat || "rgba16float";
+        this.depthFormat = options.depthFormat || "depth24plus";
+        this.reverseDepth = options.reverseDepth === undefined ? world.reverseDepth : !!options.reverseDepth;
+        this.visibilityTexture = null;
+        this.visibilityView = null;
+        this.depthTexture = null;
+        this.depthView = null;
+        this.outputTexture = null;
+        this.outputView = null;
+        this.materialBuffer = null;
+        this.materialCapacity = 0;
+        this.materialCount = 0;
+        this.visibilityPipeline = null;
+        this.shadePipeline = null;
+        this.visibilityBindGroup = null;
+        this.visibilityResources = null;
+        this.shadeBindGroup = null;
+        this.disposed = false;
+        this.stats = { frames: 0, visibilityPasses: 0, shadePasses: 0, materialUploads: 0, uploadedBytes: 0 };
+        this.setMaterials(options.materials || [{ baseColor: [1, 1, 1, 1], emissive: [0, 0, 0], roughness: 1 }]);
+        if (options.width || options.height) this.resize(options.width || 1, options.height || 1);
+    }
+    assertAlive() { if (this.disposed) throw new Error("GPUDrivenVisibilityBuffer has been disposed"); }
+    textureUsage() { const T = typeof GPUTextureUsage !== "undefined" ? GPUTextureUsage : {}; return T; }
+    bufferUsage() { const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {}; return B; }
+    destroyTexture(name) { if (this[name] && this[name].destroy) this[name].destroy(); this[name] = null; }
+    resize(width, height) {
+        this.assertAlive();
+        width = Math.max(1, Math.floor(width || 1)); height = Math.max(1, Math.floor(height || 1));
+        if (width === this.width && height === this.height && this.visibilityTexture) return this;
+        this.width = width; this.height = height;
+        for (const name of ["visibilityTexture", "depthTexture", "outputTexture"]) this.destroyTexture(name);
+        const T = this.textureUsage();
+        this.visibilityTexture = this.device.createTexture({ size: [width, height, 1], format: this.colorFormat, usage: (T.RENDER_ATTACHMENT || 16) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) });
+        this.visibilityView = this.visibilityTexture.createView();
+        this.depthTexture = this.device.createTexture({ size: [width, height, 1], format: this.depthFormat, usage: (T.RENDER_ATTACHMENT || 16) | (T.TEXTURE_BINDING || 4) });
+        this.depthView = this.depthTexture.createView();
+        this.outputTexture = this.device.createTexture({ size: [width, height, 1], format: this.outputFormat, usage: (T.STORAGE_BINDING || 8) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) });
+        this.outputView = this.outputTexture.createView();
+        this.shadeBindGroup = null;
+        return this;
+    }
+    setMaterials(materials) {
+        this.assertAlive();
+        materials = Array.isArray(materials) && materials.length ? materials : [{ baseColor: [1, 1, 1, 1] }];
+        let capacity = Math.max(1, this.materialCapacity || 1); while (capacity < materials.length) capacity *= 2;
+        const B = this.bufferUsage();
+        if (!this.materialBuffer || capacity !== this.materialCapacity) {
+            if (this.materialBuffer && this.materialBuffer.destroy) this.materialBuffer.destroy();
+            this.materialBuffer = this.device.createBuffer({ size: capacity * 32, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
+            this.materialCapacity = capacity;
+            this.shadeBindGroup = null;
+        }
+        const data = new Float32Array(materials.length * 8);
+        for (let index = 0; index < materials.length; index++) {
+            const material = materials[index] || {}, base = material.baseColor || material.color || [1, 1, 1, 1], emissive = material.emissive || [0, 0, 0], offset = index * 8;
+            data[offset] = base[0] ?? 1; data[offset + 1] = base[1] ?? 1; data[offset + 2] = base[2] ?? 1; data[offset + 3] = base[3] ?? material.opacity ?? 1;
+            data[offset + 4] = emissive[0] || 0; data[offset + 5] = emissive[1] || 0; data[offset + 6] = emissive[2] || 0; data[offset + 7] = material.roughness ?? 1;
+        }
+        this.device.queue.writeBuffer(this.materialBuffer, 0, data);
+        this.materialCount = materials.length; this.shadeBindGroup = null; this.stats.materialUploads++; this.stats.uploadedBytes += data.byteLength;
+        return this;
+    }
+    ensurePipelines() {
+        this.assertAlive();
+        if (!this.visibilityPipeline) { const quantized = this.world.arena.vertexFormat === "quantized-v1", shader = quantized ? gpuDrivenQuantizedVisibilityWGSL : gpuDrivenVisibilityWGSL; this.visibilityPipeline = this.device.createRenderPipeline({
+            layout: "auto",
+            vertex: { module: this.device.createShaderModule({ code: shader }), entryPoint: "vertexMain", buffers: [{ arrayStride: this.world.arena.vertexStride, attributes: [{ shaderLocation: 0, offset: 0, format: quantized ? "sint16x4" : "float32x3" }] }] },
+            fragment: { module: this.device.createShaderModule({ code: shader }), entryPoint: "fragmentMain", targets: [{ format: this.colorFormat }] },
+            primitive: { topology: "triangle-list", cullMode: "back" },
+            depthStencil: { format: this.depthFormat, depthWriteEnabled: true, depthCompare: this.reverseDepth ? "greater" : "less" }
+        }); }
+        if (!this.shadePipeline) this.shadePipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: gpuDrivenVisibilityShadeWGSL }), entryPoint: "main" } });
+    }
+    ensureBindGroups() {
+        this.assertAlive(); this.world.ensureBindGroup(); this.ensurePipelines();
+        const resources = [this.world.uniformBuffer, this.world.scene.gpubuffers.transforms, this.world.scene.gpubuffers.metadata, this.world.visibleBuffer, this.world.arena.geometryBuffer];
+        if (!this.visibilityResources || resources.some((resource, index) => resource !== this.visibilityResources[index])) { this.visibilityResources = resources; this.visibilityBindGroup = null; }
+        if (!this.visibilityBindGroup) this.visibilityBindGroup = this.device.createBindGroup({ layout: this.visibilityPipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: { buffer: this.world.uniformBuffer } }, { binding: 1, resource: { buffer: this.world.scene.gpubuffers.transforms } },
+            { binding: 2, resource: { buffer: this.world.scene.gpubuffers.metadata } }, { binding: 3, resource: { buffer: this.world.visibleBuffer, offset: 256, size: this.world.capacity * 16 } },
+            { binding: 4, resource: { buffer: this.world.arena.geometryBuffer } }
+        ] });
+        if (!this.shadeBindGroup) this.shadeBindGroup = this.device.createBindGroup({ layout: this.shadePipeline.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: this.visibilityView }, { binding: 1, resource: { buffer: this.materialBuffer, size: this.materialCount * 32 } }, { binding: 2, resource: this.outputView }
+        ] });
+    }
+    encodeVisibility(encoder, options = {}) {
+        this.assertAlive(); if (!this.visibilityView || !this.depthView) throw new Error("GPUDrivenVisibilityBuffer.resize must be called before encoding");
+        this.ensureBindGroups();
+        const pass = encoder.beginRenderPass({ label: "GPU-driven visibility buffer", colorAttachments: [{ view: options.visibilityView || this.visibilityView, clearValue: { r: 4294967295, g: 4294967295, b: 4294967295, a: 4294967295 }, loadOp: options.loadOp || "clear", storeOp: "store" }], depthStencilAttachment: { view: options.depthView || this.depthView, depthClearValue: this.reverseDepth ? 0 : 1, depthLoadOp: options.depthLoadOp || "clear", depthStoreOp: "store" } });
+        this.world.executeBundle(pass, { label: "GPU-driven visibility bundle", colorFormats: [this.colorFormat], depthStencilFormat: this.depthFormat }, render => { render.setPipeline(this.visibilityPipeline); render.setBindGroup(0, this.visibilityBindGroup); }, "visibility");
+        pass.end(); this.stats.visibilityPasses++; return this;
+    }
+    encodeShade(encoder) {
+        this.assertAlive(); this.ensureBindGroups();
+        const pass = encoder.beginComputePass({ label: "GPU-driven visibility shading" }); pass.setPipeline(this.shadePipeline); pass.setBindGroup(0, this.shadeBindGroup); pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8)); pass.end();
+        this.stats.shadePasses++; return this;
+    }
+    execute(camera, options = {}) {
+        this.assertAlive(); const encoder = this.device.createCommandEncoder({ label: "GPU-driven visibility frame" }); this.world.encodeCull(encoder, camera); this.encodeVisibility(encoder, options); this.encodeShade(encoder); this.device.queue.submit([encoder.finish()]); this.world.stats.frames++; this.stats.frames++; return this;
+    }
+    bindings() { return { visibility: this.visibilityView, depth: this.depthView, shaded: this.outputView, materials: this.materialBuffer, compactVisibility: this.world.visibleBuffer }; }
+    report() { return { width: this.width, height: this.height, colorFormat: this.colorFormat, outputFormat: this.outputFormat, depthFormat: this.depthFormat, materials: this.materialCount, stats: { ...this.stats }, ids: { material: "r", meshlet: "g", instance: "b", geometry: "a", clear: 4294967295 } }; }
+    dispose() {
+        if (this.disposed) return this; this.disposed = true;
+        for (const name of ["visibilityTexture", "depthTexture", "outputTexture"]) this.destroyTexture(name);
+        if (this.materialBuffer && this.materialBuffer.destroy) this.materialBuffer.destroy(); this.materialBuffer = null;
+        this.visibilityView = this.depthView = this.outputView = null; this.visibilityPipeline = this.shadePipeline = this.visibilityBindGroup = this.visibilityResources = this.shadeBindGroup = null;
+        return this;
+    }
+}
+
+
+const gpuAnimationSkinningWGSL = `
+struct Uniforms { counts: vec4<u32> };
+struct SkinVertex {
+    position: vec4<f32>,
+    normal: vec4<f32>,
+    joints: vec4<u32>,
+    weights: vec4<f32>,
+    morph: vec4<f32>,
+};
+struct AnimationInstance {
+    palettes: vec4<u32>,
+    params: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> vertices: array<SkinVertex>;
+@group(0) @binding(2) var<storage, read> bones: array<mat4x4<f32>>;
+@group(0) @binding(3) var<storage, read> instances: array<AnimationInstance>;
+@group(0) @binding(4) var<storage, read_write> currentPositions: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read_write> previousPositions: array<vec4<f32>>;
+@group(0) @binding(6) var<storage, read_write> currentNormals: array<vec4<f32>>;
+
+fn blendedBone(paletteA: u32, paletteB: u32, joint: u32, blend: f32) -> mat4x4<f32> {
+    let indexA = min(paletteA, uniforms.counts.w - 1u) * uniforms.counts.z + min(joint, uniforms.counts.z - 1u);
+    let indexB = min(paletteB, uniforms.counts.w - 1u) * uniforms.counts.z + min(joint, uniforms.counts.z - 1u);
+    let a = bones[indexA]; let b = bones[indexB];
+    return mat4x4<f32>(mix(a[0], b[0], blend), mix(a[1], b[1], blend), mix(a[2], b[2], blend), mix(a[3], b[3], blend));
+}
+
+fn skinPosition(vertex: SkinVertex, paletteA: u32, paletteB: u32, blend: f32, morphWeight: f32) -> vec4<f32> {
+    let position = vec4<f32>(vertex.position.xyz + vertex.morph.xyz * morphWeight, 1.0);
+    var result = vec4<f32>(0.0); var total = 0.0;
+    for (var influence = 0u; influence < 4u; influence++) {
+        let weight = vertex.weights[influence];
+        if (weight > 0.0) { result += (blendedBone(paletteA, paletteB, vertex.joints[influence], blend) * position) * weight; total += weight; }
+    }
+    return select(position, result / max(total, 0.000001), total > 0.0);
+}
+
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let total = uniforms.counts.x * uniforms.counts.y;
+    if (invocation.x >= total || uniforms.counts.z == 0u || uniforms.counts.w == 0u) { return; }
+    let instanceId = invocation.x / uniforms.counts.x;
+    let vertexId = invocation.x - instanceId * uniforms.counts.x;
+    let vertex = vertices[vertexId]; let instance = instances[instanceId];
+    currentPositions[invocation.x] = skinPosition(vertex, instance.palettes.x, instance.palettes.y, clamp(instance.params.x, 0.0, 1.0), instance.params.z);
+    previousPositions[invocation.x] = skinPosition(vertex, instance.palettes.z, instance.palettes.w, clamp(instance.params.y, 0.0, 1.0), instance.params.w);
+    var normal = vec3<f32>(0.0); var totalWeight = 0.0;
+    for (var influence = 0u; influence < 4u; influence++) {
+        let weight = vertex.weights[influence];
+        if (weight > 0.0) { normal += (blendedBone(instance.palettes.x, instance.palettes.y, vertex.joints[influence], clamp(instance.params.x, 0.0, 1.0)) * vec4<f32>(vertex.normal.xyz, 0.0)).xyz * weight; totalWeight += weight; }
+    }
+    currentNormals[invocation.x] = vec4<f32>(normalize(select(vertex.normal.xyz, normal / max(totalWeight, 0.000001), totalWeight > 0.0)), 0.0);
+}`;
+
+class GPUAnimationPipeline {
+    constructor(deviceOrRenderer, options = {}) {
+        this.device = deviceOrRenderer && deviceOrRenderer.device ? deviceOrRenderer.device : deviceOrRenderer;
+        if (!this.device) throw new Error("GPUAnimationPipeline requires a WebGPU device or renderer");
+        this.maxInstances = Math.max(1, options.maxInstances || 1024);
+        this.vertexCount = 0; this.jointCount = 0; this.paletteCount = 0; this.instanceCount = 0;
+        this.vertexBuffer = null; this.boneBuffer = null; this.instanceBuffer = null; this.currentPositionBuffer = null; this.previousPositionBuffer = null; this.normalBuffer = null; this.uniformBuffer = null; this.readbackBuffer = null;
+        this.pipeline = null; this.bindGroup = null; this.instanceData = new ArrayBuffer(this.maxInstances * 32); this.instanceUints = new Uint32Array(this.instanceData); this.instanceFloats = new Float32Array(this.instanceData); this.instances = []; this.disposed = false;
+        this.stats = { frames: 0, dispatches: 0, vertices: 0, instances: 0, palettes: 0, poseShares: 0, uploads: 0, uploadedBytes: 0 };
+    }
+    assertAlive() { if (this.disposed) throw new Error("GPUAnimationPipeline has been disposed"); }
+    usage(...names) { const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {}; return names.reduce((value, name) => value | (B[name] || ({ STORAGE:128, COPY_DST:8, COPY_SRC:4, UNIFORM:64, MAP_READ:1 }[name] || 0)), 0); }
+    replaceBuffer(name, options) { if (this[name] && this[name].destroy) this[name].destroy(); this[name] = this.device.createBuffer(options); this.bindGroup = null; return this[name]; }
+    setMesh(attributes) {
+        this.assertAlive(); const positions = attributes.positions || attributes.position; if (!positions || positions.length % 3) throw new Error("GPUAnimationPipeline requires xyz positions");
+        const count = positions.length / 3, normals = attributes.normals || attributes.normal, joints = attributes.joints, weights = attributes.weights, morph = attributes.morph || attributes.morphPositions;
+        if (!joints || joints.length < count * 4 || !weights || weights.length < count * 4) throw new Error("GPUAnimationPipeline requires four joints and weights per vertex");
+        const data = new ArrayBuffer(count * 80), floats = new Float32Array(data), uints = new Uint32Array(data);
+        for (let vertex = 0; vertex < count; vertex++) { const base = vertex * 20; floats[base] = positions[vertex*3]; floats[base+1] = positions[vertex*3+1]; floats[base+2] = positions[vertex*3+2]; floats[base+3] = 1; floats[base+4] = normals ? normals[vertex*3] : 0; floats[base+5] = normals ? normals[vertex*3+1] : 0; floats[base+6] = normals ? normals[vertex*3+2] : 1; for(let i=0;i<4;i++)uints[base+8+i]=joints[vertex*4+i]>>>0; let total=0;for(let i=0;i<4;i++)total+=Math.max(0,weights[vertex*4+i]);total=total||1;for(let i=0;i<4;i++)floats[base+12+i]=Math.max(0,weights[vertex*4+i])/total;floats[base+16]=morph?morph[vertex*3]:0;floats[base+17]=morph?morph[vertex*3+1]:0;floats[base+18]=morph?morph[vertex*3+2]:0; }
+        this.vertexCount=count;this.replaceBuffer("vertexBuffer",{size:Math.max(80,data.byteLength),usage:this.usage("STORAGE","COPY_DST")});this.device.queue.writeBuffer(this.vertexBuffer,0,data);this.stats.vertices=count;this.stats.uploads++;this.stats.uploadedBytes+=data.byteLength;this.ensureOutputBuffers();return this;
+    }
+    setPalettes(palettes) {
+        this.assertAlive(); if (!Array.isArray(palettes)||!palettes.length) throw new Error("GPUAnimationPipeline requires at least one palette");
+        const first=palettes[0].matrices||palettes[0],jointCount=Math.floor(first.length/16);if(!jointCount)throw new Error("GPUAnimationPipeline palettes require 4x4 matrices");const data=new Float32Array(palettes.length*jointCount*16);
+        for(let palette=0;palette<palettes.length;palette++){const source=palettes[palette].matrices||palettes[palette];if(source.length!==jointCount*16)throw new Error("GPUAnimationPipeline palette joint counts must match");data.set(source,palette*jointCount*16);}
+        this.jointCount=jointCount;this.paletteCount=palettes.length;this.replaceBuffer("boneBuffer",{size:data.byteLength,usage:this.usage("STORAGE","COPY_DST")});this.device.queue.writeBuffer(this.boneBuffer,0,data);this.stats.palettes=this.paletteCount;this.stats.uploads++;this.stats.uploadedBytes+=data.byteLength;return this;
+    }
+    addInstance(values={}) { this.assertAlive(); if(this.instanceCount>=this.maxInstances)throw new Error("GPUAnimationPipeline instance capacity exceeded");const id=this.instanceCount++;this.instances.push({});this.updateInstance(id,values,true);this.stats.instances=this.instanceCount;return id; }
+    updateInstance(id, values={}, initialize=false) {
+        this.assertAlive();if(id<0||id>=this.instanceCount)throw new Error("GPUAnimationPipeline invalid instance "+id);const old=this.instances[id]||{},currentA=values.paletteA??old.paletteA??0,currentB=values.paletteB??old.paletteB??currentA,blend=values.blend??old.blend??0,morphWeight=values.morphWeight??old.morphWeight??0;
+        const next={paletteA:currentA,paletteB:currentB,blend,morphWeight,previousPaletteA:values.previousPaletteA??(initialize?currentA:old.paletteA??currentA),previousPaletteB:values.previousPaletteB??(initialize?currentB:old.paletteB??currentB),previousBlend:values.previousBlend??(initialize?blend:old.blend??blend),previousMorphWeight:values.previousMorphWeight??(initialize?morphWeight:old.morphWeight??morphWeight)};this.instances[id]=next;const o=id*8;this.instanceUints[o]=next.paletteA;this.instanceUints[o+1]=next.paletteB;this.instanceUints[o+2]=next.previousPaletteA;this.instanceUints[o+3]=next.previousPaletteB;this.instanceFloats[o+4]=next.blend;this.instanceFloats[o+5]=next.previousBlend;this.instanceFloats[o+6]=next.morphWeight;this.instanceFloats[o+7]=next.previousMorphWeight;this.uploadInstances();return this;
+    }
+    uploadInstances(){if(!this.instanceBuffer)this.replaceBuffer("instanceBuffer",{size:this.maxInstances*32,usage:this.usage("STORAGE","COPY_DST")});const view=new Uint8Array(this.instanceData,0,this.instanceCount*32);if(view.byteLength)this.device.queue.writeBuffer(this.instanceBuffer,0,view);this.stats.uploads++;this.stats.uploadedBytes+=view.byteLength;const unique=new Set(this.instances.flatMap(value=>[value.paletteA,value.paletteB]));this.stats.poseShares=Math.max(0,this.instanceCount*2-unique.size);return this;}
+    ensureOutputBuffers(){if(!this.vertexCount)return;const size=Math.max(16,this.vertexCount*this.maxInstances*16);for(const name of ["currentPositionBuffer","previousPositionBuffer","normalBuffer"])if(!this[name]||this[name].size<size)this.replaceBuffer(name,{size,usage:this.usage("STORAGE","COPY_SRC")});if(!this.uniformBuffer)this.replaceBuffer("uniformBuffer",{size:16,usage:this.usage("UNIFORM","COPY_DST")});}
+    ensurePipeline(){this.assertAlive();if(!this.vertexBuffer||!this.boneBuffer||!this.instanceBuffer||!this.instanceCount)throw new Error("GPUAnimationPipeline requires mesh, palettes, and instances");this.ensureOutputBuffers();if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuAnimationSkinningWGSL}),entryPoint:"main"}});if(!this.bindGroup)this.bindGroup=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:this.vertexBuffer}},{binding:2,resource:{buffer:this.boneBuffer}},{binding:3,resource:{buffer:this.instanceBuffer}},{binding:4,resource:{buffer:this.currentPositionBuffer}},{binding:5,resource:{buffer:this.previousPositionBuffer}},{binding:6,resource:{buffer:this.normalBuffer}}]});}
+    encode(encoder){this.ensurePipeline();this.device.queue.writeBuffer(this.uniformBuffer,0,new Uint32Array([this.vertexCount,this.instanceCount,this.jointCount,this.paletteCount]));const pass=encoder.beginComputePass({label:"GPU animation skinning"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroup);pass.dispatchWorkgroups(Math.ceil(this.vertexCount*this.instanceCount/64));pass.end();this.stats.dispatches++;return this;}
+    execute(){this.assertAlive();const encoder=this.device.createCommandEncoder({label:"GPU animation frame"});this.encode(encoder);this.device.queue.submit([encoder.finish()]);this.stats.frames++;return this;}
+    async readPositions(instance=0,previous=false){this.assertAlive();if(instance<0||instance>=this.instanceCount)throw new Error("GPUAnimationPipeline invalid instance "+instance);const size=this.vertexCount*16;if(!this.readbackBuffer||this.readbackBuffer.size<size)this.replaceBuffer("readbackBuffer",{size,usage:this.usage("MAP_READ","COPY_DST")});const encoder=this.device.createCommandEncoder();encoder.copyBufferToBuffer(previous?this.previousPositionBuffer:this.currentPositionBuffer,instance*size,this.readbackBuffer,0,size);this.device.queue.submit([encoder.finish()]);await this.device.queue.onSubmittedWorkDone();await this.readbackBuffer.mapAsync(GPUMapMode.READ);const result=new Float32Array(this.readbackBuffer.getMappedRange()).slice();this.readbackBuffer.unmap();return result;}
+    bindings(){return{currentPositions:this.currentPositionBuffer,previousPositions:this.previousPositionBuffer,normals:this.normalBuffer,vertexCount:this.vertexCount,instanceCount:this.instanceCount};}
+    report(){return{vertexCount:this.vertexCount,jointCount:this.jointCount,paletteCount:this.paletteCount,instanceCount:this.instanceCount,stats:{...this.stats},limitations:{palettes:"Input palettes contain final skin matrices. Skeleton hierarchy and animation-graph evaluation remain separate systems."}};}
+    dispose(){if(this.disposed)return this;this.disposed=true;for(const name of ["vertexBuffer","boneBuffer","instanceBuffer","currentPositionBuffer","previousPositionBuffer","normalBuffer","uniformBuffer","readbackBuffer"])if(this[name]&&this[name].destroy)this[name].destroy();this.pipeline=this.bindGroup=null;return this;}
+}
+
+
+const radianceCascadeInjectWGSL = `
+struct Uniforms {
+    centerExtent: vec4<f32>,
+    settings: vec4<f32>,
+    counts: vec4<u32>,
+};
+struct EmissiveTriangle {
+    v0Area: vec4<f32>,
+    v1: vec4<f32>,
+    v2: vec4<f32>,
+    radiance: vec4<f32>,
+};
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> triangles: array<EmissiveTriangle>;
+@group(0) @binding(2) var outputVolume: texture_storage_3d<rgba16float, write>;
+
+@compute @workgroup_size(4, 4, 4)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    let resolution = uniforms.counts.x;
+    if (any(invocation >= vec3<u32>(resolution))) { return; }
+    let local = (vec3<f32>(invocation) + 0.5) / f32(resolution) * 2.0 - 1.0;
+    let world = uniforms.centerExtent.xyz + local * uniforms.centerExtent.w;
+    var result = vec3<f32>(0.0);
+    for (var index = 0u; index < uniforms.counts.y; index++) {
+        let triangle = triangles[index];
+        let centroid = (triangle.v0Area.xyz + triangle.v1.xyz + triangle.v2.xyz) / 3.0;
+        let edgeA = triangle.v1.xyz - triangle.v0Area.xyz;
+        let edgeB = triangle.v2.xyz - triangle.v0Area.xyz;
+        let normal = normalize(cross(edgeA, edgeB));
+        let delta = world - centroid;
+        let distanceSquared = max(dot(delta, delta), uniforms.settings.x);
+        let direction = delta * inverseSqrt(distanceSquared);
+        let facing = select(max(dot(normal, direction), 0.0), abs(dot(normal, direction)), triangle.radiance.w < 0.0);
+        let intensity = abs(triangle.radiance.w);
+        let rangeWeight = max(0.0, 1.0 - sqrt(distanceSquared) / max(uniforms.settings.y, 0.0001));
+        result += triangle.radiance.rgb * intensity * triangle.v0Area.w * facing * rangeWeight / distanceSquared;
+    }
+    result = min(result * uniforms.settings.z, vec3<f32>(uniforms.settings.w));
+    textureStore(outputVolume, vec3<i32>(invocation), vec4<f32>(result, 1.0));
+}`;
+
+class RadianceCascadeGI {
+    constructor(deviceOrRenderer, options = {}) {
+        this.device = deviceOrRenderer && deviceOrRenderer.device ? deviceOrRenderer.device : deviceOrRenderer;
+        if (!this.device) throw new Error("RadianceCascadeGI requires a WebGPU device or renderer");
+        this.cascadeCount = Math.max(1, Math.min(4, options.cascadeCount || 3));
+        this.resolution = Math.max(4, Math.min(64, options.resolution || 16));
+        this.baseExtent = Math.max(0.01, options.baseExtent || 8);
+        this.extentScale = Math.max(1.25, options.extentScale || 4);
+        this.maxTriangles = Math.max(1, options.maxTriangles || 256);
+        this.intensity = options.intensity === undefined ? 1 : options.intensity;
+        this.maxRadiance = options.maxRadiance || 65504;
+        this.minimumDistanceSquared = options.minimumDistanceSquared || 0.01;
+        this.updateInterval = Math.max(1, options.updateInterval || 1);
+        this.center = [0, 0, 0]; this.triangleCount = 0; this.triangleData = null; this.pipeline = null; this.disposed = false;
+        const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
+        this.triangleBuffer = this.device.createBuffer({ size: this.maxTriangles * 64, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) });
+        this.uniformBuffers = Array.from({ length: this.cascadeCount }, () => this.device.createBuffer({ size: 48, usage: (B.UNIFORM || 64) | (B.COPY_DST || 8) }));
+        this.textures = []; this.views = []; this.bindGroups = [];
+        this.stats = { calls: 0, frames: 0, skipped: 0, cascades: this.cascadeCount, resolution: this.resolution, triangles: 0, voxelsUpdated: 0, uploads: 0, uploadedBytes: 0 };
+        this.createTextures();
+    }
+    assertAlive() { if (this.disposed) throw new Error("RadianceCascadeGI has been disposed"); }
+    createTextures() {
+        const T = typeof GPUTextureUsage !== "undefined" ? GPUTextureUsage : {};
+        for (const texture of this.textures) if (texture && texture.destroy) texture.destroy();
+        this.textures = []; this.views = [];
+        for (let cascade = 0; cascade < this.cascadeCount; cascade++) { const texture = this.device.createTexture({ size: [this.resolution, this.resolution, this.resolution], dimension: "3d", format: "rgba16float", usage: (T.STORAGE_BINDING || 8) | (T.TEXTURE_BINDING || 4) | (T.COPY_SRC || 1) }); this.textures.push(texture); this.views.push(texture.createView({ dimension: "3d" })); }
+        this.bindGroups = [];
+    }
+    configure(center) {
+        this.assertAlive(); const source = center && center.x !== undefined ? [center.x, center.y, center.z] : center || [0, 0, 0], cell = this.baseExtent * 2 / this.resolution;
+        this.center = source.map(value => Math.round(Number(value || 0) / cell) * cell); return this;
+    }
+    uploadEmissiveMeshes(meshes) {
+        this.assertAlive(); const records = [];
+        for (const mesh of meshes || []) {
+            const positions = mesh.positions || mesh.position || (mesh.geometry && mesh.geometry.positions), indices = mesh.indices || (mesh.geometry && mesh.geometry.indices), colorValue = mesh.emissive || mesh.color || [1, 1, 1], color = colorValue.r !== undefined ? [colorValue.r, colorValue.g, colorValue.b] : colorValue, intensity = (mesh.intensity === undefined ? 1 : mesh.intensity) * (mesh.twoSided === false ? 1 : -1);
+            if (!positions || !indices) continue;
+            for (let triangle = 0; triangle + 2 < indices.length && records.length < this.maxTriangles; triangle += 3) {
+                const vertices = [indices[triangle], indices[triangle + 1], indices[triangle + 2]].map(index => [positions[index*3], positions[index*3+1], positions[index*3+2]]);
+                const ax=vertices[1][0]-vertices[0][0],ay=vertices[1][1]-vertices[0][1],az=vertices[1][2]-vertices[0][2],bx=vertices[2][0]-vertices[0][0],by=vertices[2][1]-vertices[0][1],bz=vertices[2][2]-vertices[0][2],cx=ay*bz-az*by,cy=az*bx-ax*bz,cz=ax*by-ay*bx,area=Math.hypot(cx,cy,cz)*0.5;
+                if (area > 0) records.push({ vertices, area, color, intensity });
+            }
+        }
+        const data = new Float32Array(Math.max(16, records.length * 16));
+        for (let index=0;index<records.length;index++){const record=records[index],offset=index*16;data.set(record.vertices[0],offset);data[offset+3]=record.area;data.set(record.vertices[1],offset+4);data.set(record.vertices[2],offset+8);data.set(record.color,offset+12);data[offset+15]=record.intensity;}
+        this.triangleCount=records.length;this.triangleData=data;if(records.length)this.device.queue.writeBuffer(this.triangleBuffer,0,data.subarray(0,records.length*16));this.stats.triangles=records.length;this.stats.uploads++;this.stats.uploadedBytes+=records.length*64;return this;
+    }
+    ensurePipeline() { if (!this.pipeline) this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:radianceCascadeInjectWGSL}),entryPoint:"main"}}); }
+    extent(cascade) { return this.baseExtent * Math.pow(this.extentScale, cascade); }
+    encode(encoder) {
+        this.assertAlive(); this.stats.calls++; if ((this.stats.calls - 1) % Math.max(1, this.updateInterval | 0) !== 0) { this.stats.skipped++; return this; } this.ensurePipeline();
+        for(let cascade=0;cascade<this.cascadeCount;cascade++){const extent=this.extent(cascade),data=new ArrayBuffer(48),f=new Float32Array(data),u=new Uint32Array(data);f[0]=this.center[0];f[1]=this.center[1];f[2]=this.center[2];f[3]=extent;f[4]=this.minimumDistanceSquared;f[5]=extent*2;f[6]=this.intensity;f[7]=this.maxRadiance;u[8]=this.resolution;u[9]=this.triangleCount;u[10]=cascade;this.device.queue.writeBuffer(this.uniformBuffers[cascade],0,data);if(!this.bindGroups[cascade])this.bindGroups[cascade]=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffers[cascade]}},{binding:1,resource:{buffer:this.triangleBuffer}},{binding:2,resource:this.views[cascade]}]});const pass=encoder.beginComputePass({label:`Radiance cascade ${cascade}`});pass.setPipeline(this.pipeline);pass.setBindGroup(0,this.bindGroups[cascade]);pass.dispatchWorkgroups(Math.ceil(this.resolution/4),Math.ceil(this.resolution/4),Math.ceil(this.resolution/4));pass.end();}
+        this.stats.frames++;this.stats.voxelsUpdated+=this.cascadeCount*this.resolution*this.resolution*this.resolution;return this;
+    }
+    execute(){const encoder=this.device.createCommandEncoder({label:"Radiance cascades"});this.encode(encoder);this.device.queue.submit([encoder.finish()]);return this;}
+    sampleWGSL(group=0,firstBinding=0,name="sampleRadianceCascade") {
+        const declarations=this.views.map((_,index)=>`@group(${group}) @binding(${firstBinding+index}) var radianceCascade${index}: texture_3d<f32>;`).join(" ");
+        const branches=this.views.map((_,index)=>`if (distanceToCenter <= ${this.extent(index).toFixed(8)}) { let uvw = (world - vec3<f32>(${this.center.join(",")})) / ${(this.extent(index)*2).toFixed(8)} + 0.5; return textureSampleLevel(radianceCascade${index}, radianceCascadeSampler, clamp(uvw, vec3<f32>(0.0), vec3<f32>(1.0)), 0.0).rgb; }`).join(" ");
+        return `${declarations} @group(${group}) @binding(${firstBinding+this.cascadeCount}) var radianceCascadeSampler: sampler; fn ${name}(world: vec3<f32>) -> vec3<f32> { let distanceToCenter = length(world - vec3<f32>(${this.center.join(",")})); ${branches} return vec3<f32>(0.0); }`;
+    }
+    screenWGSL() { const declarations=this.views.map((_,index)=>`@group(0) @binding(${2+index}) var cascade${index}: texture_3d<f32>;`).join(" "), branches=this.views.map((_,index)=>`if(distanceToCenter<=uniforms.extents[${index}]){let uvw=(world-uniforms.center.xyz)/(uniforms.extents[${index}]*2.0)+0.5;radiance=textureSampleLevel(cascade${index},linearSampler,clamp(uvw,vec3<f32>(0.0),vec3<f32>(1.0)),0.0).rgb;break;}`).join(" "); return `struct ScreenUniforms { inverseViewProjection: mat4x4<f32>, center: vec4<f32>, extents: vec4<f32>, dimensions: vec4<u32> }; @group(0) @binding(0) var<uniform> uniforms: ScreenUniforms; @group(0) @binding(1) var depthTexture: texture_depth_2d; ${declarations} @group(0) @binding(${2+this.cascadeCount}) var linearSampler: sampler; @group(0) @binding(${3+this.cascadeCount}) var outputTexture: texture_storage_2d<rgba16float,write>; @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) id: vec3<u32>){if(id.x>=uniforms.dimensions.x||id.y>=uniforms.dimensions.y){return;}let depth=textureLoad(depthTexture,vec2<i32>(id.xy),0);if(depth>=0.999999){textureStore(outputTexture,vec2<i32>(id.xy),vec4<f32>(0.0));return;}let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(uniforms.dimensions.xy);let clip=vec4<f32>(uv.x*2.0-1.0,1.0-uv.y*2.0,depth,1.0);let projected=uniforms.inverseViewProjection*clip;let world=projected.xyz/projected.w;let distanceToCenter=length(world-uniforms.center.xyz);var radiance=vec3<f32>(0.0);loop{${branches}break;}textureStore(outputTexture,vec2<i32>(id.xy),vec4<f32>(radiance,1.0));}`; }
+    resizeScreen(width,height){width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.screenTexture&&this.screenWidth===width&&this.screenHeight===height)return this;if(this.screenTexture)this.screenTexture.destroy();const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{};this.screenTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:(T.STORAGE_BINDING||8)|(T.TEXTURE_BINDING||4)|(T.COPY_SRC||1)});this.screenView=this.screenTexture.createView();this.screenWidth=width;this.screenHeight=height;return this;}
+    encodeScreen(encoder,inputs,camera,options={}){this.assertAlive();if(!inputs.depthView)throw new Error("RadianceCascadeGI screen resolve requires depthView");this.resizeScreen(options.width||inputs.width,options.height||inputs.height);if(!this.screenPipeline){this.screenPipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:this.screenWGSL()}),entryPoint:"main"}});this.screenUniform=this.device.createBuffer({size:112,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.screenSampler=this.device.createSampler({magFilter:"linear",minFilter:"linear"});}const inverse=(new Matrix4).multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(),data=new ArrayBuffer(112),f=new Float32Array(data),u=new Uint32Array(data);f.set(inverse.elements,0);f.set([...this.center,0],16);for(let index=0;index<this.cascadeCount;index++)f[20+index]=this.extent(index);u[24]=this.screenWidth;u[25]=this.screenHeight;this.device.queue.writeBuffer(this.screenUniform,0,data);const entries=[{binding:0,resource:{buffer:this.screenUniform}},{binding:1,resource:inputs.depthView},...this.views.map((view,index)=>({binding:2+index,resource:view})),{binding:2+this.cascadeCount,resource:this.screenSampler},{binding:3+this.cascadeCount,resource:this.screenView}],bind=this.device.createBindGroup({layout:this.screenPipeline.getBindGroupLayout(0),entries}),pass=encoder.beginComputePass({label:"radiance cascade screen fallback"});pass.setPipeline(this.screenPipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.screenWidth/8),Math.ceil(this.screenHeight/8));pass.end();this.stats.screenResolves=(this.stats.screenResolves||0)+1;return this;}
+    bindings(){return{cascades:this.views,textures:this.textures,center:[...this.center],extents:Array.from({length:this.cascadeCount},(_,index)=>this.extent(index)),diffuseFallbackView:this.screenView,diffuseFallbackTexture:this.screenTexture};}
+    report(){return{center:[...this.center],cascadeCount:this.cascadeCount,resolution:this.resolution,screenWidth:this.screenWidth||0,screenHeight:this.screenHeight||0,extents:Array.from({length:this.cascadeCount},(_,index)=>this.extent(index)),stats:{...this.stats},limitations:{directionality:"Current cascades store diffuse scalar RGB radiance. Directional lobes and propagation are future extensions."}};}
+    dispose(){if(this.disposed)return this;this.disposed=true;for(const buffer of [this.triangleBuffer,...this.uniformBuffers])if(buffer&&buffer.destroy)buffer.destroy();for(const texture of [...this.textures,this.screenTexture])if(texture&&texture.destroy)texture.destroy();if(this.screenUniform&&this.screenUniform.destroy)this.screenUniform.destroy();this.pipeline=this.screenPipeline=this.screenView=null;this.bindGroups=[];return this;}
+}
+
+
+const sparseVoxelReflectionWGSL = `
+struct Uniforms { inverseViewProjection: mat4x4<f32>, camera: vec4<f32>, boundsMin: vec4<f32>, boundsMax: vec4<f32>, dimensions: vec4<u32>, settings: vec4<f32> };
+struct Node { children0: vec4<u32>, children1: vec4<u32>, color: vec4<f32> };
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(0) @binding(1) var<storage, read> nodes: array<Node>;
+@group(0) @binding(2) var depthTexture: texture_depth_2d;
+@group(0) @binding(3) var normalRoughness: texture_2d<f32>;
+@group(0) @binding(4) var outputTexture: texture_storage_2d<rgba16float, write>;
+fn child(node: Node, index: u32) -> u32 { if (index < 4u) { return node.children0[index]; } return node.children1[index - 4u]; }
+fn worldPosition(pixel: vec2<u32>, depth: f32) -> vec3<f32> { let uv=(vec2<f32>(pixel)+0.5)/vec2<f32>(uniforms.dimensions.xy); let clip=vec4<f32>(uv.x*2.0-1.0,1.0-uv.y*2.0,depth,1.0); let world=uniforms.inverseViewProjection*clip; return world.xyz/world.w; }
+fn sampleTree(world: vec3<f32>) -> vec4<f32> { let size=uniforms.boundsMax.xyz-uniforms.boundsMin.xyz; var local=(world-uniforms.boundsMin.xyz)/size; if(any(local<vec3<f32>(0.0))||any(local>=vec3<f32>(1.0))){return vec4<f32>(0.0);} var index=0u; for(var level=0u;level<12u;level++){if(level>=uniforms.dimensions.z){break;} let octant=select(0u,1u,local.x>=0.5)+select(0u,2u,local.y>=0.5)+select(0u,4u,local.z>=0.5); let next=child(nodes[index],octant); if(next==0xffffffffu){return vec4<f32>(0.0);} index=next; local=fract(local*2.0);} return nodes[index].color; }
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){ if(id.x>=uniforms.dimensions.x||id.y>=uniforms.dimensions.y){return;} let pixel=id.xy;let depth=textureLoad(depthTexture,vec2<i32>(pixel),0);if(depth>=0.999999){textureStore(outputTexture,vec2<i32>(pixel),vec4<f32>(0.0));return;}let material=textureLoad(normalRoughness,vec2<i32>(pixel),0);let normal=normalize(material.xyz*2.0-1.0);let world=worldPosition(pixel,depth);let direction=reflect(normalize(world-uniforms.camera.xyz),normal);var distance=uniforms.settings.x;var result=vec4<f32>(0.0);for(var step=0u;step<96u;step++){if(step>=uniforms.dimensions.w){break;}let sample=sampleTree(world+normal*0.01+direction*distance);if(sample.a>0.0){result=vec4<f32>(sample.rgb,sample.a*(1.0-material.w));break;}distance+=uniforms.settings.x*(1.0+f32(step)*uniforms.settings.y);}textureStore(outputTexture,vec2<i32>(pixel),result);}`;
+
+class SparseVoxelOctreeReflections {
+  constructor(deviceOrRenderer, options={}) { this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("SparseVoxelOctreeReflections requires a WebGPU device or renderer");this.maxNodes=options.maxNodes||65536;this.maxSteps=Math.min(96,options.maxSteps||48);this.stepSize=options.stepSize||0.1;this.stepGrowth=options.stepGrowth===undefined?.05:options.stepGrowth;this.boundsMin=[-1,-1,-1];this.boundsMax=[1,1,1];this.levels=1;this.nodeCount=1;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:144,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.nodeBuffer=this.device.createBuffer({size:this.maxNodes*48,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.stats={uploads:0,uploadedBytes:0,nodes:1,voxels:0,frames:0,pixels:0,maxSteps:this.maxSteps}; }
+  build(voxels, options={}) { this.assertAlive();this.levels=Math.max(1,Math.min(12,options.levels||6));this.boundsMin=[...(options.boundsMin||[-1,-1,-1])];this.boundsMax=[...(options.boundsMax||[1,1,1])];const root={children:new Map(),color:[0,0,0,0]};let accepted=0;for(const voxel of voxels||[]){let x=Math.max(0,Math.min((1<<this.levels)-1,voxel.x|0)),y=Math.max(0,Math.min((1<<this.levels)-1,voxel.y|0)),z=Math.max(0,Math.min((1<<this.levels)-1,voxel.z|0)),node=root;for(let level=this.levels-1;level>=0;level--){const octant=((x>>level)&1)|(((y>>level)&1)<<1)|(((z>>level)&1)<<2);if(!node.children.has(octant))node.children.set(octant,{children:new Map(),color:[0,0,0,0]});node=node.children.get(octant);}const c=voxel.color||[1,1,1,1];node.color=[c[0]||0,c[1]||0,c[2]||0,c[3]===undefined?1:c[3]];accepted++;}const nodes=[];const flatten=node=>{if(nodes.length>=this.maxNodes)throw new Error("Sparse voxel octree exceeds maxNodes");const index=nodes.length;nodes.push({node,children:new Uint32Array(8).fill(0xffffffff)});for(const [octant,childNode] of node.children){const childIndex=flatten(childNode);nodes[index].children[octant]=childIndex;}return index;};flatten(root);const data=new ArrayBuffer(Math.max(48,nodes.length*48)),u=new Uint32Array(data),f=new Float32Array(data);nodes.forEach((entry,index)=>{u.set(entry.children,index*12);f.set(entry.node.color,index*12+8);});this.device.queue.writeBuffer(this.nodeBuffer,0,data,0,nodes.length*48);this.nodeCount=nodes.length;this.stats.nodes=nodes.length;this.stats.voxels=accepted;this.stats.uploads++;this.stats.uploadedBytes+=nodes.length*48;return this; }
+  resize(width,height){width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.outputTexture&&width===this.width&&height===this.height)return this;if(this.outputTexture)this.outputTexture.destroy();this.outputTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC});this.outputView=this.outputTexture.createView();this.width=width;this.height=height;return this;}
+  ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:sparseVoxelReflectionWGSL}),entryPoint:"main"}});}
+  encode(encoder,inputs,camera,options={}){this.assertAlive();if(!inputs.depthView||!inputs.normalRoughnessView)throw new Error("SparseVoxelOctreeReflections requires depth and normal-roughness views");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const inverse=(new Matrix4).multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).invert(),data=new ArrayBuffer(144),f=new Float32Array(data),u=new Uint32Array(data);f.set(inverse.elements,0);f.set([camera.position.x,camera.position.y,camera.position.z,0],16);f.set([...this.boundsMin,0],20);f.set([...this.boundsMax,0],24);u[28]=this.width;u[29]=this.height;u[30]=this.levels;u[31]=this.maxSteps;f[32]=this.stepSize;f[33]=this.stepGrowth;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:{buffer:this.nodeBuffer}},{binding:2,resource:inputs.depthView},{binding:3,resource:inputs.normalRoughnessView},{binding:4,resource:this.outputView}]});const pass=encoder.beginComputePass({label:"sparse voxel octree reflection fallback"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;return this;}
+  execute(inputs,camera,options){const encoder=this.device.createCommandEncoder({label:"SVO reflections"});this.encode(encoder,inputs,camera,options);this.device.queue.submit([encoder.finish()]);return this;}
+  bindings(){return{reflectionView:this.outputView,reflectionTexture:this.outputTexture,nodeBuffer:this.nodeBuffer};} report(){return{width:this.width,height:this.height,levels:this.levels,boundsMin:[...this.boundsMin],boundsMax:[...this.boundsMax],stats:{...this.stats},limitations:{representation:"CPU-built flattened sparse voxel octree with fixed-step GPU traversal. Dynamic incremental voxelization and cone tracing are not implemented."}};} assertAlive(){if(this.disposed)throw new Error("SparseVoxelOctreeReflections has been disposed");} dispose(){if(this.disposed)return this;this.disposed=true;for(const resource of [this.uniformBuffer,this.nodeBuffer,this.outputTexture])if(resource&&resource.destroy)resource.destroy();this.pipeline=this.outputView=null;return this;}
+}
+
+class LayeredPhysicalMaterialTable {
+  constructor(deviceOrRenderer, options={}) { this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("LayeredPhysicalMaterialTable requires a WebGPU device or renderer");this.maxMaterials=options.maxMaterials||256;this.maxLayers=Math.max(1,Math.min(4,options.maxLayers||4));this.stride=this.maxLayers*64;this.buffer=this.device.createBuffer({size:this.maxMaterials*this.stride,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.countBuffer=this.device.createBuffer({size:Math.ceil(this.maxMaterials/4)*16,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.materials=[];this.disposed=false;this.stats={materials:0,layers:0,uploads:0,uploadedBytes:0}; }
+  setMaterials(materials){this.assertAlive();this.materials=(materials||[]).slice(0,this.maxMaterials);const data=new Float32Array(this.maxMaterials*this.maxLayers*16),counts=new Uint32Array(Math.ceil(this.maxMaterials/4)*4);let total=0;this.materials.forEach((material,index)=>{const layers=(material.layers&&material.layers.length?material.layers:[material]).slice(0,this.maxLayers);counts[index]=layers.length;let weightSum=layers.reduce((sum,layer)=>sum+(layer.weight===undefined?1:Math.max(0,layer.weight)),0)||1;layers.forEach((layer,layerIndex)=>{const o=(index*this.maxLayers+layerIndex)*16,c=layer.baseColor||layer.color||[1,1,1],color=c.r!==undefined?[c.r,c.g,c.b]:c;data[o]=color[0]===undefined?1:color[0];data[o+1]=color[1]===undefined?1:color[1];data[o+2]=color[2]===undefined?1:color[2];data[o+3]=(layer.weight===undefined?1:Math.max(0,layer.weight))/weightSum;data[o+4]=layer.roughness===undefined?.5:layer.roughness;data[o+5]=layer.metalness||0;data[o+6]=layer.transmission||0;data[o+7]=layer.ior||1.5;data[o+8]=layer.clearcoat||0;data[o+9]=layer.clearcoatRoughness===undefined?.1:layer.clearcoatRoughness;data[o+10]=layer.sheen||0;data[o+11]=layer.iridescence||0;data[o+12]=layer.anisotropy||0;data[o+13]=layer.opacity===undefined?1:layer.opacity;data[o+14]=layer.emissiveIntensity||0;data[o+15]=0;total++;});});this.device.queue.writeBuffer(this.buffer,0,data);this.device.queue.writeBuffer(this.countBuffer,0,counts);this.stats.materials=this.materials.length;this.stats.layers=total;this.stats.uploads++;this.stats.uploadedBytes+=data.byteLength+counts.byteLength;return this;}
+  wgsl(group=0,firstBinding=0,name="resolveLayeredPhysicalMaterial"){return `struct PhysicalLayer { baseColorWeight: vec4<f32>, surface: vec4<f32>, coating: vec4<f32>, extra: vec4<f32> }; struct ResolvedPhysicalMaterial { baseColor: vec3<f32>, roughness: f32, metalness: f32, transmission: f32, ior: f32, clearcoat: f32, clearcoatRoughness: f32, sheen: f32, iridescence: f32, anisotropy: f32, opacity: f32, emissiveIntensity: f32 }; @group(${group}) @binding(${firstBinding}) var<storage, read> physicalLayers: array<PhysicalLayer>; @group(${group}) @binding(${firstBinding+1}) var<storage, read> physicalLayerCounts: array<u32>; fn ${name}(materialIndex: u32) -> ResolvedPhysicalMaterial { var result=ResolvedPhysicalMaterial(vec3<f32>(0.0),0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0); let count=min(physicalLayerCounts[materialIndex],${this.maxLayers}u); for(var layerIndex=0u;layerIndex<${this.maxLayers}u;layerIndex++){if(layerIndex>=count){break;}let layer=physicalLayers[materialIndex*${this.maxLayers}u+layerIndex];let w=layer.baseColorWeight.w;result.baseColor+=layer.baseColorWeight.rgb*w;result.roughness+=layer.surface.x*w;result.metalness+=layer.surface.y*w;result.transmission+=layer.surface.z*w;result.ior+=layer.surface.w*w;result.clearcoat+=layer.coating.x*w;result.clearcoatRoughness+=layer.coating.y*w;result.sheen+=layer.coating.z*w;result.iridescence+=layer.coating.w*w;result.anisotropy+=layer.extra.x*w;result.opacity+=layer.extra.y*w;result.emissiveIntensity+=layer.extra.z*w;}return result;}`;}
+  bindings(){return{layers:{buffer:this.buffer},counts:{buffer:this.countBuffer},maxLayers:this.maxLayers};}report(){return{maxMaterials:this.maxMaterials,maxLayers:this.maxLayers,stats:{...this.stats},limitations:{layering:"Properties are normalized weighted blends. Thin-film spectral interference, normal-layer compositing, and energy compensation remain renderer integrations."}};}assertAlive(){if(this.disposed)throw new Error("LayeredPhysicalMaterialTable has been disposed");}dispose(){if(this.disposed)return this;this.disposed=true;this.buffer.destroy();this.countBuffer.destroy();return this;}
+}
 
 class TextureHandleHeap {
     constructor(options) {
@@ -21229,6 +22092,49 @@ class VirtualShadowMap {
 }
 
 
+const opticalFlowWGSL = `
+struct Parameters { dimensions: vec4<u32>, settings: vec4<f32> };
+@group(0) @binding(0) var<uniform> parameters: Parameters;
+@group(0) @binding(1) var previousColor: texture_2d<f32>;
+@group(0) @binding(2) var currentColor: texture_2d<f32>;
+@group(0) @binding(3) var outputFlow: texture_storage_2d<rgba16float,write>;
+fn luminance(value: vec3<f32>) -> f32 { return dot(value,vec3<f32>(0.2126,0.7152,0.0722)); }
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){
+ if(id.x>=parameters.dimensions.x||id.y>=parameters.dimensions.y){return;} let pixel=vec2<i32>(id.xy);let size=vec2<i32>(parameters.dimensions.xy);let radius=i32(parameters.dimensions.z);var bestError=1e20;var secondError=1e20;var best=vec2<i32>(0);let current=luminance(textureLoad(currentColor,pixel,0).rgb);
+ for(var y=-4;y<=4;y++){if(abs(y)>radius){continue;}for(var x=-4;x<=4;x++){if(abs(x)>radius){continue;}let offset=vec2<i32>(x,y);var error=0.0;for(var py=-1;py<=1;py++){for(var px=-1;px<=1;px++){let local=vec2<i32>(px,py);let a=luminance(textureLoad(currentColor,clamp(pixel+local,vec2<i32>(0),size-1),0).rgb);let b=luminance(textureLoad(previousColor,clamp(pixel+offset+local,vec2<i32>(0),size-1),0).rgb);error+=abs(a-b);}}if(error<bestError){secondError=bestError;bestError=error;best=offset;}else if(error<secondError){secondError=error;}}}
+ let normalizedError=bestError/9.0;let uniqueness=clamp((secondError-bestError)/max(secondError,0.0001),0.0,1.0);let confidence=exp(-normalizedError*parameters.settings.x)*uniqueness;let flow=vec2<f32>(best)/vec2<f32>(parameters.dimensions.xy);let staticDifference=abs(current-luminance(textureLoad(previousColor,pixel,0).rgb));textureStore(outputFlow,pixel,vec4<f32>(flow,confidence,staticDifference));}`;
+
+const frameInterpolationWGSL = `
+struct Parameters { dimensions: vec4<u32>, settings: vec4<f32> };
+@group(0) @binding(0) var<uniform> parameters: Parameters;
+@group(0) @binding(1) var previousColor: texture_2d<f32>;
+@group(0) @binding(2) var currentColor: texture_2d<f32>;
+@group(0) @binding(3) var flowTexture: texture_2d<f32>;
+@group(0) @binding(4) var reactiveTexture: texture_2d<f32>;
+@group(0) @binding(5) var linearSampler: sampler;
+@group(0) @binding(6) var outputColor: texture_storage_2d<rgba16float,write>;
+@group(0) @binding(7) var artifactMap: texture_storage_2d<rgba16float,write>;
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>){if(id.x>=parameters.dimensions.x||id.y>=parameters.dimensions.y){return;}let uv=(vec2<f32>(id.xy)+0.5)/vec2<f32>(parameters.dimensions.xy);let flow=textureLoad(flowTexture,vec2<i32>(id.xy),0);let reactive=textureSampleLevel(reactiveTexture,linearSampler,uv,0.0).r;let t=parameters.settings.x;let previousUv=clamp(uv+flow.xy*t,vec2<f32>(0.0),vec2<f32>(1.0));let currentUv=clamp(uv-flow.xy*(1.0-t),vec2<f32>(0.0),vec2<f32>(1.0));let previous=textureSampleLevel(previousColor,linearSampler,previousUv,0.0).rgb;let current=textureSampleLevel(currentColor,linearSampler,currentUv,0.0).rgb;let rejected=flow.z<parameters.settings.y||flow.w>parameters.settings.z||reactive>parameters.settings.w;let synthesized=mix(previous,current,t);let nearest=select(previous,current,t>=0.5);let result=select(synthesized,nearest,rejected);textureStore(outputColor,vec2<i32>(id.xy),vec4<f32>(result,1.0));textureStore(artifactMap,vec2<i32>(id.xy),vec4<f32>(flow.z,flow.w,reactive,select(0.0,1.0,rejected)));}`;
+
+class GPUOpticalFlowEstimator {
+ constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUOpticalFlowEstimator requires a WebGPU device or renderer");this.searchRadius=Math.max(1,Math.min(4,options.searchRadius||2));this.errorScale=options.errorScale||8;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.stats={frames:0,pixels:0,candidateComparisons:0,resizes:0};}
+ assertAlive(){if(this.disposed)throw new Error("GPUOpticalFlowEstimator has been disposed");}
+ resize(width,height){this.assertAlive();width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.flowTexture&&width===this.width&&height===this.height)return this;if(this.flowTexture)this.flowTexture.destroy();this.flowTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC});this.flowView=this.flowTexture.createView();this.width=width;this.height=height;this.stats.resizes++;return this;}
+ ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:opticalFlowWGSL}),entryPoint:"main"}});}
+ encode(encoder,inputs,options={}){this.assertAlive();if(!inputs.previousColorView||!inputs.currentColorView)throw new Error("GPUOpticalFlowEstimator requires previousColorView and currentColorView");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const data=new ArrayBuffer(32),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.width;u[1]=this.height;u[2]=this.searchRadius;f[4]=this.errorScale;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:inputs.previousColorView},{binding:2,resource:inputs.currentColorView},{binding:3,resource:this.flowView}]}),pass=encoder.beginComputePass({label:"optical flow estimation"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;this.stats.candidateComparisons=this.stats.pixels*Math.pow(this.searchRadius*2+1,2)*9;return this;}
+ execute(inputs,options){const encoder=this.device.createCommandEncoder({label:"optical flow"});this.encode(encoder,inputs,options);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{flow:this.flowView,flowTexture:this.flowTexture};}report(){return{width:this.width,height:this.height,searchRadius:this.searchRadius,stats:{...this.stats},limitations:{flow:"Local luminance block matching with a bounded search radius. This is not neural optical flow and does not infer motion beyond the search window."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const r of [this.uniformBuffer,this.flowTexture])if(r&&r.destroy)r.destroy();this.pipeline=this.flowView=null;return this;}
+}
+
+class ArtifactGatedFrameInterpolator {
+ constructor(deviceOrRenderer,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("ArtifactGatedFrameInterpolator requires a WebGPU device or renderer");this.confidenceThreshold=options.confidenceThreshold===undefined?.15:options.confidenceThreshold;this.differenceThreshold=options.differenceThreshold===undefined?.35:options.differenceThreshold;this.reactiveThreshold=options.reactiveThreshold===undefined?.5:options.reactiveThreshold;this.width=0;this.height=0;this.pipeline=null;this.disposed=false;this.uniformBuffer=this.device.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});this.sampler=this.device.createSampler({magFilter:"linear",minFilter:"linear"});this.fallbackReactive=this.device.createTexture({size:[1,1],format:"r8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});this.device.queue.writeTexture({texture:this.fallbackReactive},new Uint8Array([0]),{bytesPerRow:1},[1,1]);this.stats={frames:0,pixels:0,resizes:0,artifactGating:true};}
+ assertAlive(){if(this.disposed)throw new Error("ArtifactGatedFrameInterpolator has been disposed");}resize(width,height){this.assertAlive();width=Math.max(1,width|0);height=Math.max(1,height|0);if(this.outputTexture&&width===this.width&&height===this.height)return this;for(const r of [this.outputTexture,this.artifactTexture])if(r)r.destroy();const usage=GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_SRC;this.outputTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage});this.artifactTexture=this.device.createTexture({size:[width,height],format:"rgba16float",usage});this.outputView=this.outputTexture.createView();this.artifactView=this.artifactTexture.createView();this.width=width;this.height=height;this.stats.resizes++;return this;}ensurePipeline(){if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:frameInterpolationWGSL}),entryPoint:"main"}});}
+ encode(encoder,inputs,options={}){this.assertAlive();if(!inputs.previousColorView||!inputs.currentColorView||!inputs.flowView)throw new Error("ArtifactGatedFrameInterpolator requires previous, current, and flow views");this.resize(options.width||inputs.width,options.height||inputs.height);this.ensurePipeline();const t=Math.max(0,Math.min(1,options.interpolation===undefined?.5:options.interpolation)),data=new ArrayBuffer(32),u=new Uint32Array(data),f=new Float32Array(data);u[0]=this.width;u[1]=this.height;f[4]=t;f[5]=this.confidenceThreshold;f[6]=this.differenceThreshold;f[7]=this.reactiveThreshold;this.device.queue.writeBuffer(this.uniformBuffer,0,data);const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:inputs.previousColorView},{binding:2,resource:inputs.currentColorView},{binding:3,resource:inputs.flowView},{binding:4,resource:inputs.reactiveView||this.fallbackReactive.createView()},{binding:5,resource:this.sampler},{binding:6,resource:this.outputView},{binding:7,resource:this.artifactView}]}),pass=encoder.beginComputePass({label:"artifact-gated frame interpolation"});pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(Math.ceil(this.width/8),Math.ceil(this.height/8));pass.end();this.stats.frames++;this.stats.pixels=this.width*this.height;this.stats.interpolation=t;return this;}
+ execute(inputs,options){const encoder=this.device.createCommandEncoder({label:"frame interpolation"});this.encode(encoder,inputs,options);this.device.queue.submit([encoder.finish()]);return this;}bindings(){return{output:this.outputView,outputTexture:this.outputTexture,artifactMap:this.artifactView,artifactTexture:this.artifactTexture};}report(){return{width:this.width,height:this.height,thresholds:{confidence:this.confidenceThreshold,difference:this.differenceThreshold,reactive:this.reactiveThreshold},stats:{...this.stats},limitations:{synthesis:"Single backward-flow interpolation with conservative fallback to a source frame. Bidirectional flow, learned inpainting, and presentation pacing are not implemented."}};}dispose(){if(this.disposed)return this;this.disposed=true;for(const r of [this.uniformBuffer,this.fallbackReactive,this.outputTexture,this.artifactTexture])if(r&&r.destroy)r.destroy();this.pipeline=this.outputView=this.artifactView=null;return this;}
+}
+
+
 class HDRTexture extends Texture {
     constructor(zavaa, zavab) {
         super(null, zavab);
@@ -21328,6 +22234,81 @@ class VideoTexture extends Texture {
         if (this.video && this.video.pause) this.video.pause();
         return this;
     }
+}
+
+
+function channel(value) { value = Number(value) || 0; return Math.max(0, Math.min(255, value <= 1 ? Math.round(value * 255) : Math.round(value))); }
+function rgba(color) { return [ channel(color && (color.r !== undefined ? color.r : color[0])), channel(color && (color.g !== undefined ? color.g : color[1])), channel(color && (color.b !== undefined ? color.b : color[2])), channel(color && (color.a !== undefined ? color.a : color[3] === undefined ? 1 : color[3])) ]; }
+function coordinate(value, size, wrap) { value = Number(value) || 0; if (wrap) value = value - Math.floor(value); else value = Math.max(0, Math.min(1, value)); return value * (size - 1); }
+
+class UVTexturePainter {
+    constructor(width = 512, height = 512, options = {}) {
+        this.width = Math.max(1, width | 0); this.height = Math.max(1, height | 0);
+        this.data = new Uint8ClampedArray(this.width * this.height * 4);
+        this.mask = new Uint8Array(this.width * this.height);
+        this.wrap = options.wrap === true; this.flipY = options.flipY !== false;
+        this.background = rgba(options.background || [ 0, 0, 0, 0 ]);
+        this.clear(this.background, false);
+        this.stats = { dabs: 0, strokes: 0, triangles: 0, pixelsPainted: 0, inpaintIterations: 0, pixelsInpainted: 0 };
+    }
+    index(x, y) { return y * this.width + x; }
+    clear(color = this.background, covered = false) { const value = rgba(color); for (let i = 0; i < this.width * this.height; i++) { const offset = i * 4; this.data[offset] = value[0]; this.data[offset + 1] = value[1]; this.data[offset + 2] = value[2]; this.data[offset + 3] = value[3]; this.mask[i] = covered ? 255 : 0; } return this; }
+    setImage(data, mask) { if (!data || data.length !== this.data.length) throw new Error("UVTexturePainter image size does not match"); this.data.set(data); if (mask) { if (mask.length !== this.mask.length) throw new Error("UVTexturePainter mask size does not match"); this.mask.set(mask); } else for (let i = 0; i < this.mask.length; i++) this.mask[i] = this.data[i * 4 + 3] ? 255 : 0; return this; }
+    blendPixel(x, y, color, alpha = 1) {
+        if (this.wrap) { x = (x % this.width + this.width) % this.width; y = (y % this.height + this.height) % this.height; } else if (x < 0 || y < 0 || x >= this.width || y >= this.height) return false;
+        const index = this.index(x, y), offset = index * 4, sourceAlpha = Math.max(0, Math.min(1, alpha * color[3] / 255));
+        if (sourceAlpha <= 0) return false;
+        for (let channelIndex = 0; channelIndex < 3; channelIndex++) this.data[offset + channelIndex] = Math.round(this.data[offset + channelIndex] * (1 - sourceAlpha) + color[channelIndex] * sourceAlpha);
+        this.data[offset + 3] = Math.round(255 - (255 - this.data[offset + 3]) * (1 - sourceAlpha));
+        const wasEmpty = this.mask[index] === 0; this.mask[index] = Math.max(this.mask[index], Math.round(sourceAlpha * 255)); if (wasEmpty) this.stats.pixelsPainted++;
+        return true;
+    }
+    paintPoint(u, v, color, options = {}) {
+        const cx = coordinate(u, this.width, this.wrap), cy = coordinate(this.flipY ? 1 - v : v, this.height, this.wrap), radius = Math.max(.5, Number(options.radius) || 1), hardness = Math.max(0, Math.min(1, options.hardness === undefined ? .75 : Number(options.hardness))), value = rgba(color);
+        const minimumX = Math.floor(cx - radius), maximumX = Math.ceil(cx + radius), minimumY = Math.floor(cy - radius), maximumY = Math.ceil(cy + radius);
+        for (let y = minimumY; y <= maximumY; y++) for (let x = minimumX; x <= maximumX; x++) { const dx = x - cx, dy = y - cy, distance = Math.sqrt(dx * dx + dy * dy) / radius; if (distance > 1) continue; const falloff = distance <= hardness ? 1 : 1 - (distance - hardness) / Math.max(1e-6, 1 - hardness); this.blendPixel(x, y, value, falloff * (options.opacity === undefined ? 1 : options.opacity)); }
+        this.stats.dabs++; return this;
+    }
+    paintStroke(points, color, options = {}) {
+        if (!points || !points.length) return this;
+        const spacingPixels = Math.max(.25, Number(options.spacing) || Math.max(.5, (Number(options.radius) || 1) * .5));
+        this.paintPoint(points[0].u === undefined ? points[0][0] : points[0].u, points[0].v === undefined ? points[0][1] : points[0].v, color, options);
+        for (let pointIndex = 1; pointIndex < points.length; pointIndex++) { const a = points[pointIndex - 1], b = points[pointIndex], au = a.u === undefined ? a[0] : a.u, av = a.v === undefined ? a[1] : a.v, bu = b.u === undefined ? b[0] : b.u, bv = b.v === undefined ? b[1] : b.v, dx = (bu - au) * this.width, dy = (bv - av) * this.height, steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / spacingPixels)); for (let step = 1; step <= steps; step++) { const t = step / steps; this.paintPoint(au + (bu - au) * t, av + (bv - av) * t, color, options); } }
+        this.stats.strokes++; return this;
+    }
+    rasterizeTriangle(uv0, uv1, uv2, color0, color1 = color0, color2 = color0) {
+        const point = uv => [ coordinate(uv.x === undefined ? uv[0] : uv.x, this.width, this.wrap), coordinate(this.flipY ? 1 - (uv.y === undefined ? uv[1] : uv.y) : uv.y === undefined ? uv[1] : uv.y, this.height, this.wrap) ];
+        const a = point(uv0), b = point(uv1), c = point(uv2), ca = rgba(color0), cb = rgba(color1), cc = rgba(color2), denominator = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        if (Math.abs(denominator) < 1e-8) return this;
+        const minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))), maxX = Math.min(this.width - 1, Math.ceil(Math.max(a[0], b[0], c[0]))), minY = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))), maxY = Math.min(this.height - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+        for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) { const px = x + .5, py = y + .5, w0 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / denominator, w1 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / denominator, w2 = 1 - w0 - w1; if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue; const color = [ ca[0] * w0 + cb[0] * w1 + cc[0] * w2, ca[1] * w0 + cb[1] * w1 + cc[1] * w2, ca[2] * w0 + cb[2] * w1 + cc[2] * w2, ca[3] * w0 + cb[3] * w1 + cc[3] * w2 ]; this.blendPixel(x, y, color, 1); }
+        this.stats.triangles++; return this;
+    }
+    rasterizeGeometry(geometry, options = {}) {
+        const uv = geometry && geometry.attributes && geometry.attributes.uv, color = geometry && geometry.attributes && geometry.attributes.color, index = geometry && geometry.index;
+        if (!uv) throw new Error("UVTexturePainter.rasterizeGeometry requires a uv attribute");
+        const count = index ? index.length : uv.array.length / uv.itemSize, fallback = options.color || [ 1, 1, 1, 1 ];
+        const readUV = id => [ uv.array[id * uv.itemSize], uv.array[id * uv.itemSize + 1] ], readColor = id => color ? [ color.array[id * color.itemSize], color.array[id * color.itemSize + 1], color.array[id * color.itemSize + 2], color.itemSize > 3 ? color.array[id * color.itemSize + 3] : 1 ] : fallback;
+        for (let offset = 0; offset + 2 < count; offset += 3) { const ids = [ index ? index[offset] : offset, index ? index[offset + 1] : offset + 1, index ? index[offset + 2] : offset + 2 ]; this.rasterizeTriangle(readUV(ids[0]), readUV(ids[1]), readUV(ids[2]), readColor(ids[0]), readColor(ids[1]), readColor(ids[2])); }
+        return this;
+    }
+    inpaint(iterations = 8, options = {}) {
+        iterations = Math.max(0, iterations | 0); const diagonal = options.diagonal !== false, offsets = diagonal ? [ -1, 0, 1 ] : [ -1, 0, 1 ];
+        for (let iteration = 0; iteration < iterations; iteration++) {
+            const nextData = new Uint8ClampedArray(this.data), nextMask = new Uint8Array(this.mask); let changed = 0;
+            for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) { const index = this.index(x, y); if (this.mask[index] > 0) continue; const sums = [ 0, 0, 0, 0 ]; let samples = 0;
+                for (const oy of offsets) for (const ox of offsets) { if (ox === 0 && oy === 0 || !diagonal && ox !== 0 && oy !== 0) continue; let nx = x + ox, ny = y + oy; if (this.wrap) { nx = (nx + this.width) % this.width; ny = (ny + this.height) % this.height; } else if (nx < 0 || ny < 0 || nx >= this.width || ny >= this.height) continue; const neighbor = this.index(nx, ny); if (!this.mask[neighbor]) continue; const source = neighbor * 4; for (let channelIndex = 0; channelIndex < 4; channelIndex++) sums[channelIndex] += this.data[source + channelIndex]; samples++; }
+                if (samples) { const target = index * 4; for (let channelIndex = 0; channelIndex < 4; channelIndex++) nextData[target + channelIndex] = Math.round(sums[channelIndex] / samples); nextMask[index] = 255; changed++; }
+            }
+            this.data = nextData; this.mask = nextMask; this.stats.inpaintIterations++; this.stats.pixelsInpainted += changed; if (!changed) break;
+        }
+        return this;
+    }
+    dilate(iterations = 4, options) { return this.inpaint(iterations, options); }
+    sample(u, v, target = []) { const x = Math.round(coordinate(u, this.width, this.wrap)), y = Math.round(coordinate(this.flipY ? 1 - v : v, this.height, this.wrap)), offset = this.index(x, y) * 4; target[0] = this.data[offset]; target[1] = this.data[offset + 1]; target[2] = this.data[offset + 2]; target[3] = this.data[offset + 3]; return target; }
+    toTexture(options = {}) { return new DataTexture(this.data, this.width, this.height, Object.assign({ format: "rgba", type: "unsignedByte", colorSpace: options.colorSpace || "srgb", flipY: false, minFilter: options.minFilter || "linear", magFilter: options.magFilter || "linear", generateMipmaps: options.generateMipmaps !== false }, options)); }
+    snapshot() { return { width: this.width, height: this.height, data: new Uint8ClampedArray(this.data), mask: new Uint8Array(this.mask), stats: Object.assign({}, this.stats) }; }
+    report() { let covered = 0; for (const value of this.mask) if (value) covered++; return { width: this.width, height: this.height, coveredPixels: covered, coverage: covered / this.mask.length, stats: Object.assign({}, this.stats), limitations: "Neighbor diffusion and UV-space dilation baseline, not semantic or generative in-painting. UV seams and island barriers require authored masks or padding policy." }; }
 }
 
 
@@ -21763,7 +22744,7 @@ class VirtualTexture {
         var zavkc = this.pageSize * this.pageSize * this.bytesPerPixel;
         var zavkd = zavkb;
         if (!zavkd) return this;
-        if (zavkd instanceof ImageData) zavkd = new Uint8Array(zavkd.data.buffer ? zavkd.data.buffer.slice(zavkd.data.byteOffset, zavkd.data.byteOffset + zavkd.data.byteLength) : zavkd.data);
+        if (typeof ImageData !== "undefined" && zavkd instanceof ImageData) zavkd = new Uint8Array(zavkd.data.buffer ? zavkd.data.buffer.slice(zavkd.data.byteOffset, zavkd.data.byteOffset + zavkd.data.byteLength) : zavkd.data);
         if (zavkd.byteLength < zavkc) {
             var zavke = new Uint8Array(zavkc);
             zavke.set(new Uint8Array(zavkd.buffer || zavkd, zavkd.byteOffset || 0, Math.min(zavkd.byteLength || zavkd.length, zavkc)));
@@ -22080,6 +23061,135 @@ class VTStreamer {
         this.queued = {};
         return this;
     }
+}
+
+
+const gpuVirtualTextureFeedbackWGSL = `
+struct Requests { count: u32, ids: array<u32> };
+struct Feedback { words: array<atomic<u32>> };
+@group(0) @binding(0) var<storage, read> requests: Requests;
+@group(0) @binding(1) var<storage, read_write> feedback: Feedback;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) invocation: vec3<u32>) {
+    if (invocation.x >= requests.count) { return; }
+    let pageId = requests.ids[invocation.x];
+    atomicOr(&feedback.words[pageId >> 5u], 1u << (pageId & 31u));
+}`;
+
+class VirtualTexturePageCodec {
+    constructor(options = {}) { this.maxOutputBytes = Math.max(1024, options.maxOutputBytes || 64 * 1024 * 1024); }
+    bytes(value) { return value instanceof Uint8Array ? value : new Uint8Array(value.buffer || value, value.byteOffset || 0, value.byteLength === undefined ? value.length : value.byteLength); }
+    encode(value) {
+        const source = this.bytes(value), packets = [];
+        let offset = 0;
+        while (offset < source.length) {
+            let run = 1; while (offset + run < source.length && source[offset + run] === source[offset] && run < 128) run++;
+            if (run >= 3) { packets.push(Uint8Array.of(0x80 | (run - 1), source[offset])); offset += run; continue; }
+            const start = offset; offset += run;
+            while (offset < source.length && offset - start < 128) {
+                run = 1; while (offset + run < source.length && source[offset + run] === source[offset] && run < 128) run++;
+                if (run >= 3) break; offset += Math.min(run, 128 - (offset - start));
+            }
+            const length = offset - start, packet = new Uint8Array(1 + length); packet[0] = length - 1; packet.set(source.subarray(start, offset), 1); packets.push(packet);
+        }
+        let compressedLength = 0; for (const packet of packets) compressedLength += packet.length;
+        const compressed = compressedLength < source.length, output = new Uint8Array(9 + (compressed ? compressedLength : source.length));
+        output.set([70, 88, 84, 67], 0); output[4] = compressed ? 1 : 0; new DataView(output.buffer).setUint32(5, source.length, true);
+        if (compressed) { let cursor = 9; for (const packet of packets) { output.set(packet, cursor); cursor += packet.length; } } else output.set(source, 9);
+        return output;
+    }
+    decode(value) {
+        const source = this.bytes(value);
+        if (source.length < 9 || source[0] !== 70 || source[1] !== 88 || source[2] !== 84 || source[3] !== 67) throw new Error("Invalid virtual-texture page payload");
+        const length = new DataView(source.buffer, source.byteOffset, source.byteLength).getUint32(5, true);
+        if (length > this.maxOutputBytes) throw new Error("Virtual-texture page exceeds decode limit");
+        if (source[4] === 0) { if (source.length - 9 < length) throw new Error("Truncated virtual-texture page"); return source.slice(9, 9 + length); }
+        if (source[4] !== 1) throw new Error("Unsupported virtual-texture page codec");
+        const output = new Uint8Array(length); let input = 9, cursor = 0;
+        while (input < source.length && cursor < length) {
+            const control = source[input++], count = (control & 0x7f) + 1;
+            if (cursor + count > length) throw new Error("Invalid virtual-texture page run");
+            if (control & 0x80) { if (input >= source.length) throw new Error("Truncated virtual-texture page run"); output.fill(source[input++], cursor, cursor + count); }
+            else { if (input + count > source.length) throw new Error("Truncated virtual-texture page literal"); output.set(source.subarray(input, input + count), cursor); input += count; }
+            cursor += count;
+        }
+        if (cursor !== length) throw new Error("Truncated virtual-texture page output");
+        return output;
+    }
+}
+
+class GPUVirtualTextureResidency {
+    constructor(deviceOrRenderer, options = {}) {
+        this.renderer = deviceOrRenderer && deviceOrRenderer.device ? deviceOrRenderer : { device: deviceOrRenderer };
+        this.device = this.renderer.device;
+        if (!this.device) throw new Error("GPUVirtualTextureResidency requires a WebGPU device or renderer");
+        this.codec = options.codec || new VirtualTexturePageCodec(options);
+        this.virtualTexture = options.virtualTexture || new VirtualTexture(this.renderer, options);
+        this.ownsVirtualTexture = !options.virtualTexture;
+        this.provider = options.provider || null;
+        this.cacheBudgetBytes = Math.max(0, options.cacheBudgetBytes === undefined ? 64 * 1024 * 1024 : options.cacheBudgetBytes);
+        this.cache = new Map(); this.cacheBytes = 0; this.clock = 0;
+        this.feedbackWords = Math.ceil(this.virtualTexture.totalPages / 32);
+        const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {};
+        this.feedbackBuffer = this.device.createBuffer({ size: Math.max(4, this.feedbackWords * 4), usage: (B.STORAGE || 128) | (B.COPY_SRC || 4) | (B.COPY_DST || 8) });
+        this.feedbackReadback = this.device.createBuffer({ size: Math.max(4, this.feedbackWords * 4), usage: (B.MAP_READ || 1) | (B.COPY_DST || 8) });
+        this.requestBuffer = null; this.requestCapacity = 0; this.feedbackPipeline = null; this.feedbackBindGroup = null; this.disposed = false;
+        this.streamer = new VTStreamer(this.virtualTexture, { budget: options.residentPages || this.virtualTexture.tileCount, maxInflight: options.maxInflight || 4, pinLowMips: options.pinLowMips === undefined ? 1 : options.pinLowMips, provider: request => this.loadPage(request) });
+        this.stats = { frames: 0, feedbackReads: 0, feedbackRequests: 0, cacheHits: 0, cacheMisses: 0, cachedPages: 0, compressedBytes: 0, rawBytes: 0, evictedCachePages: 0 };
+        this.device.queue.writeBuffer(this.feedbackBuffer, 0, new Uint32Array(this.feedbackWords));
+    }
+    assertAlive() { if (this.disposed) throw new Error("GPUVirtualTextureResidency has been disposed"); }
+    key(page) { return this.virtualTexture.pageKey(page.mip, page.layer || 0, page.px, page.py); }
+    cachePage(page, bytes, options = {}) {
+        this.assertAlive(); const key = this.key(page), encoded = options.encoded ? this.codec.bytes(bytes).slice() : this.codec.encode(bytes), rawBytes = options.rawBytes || (options.encoded ? this.codec.decode(encoded).byteLength : this.codec.bytes(bytes).byteLength);
+        const previous = this.cache.get(key); if (previous) this.cacheBytes -= previous.data.byteLength;
+        this.cache.set(key, { data: encoded, rawBytes, touched: ++this.clock, pinned: !!options.pinned }); this.cacheBytes += encoded.byteLength; this.enforceCacheBudget();
+        this.stats.cachedPages = this.cache.size; this.stats.compressedBytes = this.cacheBytes; this.stats.rawBytes = [...this.cache.values()].reduce((sum, entry) => sum + entry.rawBytes, 0); return key;
+    }
+    enforceCacheBudget() {
+        if (!this.cacheBudgetBytes) { this.cache.clear(); this.cacheBytes = 0; return; }
+        if (this.cacheBytes <= this.cacheBudgetBytes) return;
+        const candidates = [...this.cache.entries()].filter(([, entry]) => !entry.pinned).sort((a, b) => a[1].touched - b[1].touched);
+        for (const [key, entry] of candidates) { if (this.cacheBytes <= this.cacheBudgetBytes) break; this.cache.delete(key); this.cacheBytes -= entry.data.byteLength; this.stats.evictedCachePages++; }
+    }
+    async loadPage(page) {
+        const key = this.key(page), cached = this.cache.get(key);
+        if (cached) { cached.touched = ++this.clock; this.stats.cacheHits++; return this.codec.decode(cached.data); }
+        this.stats.cacheMisses++; if (!this.provider) throw new Error("GPUVirtualTextureResidency has no page provider for " + key);
+        const result = await this.provider(page), data = result && result.data !== undefined ? result.data : result, encoded = !!(result && result.encoded);
+        if (encoded) { this.cachePage(page, data, { encoded: true, rawBytes: result.rawBytes, pinned: result.pinned }); return this.codec.decode(data); }
+        this.cachePage(page, data, { pinned: result && result.pinned }); return this.codec.bytes(data);
+    }
+    requestPage(mip, layer, px, py, priority = 0) { this.assertAlive(); return this.streamer.requestPage(mip, layer, px, py, priority); }
+    ensureFeedbackPipeline(count) {
+        const B = typeof GPUBufferUsage !== "undefined" ? GPUBufferUsage : {}; let capacity = Math.max(1, this.requestCapacity || 1); while (capacity < count) capacity *= 2;
+        if (!this.requestBuffer || capacity !== this.requestCapacity) { if (this.requestBuffer && this.requestBuffer.destroy) this.requestBuffer.destroy(); this.requestBuffer = this.device.createBuffer({ size: 4 + capacity * 4, usage: (B.STORAGE || 128) | (B.COPY_DST || 8) }); this.requestCapacity = capacity; this.feedbackBindGroup = null; }
+        if (!this.feedbackPipeline) this.feedbackPipeline = this.device.createComputePipeline({ layout: "auto", compute: { module: this.device.createShaderModule({ code: gpuVirtualTextureFeedbackWGSL }), entryPoint: "main" } });
+        if (!this.feedbackBindGroup) this.feedbackBindGroup = this.device.createBindGroup({ layout: this.feedbackPipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: this.requestBuffer } }, { binding: 1, resource: { buffer: this.feedbackBuffer } }] });
+    }
+    encodeRequests(encoder, pageIds, options = {}) {
+        this.assertAlive(); const ids = pageIds instanceof Uint32Array ? pageIds : Uint32Array.from(pageIds || []); if (!ids.length) return this;
+        for (const id of ids) if (id >= this.virtualTexture.totalPages) throw new Error("Virtual-texture feedback page ID out of range: " + id);
+        this.ensureFeedbackPipeline(ids.length); if (options.clear) encoder.clearBuffer(this.feedbackBuffer);
+        const upload = new Uint32Array(1 + ids.length); upload[0] = ids.length; upload.set(ids, 1); this.device.queue.writeBuffer(this.requestBuffer, 0, upload);
+        const pass = encoder.beginComputePass({ label: "Virtual-texture feedback requests" }); pass.setPipeline(this.feedbackPipeline); pass.setBindGroup(0, this.feedbackBindGroup); pass.dispatchWorkgroups(Math.ceil(ids.length / 64)); pass.end(); return this;
+    }
+    async readFeedback(process = true) {
+        this.assertAlive(); const encoder = this.device.createCommandEncoder({ label: "Virtual-texture feedback readback" }); encoder.copyBufferToBuffer(this.feedbackBuffer, 0, this.feedbackReadback, 0, this.feedbackWords * 4); this.device.queue.submit([encoder.finish()]); await this.device.queue.onSubmittedWorkDone(); await this.feedbackReadback.mapAsync(GPUMapMode.READ);
+        const words = new Uint32Array(this.feedbackReadback.getMappedRange()).slice(); this.feedbackReadback.unmap(); this.device.queue.writeBuffer(this.feedbackBuffer, 0, new Uint32Array(this.feedbackWords));
+        this.stats.feedbackReads++; if (process) this.stats.feedbackRequests += this.streamer.processFeedback(words); return words;
+    }
+    async update() { this.assertAlive(); this.virtualTexture.advanceFrame(); await this.streamer.update(); this.stats.frames++; return this; }
+    feedbackWGSL(group = 0, binding = 0, name = "vtFeedback") { return `struct VTFeedback { words: array<atomic<u32>> }; @group(${group}) @binding(${binding}) var<storage, read_write> ${name}: VTFeedback; fn vtRequest(pageId: u32) { atomicOr(&${name}.words[pageId >> 5u], 1u << (pageId & 31u)); }`; }
+    sampleWGSL(options = {}) {
+        const table = options.table || "vtPageTable", atlas = options.atlas || "vtAtlas", sampler = options.sampler || "vtSampler", feedback = options.feedback || "vtFeedback";
+        const tableSize = this.virtualTexture.tableSize, maxMip = this.virtualTexture.maxMip, tiles = this.virtualTexture.tiles, pageSize = this.virtualTexture.pageSize, pagesPerLayer = this.virtualTexture.pagesPerLayer;
+        const bases = this.virtualTexture.mipBases.map(value => value + "u").join(",");
+        return `const vtMipBases = array<u32, ${this.virtualTexture.mipCount}>(${bases}); fn vtPageId(mip: u32, layer: u32, page: vec2<u32>) -> u32 { let side = max(1u, ${tableSize}u >> mip); return layer * ${pagesPerLayer}u + vtMipBases[mip] + page.y * side + page.x; } fn vtSample(uv: vec2<f32>, layer: u32, desiredMip: u32) -> vec4<f32> { let requestedMip = min(desiredMip, ${maxMip}u); let requestedSide = max(1u, ${tableSize}u >> requestedMip); let requestedPage = min(vec2<u32>(uv * f32(requestedSide)), vec2<u32>(requestedSide - 1u)); atomicOr(&${feedback}.words[vtPageId(requestedMip, layer, requestedPage) >> 5u], 1u << (vtPageId(requestedMip, layer, requestedPage) & 31u)); for (var mip = requestedMip; mip <= ${maxMip}u; mip++) { let side = max(1u, ${tableSize}u >> mip); let page = min(vec2<u32>(uv * f32(side)), vec2<u32>(side - 1u)); let entry = textureLoad(${table}, vec2<i32>(page), i32(layer), i32(mip)); if (entry.a > 0.5) { let tile = u32(round(entry.r * 255.0)); let tileXY = vec2<u32>(tile % ${tiles}u, tile / ${tiles}u); let local = clamp(fract(uv * f32(side)), vec2<f32>(${(0.5 / pageSize).toFixed(8)}), vec2<f32>(${(1 - 0.5 / pageSize).toFixed(8)})); return textureSampleLevel(${atlas}, ${sampler}, (vec2<f32>(tileXY) + local) / ${tiles}.0, 0.0); } } return vec4<f32>(0.5, 0.5, 0.5, 1.0); }`;
+    }
+    bindings() { return { pageTable: this.virtualTexture.tableView, atlas: this.virtualTexture.atlasView, tableSampler: this.virtualTexture.tableSampler, atlasSampler: this.virtualTexture.atlasSampler, feedback: this.feedbackBuffer }; }
+    report() { return { virtualSize: this.virtualTexture.virtualSize, pageSize: this.virtualTexture.pageSize, totalPages: this.virtualTexture.totalPages, residentPages: this.virtualTexture.pages.size, cacheBudgetBytes: this.cacheBudgetBytes, cacheBytes: this.cacheBytes, streamer: { ...this.streamer.stats }, stats: { ...this.stats } }; }
+    dispose() { if (this.disposed) return this; this.disposed = true; for (const buffer of [this.feedbackBuffer, this.feedbackReadback, this.requestBuffer]) if (buffer && buffer.destroy) buffer.destroy(); if (this.ownsVirtualTexture) this.virtualTexture.dispose(); this.cache.clear(); this.feedbackBuffer = this.feedbackReadback = this.requestBuffer = null; return this; }
 }
 
 
@@ -24904,6 +26014,352 @@ class NavmeshManager {
     }
 }
 
+
+function crowdVector(value) { return value && value.x !== undefined ? new Vector3(value.x, value.y, value.z) : new Vector3(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0); }
+
+class NavmeshCrowd {
+    constructor(navmesh, options = {}) {
+        if (!navmesh || typeof navmesh.findPath !== "function") throw new Error("NavmeshCrowd requires a navmesh with findPath");
+        this.navmesh = navmesh;
+        this.capacity = Math.max(1, options.capacity | 0 || 128);
+        this.fixedStep = Math.max(1 / 240, Number(options.fixedStep) || 1 / 60);
+        this.maxSubsteps = Math.max(1, options.maxSubsteps | 0 || 8);
+        this.positions = new Float32Array(this.capacity * 3); this.velocities = new Float32Array(this.capacity * 3); this.targets = new Float32Array(this.capacity * 3);
+        this.speeds = new Float32Array(this.capacity); this.accelerations = new Float32Array(this.capacity); this.radii = new Float32Array(this.capacity); this.active = new Uint8Array(this.capacity); this.hasTarget = new Uint8Array(this.capacity);
+        this.generations = new Uint32Array(this.capacity); this.paths = Array.from({ length: this.capacity }, () => []); this.waypoints = new Uint32Array(this.capacity); this.free = []; for (let i = this.capacity - 1; i >= 0; i--) this.free.push(i);
+        this.accumulator = 0; this.stats = { agents: 0, added: 0, removed: 0, pathRequests: 0, pathFailures: 0, steps: 0, neighborChecks: 0, arrivals: 0, droppedTime: 0 };
+    }
+    _handle(index) { return `${index}:${this.generations[index]}`; }
+    _index(handle) { const parts = String(handle).split(":"), index = Number(parts[0]), generation = Number(parts[1]); if (!Number.isInteger(index) || index < 0 || index >= this.capacity || !this.active[index] || this.generations[index] !== generation) throw new Error("Invalid crowd agent handle"); return index; }
+    addAgent(options = {}) {
+        if (!this.free.length) throw new Error("NavmeshCrowd capacity exhausted");
+        const index = this.free.pop(), position = crowdVector(options.position); this.active[index] = 1; this.positions.set([ position.x, position.y, position.z ], index * 3); this.velocities.fill(0, index * 3, index * 3 + 3); this.speeds[index] = Math.max(0, Number(options.maxSpeed) || 2); this.accelerations[index] = Math.max(.01, Number(options.acceleration) || 8); this.radii[index] = Math.max(.01, Number(options.radius) || .3); this.paths[index] = []; this.hasTarget[index] = 0; this.stats.agents++; this.stats.added++; return this._handle(index);
+    }
+    removeAgent(handle) { const index = this._index(handle); this.active[index] = 0; this.hasTarget[index] = 0; this.paths[index] = []; this.generations[index]++; this.free.push(index); this.stats.agents--; this.stats.removed++; return true; }
+    setTarget(handle, targetValue) {
+        const index = this._index(handle), target = crowdVector(targetValue), offset = index * 3, start = new Vector3(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]), path = this.navmesh.findPath(start, target) || [];
+        this.stats.pathRequests++; if (!path.length) { this.hasTarget[index] = 0; this.paths[index] = []; this.stats.pathFailures++; return false; }
+        this.targets.set([ target.x, target.y, target.z ], offset); this.paths[index] = path.map(crowdVector); this.waypoints[index] = path.length > 1 ? 1 : 0; this.hasTarget[index] = 1; return true;
+    }
+    clearTarget(handle) { const index = this._index(handle); this.hasTarget[index] = 0; this.paths[index] = []; return this; }
+    _step(delta) {
+        for (let index = 0; index < this.capacity; index++) {
+            if (!this.active[index]) continue;
+            const offset = index * 3, position = new Vector3(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]), desired = new Vector3;
+            if (this.hasTarget[index]) {
+                const path = this.paths[index], waypoint = path[this.waypoints[index]], deltaTarget = waypoint.clone().sub(position), distance = deltaTarget.length();
+                if (distance <= Math.max(.05, this.radii[index] * .5)) { if (this.waypoints[index] + 1 < path.length) this.waypoints[index]++; else { position.copy(waypoint); this.velocities.fill(0, offset, offset + 3); this.hasTarget[index] = 0; this.stats.arrivals++; } }
+                if (this.hasTarget[index]) desired.copy(this.paths[index][this.waypoints[index]]).sub(position).normalize().multiplyScalar(this.speeds[index]);
+            }
+            for (let other = 0; other < this.capacity; other++) if (other !== index && this.active[other]) { this.stats.neighborChecks++; const oo = other * 3, dx = position.x - this.positions[oo], dz = position.z - this.positions[oo + 2], distanceSq = dx * dx + dz * dz, range = (this.radii[index] + this.radii[other]) * 2; if (distanceSq > 1e-8 && distanceSq < range * range) { const strength = (range - Math.sqrt(distanceSq)) / range * this.speeds[index]; desired.x += dx / Math.sqrt(distanceSq) * strength; desired.z += dz / Math.sqrt(distanceSq) * strength; } }
+            if (desired.length() > this.speeds[index]) desired.setLength(this.speeds[index]);
+            const velocity = new Vector3(this.velocities[offset], this.velocities[offset + 1], this.velocities[offset + 2]), change = desired.sub(velocity), maxChange = this.accelerations[index] * delta; if (change.length() > maxChange) change.setLength(maxChange); velocity.add(change); position.addScaledVector(velocity, delta); this.positions.set([ position.x, position.y, position.z ], offset); this.velocities.set([ velocity.x, velocity.y, velocity.z ], offset);
+        }
+        this.stats.steps++;
+    }
+    update(deltaSeconds) { this.accumulator += Math.max(0, Number(deltaSeconds) || 0); let steps = 0; while (this.accumulator >= this.fixedStep && steps < this.maxSubsteps) { this._step(this.fixedStep); this.accumulator -= this.fixedStep; steps++; } if (this.accumulator >= this.fixedStep) { this.stats.droppedTime += this.accumulator; this.accumulator = 0; } return steps; }
+    getAgent(handle, target = {}) { const index = this._index(handle), offset = index * 3; target.handle = handle; target.position = target.position || new Vector3; target.velocity = target.velocity || new Vector3; target.position.set(this.positions[offset], this.positions[offset + 1], this.positions[offset + 2]); target.velocity.set(this.velocities[offset], this.velocities[offset + 1], this.velocities[offset + 2]); target.hasTarget = !!this.hasTarget[index]; target.waypoint = this.waypoints[index]; return target; }
+    forEach(callback) { for (let index = 0; index < this.capacity; index++) if (this.active[index]) callback(this.getAgent(this._handle(index)), this._handle(index)); }
+    snapshot() { const agents = []; this.forEach(agent => agents.push({ handle: agent.handle, position: agent.position.toArray([]), velocity: agent.velocity.toArray([]), hasTarget: agent.hasTarget, waypoint: agent.waypoint })); return { accumulator: this.accumulator, agents }; }
+    report() { return { capacity: this.capacity, active: this.stats.agents, fixedStep: this.fixedStep, stats: Object.assign({}, this.stats), limitations: "Deterministic local steering baseline. It does not provide ORCA, dynamic navmesh carving, animation, or distributed crowd simulation." }; }
+}
+
+
+function portalVector(value, fallback) { if (value && value.x !== undefined) return value.clone ? value.clone() : new Vector3(value.x, value.y, value.z); if (value && value.length !== undefined) return new Vector3(value[0] || 0, value[1] || 0, value[2] || 0); return fallback ? fallback.clone() : new Vector3; }
+
+class SpatialPortal {
+    constructor(id, options = {}) {
+        this.id = id; this.center = portalVector(options.center); this.normal = portalVector(options.normal, new Vector3(0, 0, 1)).normalize(); this.up = portalVector(options.up, new Vector3(0, 1, 0)).normalize();
+        this.right = this.up.clone().cross(this.normal).normalize(); this.up.copy(this.normal).cross(this.right).normalize(); this.width = Math.max(.001, Number(options.width) || 1); this.height = Math.max(.001, Number(options.height) || 2); this.enabled = options.enabled !== false; this.zone = options.zone === undefined ? null : options.zone; this.target = null; this.metadata = options.metadata || null;
+    }
+    coordinates(point) { const delta = portalVector(point).sub(this.center); return new Vector3(delta.dot(this.right), delta.dot(this.up), delta.dot(this.normal)); }
+    contains(point, margin = 0) { const local = this.coordinates(point); return Math.abs(local.x) <= this.width * .5 + margin && Math.abs(local.y) <= this.height * .5 + margin; }
+    toJSON() { return { id: this.id, center: this.center.toArray([]), normal: this.normal.toArray([]), up: this.up.toArray([]), width: this.width, height: this.height, enabled: this.enabled, zone: this.zone, target: this.target, metadata: this.metadata }; }
+}
+
+class PortalSystem {
+    constructor(options = {}) { this.portals = new Map; this.maxRecursion = Math.max(0, options.maxRecursion | 0 || 4); this.epsilon = Math.max(1e-6, Number(options.epsilon) || 1e-4); this.stats = { portals: 0, links: 0, crossings: 0, teleports: 0, visibilityQueries: 0, recursiveViews: 0 }; }
+    addPortal(id, options = {}) { if (this.portals.has(id)) throw new Error(`Duplicate portal ${id}`); const portal = new SpatialPortal(id, options); this.portals.set(id, portal); this.stats.portals = this.portals.size; return portal; }
+    removePortal(id) { if (!this.portals.has(id)) return false; this.portals.delete(id); for (const portal of this.portals.values()) if (portal.target === id) portal.target = null; this.stats.portals = this.portals.size; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return true; }
+    getPortal(id) { return this.portals.get(id) || null; }
+    link(a, b, bidirectional = true) { const first = this.portals.get(a), second = this.portals.get(b); if (!first || !second) throw new Error("Portal link requires existing portals"); first.target = b; if (bidirectional) second.target = a; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return this; }
+    unlink(id, bidirectional = true) { const portal = this.portals.get(id); if (!portal) return false; const target = portal.target; portal.target = null; if (bidirectional && target !== null) { const other = this.portals.get(target); if (other && other.target === id) other.target = null; } this.stats.links = Array.from(this.portals.values()).filter(value => value.target !== null).length; return true; }
+    _pair(id) { const source = this.portals.get(id); if (!source || !source.enabled || source.target === null) throw new Error(`Portal ${id} is not traversable`); const target = this.portals.get(source.target); if (!target || !target.enabled) throw new Error(`Portal ${id} target is unavailable`); return [ source, target ]; }
+    transformPoint(id, point, output = new Vector3) { const [ source, target ] = this._pair(id), local = source.coordinates(point); return output.copy(target.center).addScaledVector(target.right, -local.x).addScaledVector(target.up, local.y).addScaledVector(target.normal, -local.z + this.epsilon); }
+    transformDirection(id, direction, output = new Vector3) { const [ source, target ] = this._pair(id), value = portalVector(direction), x = value.dot(source.right), y = value.dot(source.up), z = value.dot(source.normal); return output.copy(target.right).multiplyScalar(-x).addScaledVector(target.up, y).addScaledVector(target.normal, -z).normalize(); }
+    crossing(id, previousValue, currentValue, margin = 0) { const portal = this.portals.get(id); if (!portal || !portal.enabled || portal.target === null) return null; const previous = portalVector(previousValue), current = portalVector(currentValue), before = portal.coordinates(previous).z, after = portal.coordinates(current).z; if (!(before > this.epsilon && after <= this.epsilon)) return null; const amount = before / (before - after), point = previous.clone().lerp(current, amount); if (!portal.contains(point, margin)) return null; this.stats.crossings++; return { portal: id, target: portal.target, amount, point }; }
+    traverse(id, previous, current, velocity) { const crossing = this.crossing(id, previous, current); if (!crossing) return null; const result = { crossing, position: this.transformPoint(id, current), previous: this.transformPoint(id, crossing.point), velocity: velocity ? this.transformDirection(id, velocity) : null }; this.stats.teleports++; return result; }
+    findTraversal(previous, current, velocity) { let best = null; for (const portal of this.portals.values()) { const hit = this.crossing(portal.id, previous, current); if (hit && (!best || hit.amount < best.crossing.amount)) best = { crossing: hit, position: this.transformPoint(portal.id, current), previous: this.transformPoint(portal.id, hit.point), velocity: velocity ? this.transformDirection(portal.id, velocity) : null }; } if (best) this.stats.teleports++; return best; }
+    visibleZones(startZone, depth = this.maxRecursion) { const visible = new Set([ startZone ]), queue = [ { zone: startZone, depth: 0 } ]; while (queue.length) { const item = queue.shift(); if (item.depth >= depth) continue; for (const portal of this.portals.values()) if (portal.enabled && portal.zone === item.zone && portal.target !== null) { const target = this.portals.get(portal.target); if (target && !visible.has(target.zone)) { visible.add(target.zone); queue.push({ zone: target.zone, depth: item.depth + 1 }); } } } this.stats.visibilityQueries++; return visible; }
+    recursiveViews(startPortal, position, direction, depth = this.maxRecursion) { const views = [], visited = new Set; let portalId = startPortal, point = portalVector(position), forward = portalVector(direction).normalize(); for (let level = 0; level < depth; level++) { const key = `${portalId}:${level}`; if (visited.has(key)) break; visited.add(key); const pair = this._pair(portalId); point = this.transformPoint(portalId, point); forward = this.transformDirection(portalId, forward); views.push({ level: level + 1, source: pair[0].id, target: pair[1].id, position: point.clone(), direction: forward.clone() }); if (pair[1].target === null) break; portalId = pair[1].id; } this.stats.recursiveViews += views.length; return views; }
+    serialize() { return { maxRecursion: this.maxRecursion, epsilon: this.epsilon, portals: Array.from(this.portals.values(), portal => portal.toJSON()) }; }
+    restore(data) { this.portals.clear(); this.maxRecursion = data.maxRecursion; this.epsilon = data.epsilon; for (const item of data.portals || []) this.addPortal(item.id, item); for (const item of data.portals || []) if (item.target !== null && this.portals.has(item.id)) this.portals.get(item.id).target = item.target; this.stats.links = Array.from(this.portals.values()).filter(portal => portal.target !== null).length; return this; }
+    report() { return { portals: this.portals.size, linked: this.stats.links, stats: Object.assign({}, this.stats), limitations: "Spatial transform and visibility baseline. Stencil rendering, oblique clipping, physics broadphase migration, and network authority remain external." }; }
+}
+
+
+function crdtClone(value) {
+    if (value === undefined || value === null || typeof value !== "object") return value;
+    if (typeof structuredClone === "function") return structuredClone(value);
+    return JSON.parse(JSON.stringify(value));
+}
+function crdtPath(path) { if (Array.isArray(path)) return path.map(String).join("/"); if (typeof path !== "string" && typeof path !== "number") throw new Error("CRDT path must be a string, number, or array"); return String(path); }
+function crdtValueKey(value) {
+    if (value === null) return "null";
+    if (typeof value !== "object") return `${typeof value}:${String(value)}`;
+    const stable = input => { if (Array.isArray(input)) return input.map(stable); if (input && typeof input === "object") { const output = {}; for (const key of Object.keys(input).sort()) output[key] = stable(input[key]); return output; } return input; };
+    return `object:${JSON.stringify(stable(value))}`;
+}
+function crdtCompare(a, b) { if (!b) return 1; if (a.time !== b.time) return a.time - b.time; if (a.actor !== b.actor) return a.actor < b.actor ? -1 : 1; return a.sequence - b.sequence; }
+
+class CRDTDocument {
+    constructor(options = {}) {
+        if (options.actor === undefined || options.actor === null || String(options.actor).length === 0) throw new Error("CRDTDocument requires an actor id");
+        this.actor = String(options.actor); this.sequence = 0; this.lamport = 0; this.operations = new Map; this.vector = new Map; this.registers = new Map; this.counters = new Map; this.sets = new Map; this.listeners = new Set;
+        this.stats = { created: 0, applied: 0, duplicates: 0, rejected: 0, merges: 0, sets: 0, deletes: 0, increments: 0, setAdds: 0, setRemoves: 0 };
+    }
+    _local(type, path, payload = {}) { this.sequence++; this.lamport++; const operation = Object.assign({ id: `${this.actor}:${this.sequence}`, actor: this.actor, sequence: this.sequence, time: this.lamport, type, path: crdtPath(path) }, payload); this.stats.created++; this.apply(operation); return crdtClone(operation); }
+    set(path, value) { return this._local("set", path, { value: crdtClone(value) }); }
+    delete(path) { return this._local("delete", path); }
+    increment(path, delta = 1) { delta = Number(delta); if (!Number.isFinite(delta)) throw new Error("CRDT increment must be finite"); return this._local("increment", path, { delta }); }
+    add(path, value) { return this._local("set-add", path, { value: crdtClone(value) }); }
+    remove(path, value) { const key = crdtValueKey(value), record = this.sets.get(crdtPath(path)), tags = record && record.adds.get(key) ? Array.from(record.adds.get(key).keys()) : []; return this._local("set-remove", path, { value: crdtClone(value), tags }); }
+    apply(input) {
+        const operation = crdtClone(input);
+        if (!operation || typeof operation.id !== "string" || typeof operation.actor !== "string" || operation.id !== `${operation.actor}:${operation.sequence}` || !Number.isInteger(operation.sequence) || operation.sequence < 1 || !Number.isFinite(operation.time) || operation.time < 1 || typeof operation.type !== "string") { this.stats.rejected++; throw new Error("Invalid CRDT operation"); }
+        if (this.operations.has(operation.id)) { this.stats.duplicates++; return false; }
+        operation.path = crdtPath(operation.path); this.operations.set(operation.id, operation); this.lamport = Math.max(this.lamport, operation.time); let contiguous = this.vector.get(operation.actor) || 0; while (this.operations.has(`${operation.actor}:${contiguous + 1}`)) contiguous++; this.vector.set(operation.actor, contiguous); if (operation.actor === this.actor) this.sequence = Math.max(this.sequence, operation.sequence);
+        if (operation.type === "set" || operation.type === "delete") {
+            const current = this.registers.get(operation.path); if (crdtCompare(operation, current && current.operation) > 0) this.registers.set(operation.path, { deleted: operation.type === "delete", value: crdtClone(operation.value), operation }); this.stats[operation.type === "set" ? "sets" : "deletes"]++;
+        } else if (operation.type === "increment") {
+            if (!Number.isFinite(operation.delta)) { this.operations.delete(operation.id); this.stats.rejected++; throw new Error("Invalid CRDT counter delta"); } this.counters.set(operation.path, (this.counters.get(operation.path) || 0) + operation.delta); this.stats.increments++;
+        } else if (operation.type === "set-add") {
+            let record = this.sets.get(operation.path); if (!record) this.sets.set(operation.path, record = { adds: new Map, removed: new Set }); const key = crdtValueKey(operation.value); let tags = record.adds.get(key); if (!tags) record.adds.set(key, tags = new Map); tags.set(operation.id, crdtClone(operation.value)); this.stats.setAdds++;
+        } else if (operation.type === "set-remove") {
+            let record = this.sets.get(operation.path); if (!record) this.sets.set(operation.path, record = { adds: new Map, removed: new Set }); for (const tag of operation.tags || []) record.removed.add(tag); this.stats.setRemoves++;
+        } else { this.operations.delete(operation.id); this.stats.rejected++; throw new Error(`Unknown CRDT operation ${operation.type}`); }
+        this.stats.applied++; for (const listener of this.listeners) listener(crdtClone(operation), this); return true;
+    }
+    applyAll(operations) { let applied = 0; for (const operation of operations || []) if (this.apply(operation)) applied++; return applied; }
+    merge(other) { const operations = other instanceof CRDTDocument ? other.delta() : other && other.operations ? other.operations : other; const applied = this.applyAll(operations || []); this.stats.merges++; return applied; }
+    get(path, fallback) { const record = this.registers.get(crdtPath(path)); return !record || record.deleted ? fallback : crdtClone(record.value); }
+    has(path) { const record = this.registers.get(crdtPath(path)); return !!record && !record.deleted; }
+    getCounter(path) { return this.counters.get(crdtPath(path)) || 0; }
+    getSet(path) { const record = this.sets.get(crdtPath(path)); if (!record) return []; const output = []; for (const tags of record.adds.values()) { let selected; for (const [ tag, value ] of tags) if (!record.removed.has(tag) && selected === undefined) selected = value; if (selected !== undefined) output.push(crdtClone(selected)); } return output; }
+    entry(path) { const record = this.registers.get(crdtPath(path)); return record ? { deleted: record.deleted, value: crdtClone(record.value), operation: crdtClone(record.operation) } : null; }
+    version() { return Object.fromEntries(Array.from(this.vector.entries()).sort((a, b) => a[0].localeCompare(b[0]))); }
+    delta(version = {}) { const vector = version instanceof Map ? version : new Map(Object.entries(version)); return Array.from(this.operations.values()).filter(operation => operation.sequence > Number(vector.get(operation.actor) || 0)).sort((a, b) => a.time - b.time || a.actor.localeCompare(b.actor) || a.sequence - b.sequence).map(crdtClone); }
+    snapshot() { return { actor: this.actor, sequence: this.sequence, lamport: this.lamport, version: this.version(), operations: this.delta() }; }
+    restore(snapshot) { this.sequence = 0; this.lamport = 0; this.operations.clear(); this.vector.clear(); this.registers.clear(); this.counters.clear(); this.sets.clear(); this.applyAll(snapshot && snapshot.operations || []); this.sequence = Math.max(this.sequence, snapshot && snapshot.actor === this.actor ? snapshot.sequence || 0 : 0); this.lamport = Math.max(this.lamport, snapshot && snapshot.lamport || 0); return this; }
+    onOperation(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
+    report() { return { actor: this.actor, lamport: this.lamport, version: this.version(), operations: this.operations.size, registers: this.registers.size, counters: this.counters.size, sets: this.sets.size, stats: Object.assign({}, this.stats), limitations: "Operation-based CRDT state only. Transport, authentication, durable storage, interest management, schema migration, and server authority remain external." }; }
+}
+
+class CRDTPresence {
+    constructor(options = {}) { this.actor = String(options.actor || "local"); this.ttl = Math.max(1, Number(options.ttl) || 15000); this.sequence = 0; this.peers = new Map; this.stats = { updates: 0, received: 0, stale: 0, expired: 0 }; }
+    update(value, now = Date.now()) { this.sequence++; const packet = { actor: this.actor, sequence: this.sequence, time: Number(now), value: crdtClone(value) }; this.receive(packet, now); this.stats.updates++; return packet; }
+    receive(packet, now = Date.now()) { if (!packet || typeof packet.actor !== "string" || !Number.isInteger(packet.sequence)) throw new Error("Invalid CRDT presence packet"); const current = this.peers.get(packet.actor); if (current && current.sequence >= packet.sequence) { this.stats.stale++; return false; } this.peers.set(packet.actor, crdtClone(packet)); this.stats.received++; this.prune(now); return true; }
+    prune(now = Date.now()) { let removed = 0; for (const [ actor, packet ] of this.peers) if (Number(now) - packet.time > this.ttl) { this.peers.delete(actor); removed++; } this.stats.expired += removed; return removed; }
+    list(now = Date.now()) { this.prune(now); return Array.from(this.peers.values()).sort((a, b) => a.actor.localeCompare(b.actor)).map(crdtClone); }
+    report() { return { actor: this.actor, peers: this.peers.size, ttl: this.ttl, stats: Object.assign({}, this.stats) }; }
+}
+
+class SceneCRDTBridge {
+    constructor(document, options = {}) { if (!(document instanceof CRDTDocument)) throw new Error("SceneCRDTBridge requires a CRDTDocument"); this.document = document; this.prefix = options.prefix || "entities"; this.entities = new Map; this.applied = new Map; this.stats = { bound: 0, writes: 0, applies: 0, missing: 0 }; }
+    bind(id, object) { if (!object || !object.position || !object.quaternion || !object.scale) throw new Error("Scene CRDT entity requires Object3D-compatible transforms"); this.entities.set(String(id), object); this.stats.bound = this.entities.size; return this; }
+    unbind(id) { const removed = this.entities.delete(String(id)); this.stats.bound = this.entities.size; return removed; }
+    _path(id) { return `${this.prefix}/${id}/transform`; }
+    writeTransform(id) { const object = this.entities.get(String(id)); if (!object) throw new Error(`Unknown scene CRDT entity ${id}`); const value = [ object.position.x, object.position.y, object.position.z, object.quaternion.x, object.quaternion.y, object.quaternion.z, object.quaternion.w, object.scale.x, object.scale.y, object.scale.z ]; this.stats.writes++; return this.document.set(this._path(id), value); }
+    apply(id) { const key = String(id), object = this.entities.get(key); if (!object) { this.stats.missing++; return false; } const entry = this.document.entry(this._path(key)); if (!entry || entry.deleted || !entry.value || entry.value.length < 10 || this.applied.get(key) === entry.operation.id) return false; const value = entry.value; object.position.set(value[0], value[1], value[2]); object.quaternion.set(value[3], value[4], value[5], value[6]); object.scale.set(value[7], value[8], value[9]); if (object.updateMatrix) object.updateMatrix(); this.applied.set(key, entry.operation.id); this.stats.applies++; return true; }
+    applyAll() { let count = 0; for (const id of this.entities.keys()) if (this.apply(id)) count++; return count; }
+    report() { return { prefix: this.prefix, entities: this.entities.size, stats: Object.assign({}, this.stats) }; }
+}
+
+
+class WebXRDepthSensing {
+    constructor(options = {}) { this.smoothing = Math.max(0, Math.min(1, Number(options.smoothing) || 0)); this.bias = Math.max(0, Number(options.bias) || .01); this.information = null; this.width = 0; this.height = 0; this.meters = null; this.texture = null; this.normDepthBufferFromNormView = null; this.stats = { frames: 0, cpuFrames: 0, gpuFrames: 0, samples: 0, masks: 0, pointClouds: 0, unavailable: 0 }; }
+    update(frame, view) {
+        if (!frame || typeof frame.getDepthInformation !== "function") { this.information = null; this.stats.unavailable++; return false; }
+        const information = frame.getDepthInformation(view); if (!information) { this.information = null; this.stats.unavailable++; return false; }
+        this.information = information; this.width = information.width || 0; this.height = information.height || 0; this.texture = information.texture || null; this.normDepthBufferFromNormView = information.normDepthBufferFromNormView || null;
+        if (this.texture) { this.meters = null; this.stats.gpuFrames++; } else { const next = new Float32Array(this.width * this.height), previous = this.meters && this.meters.length === next.length ? this.meters : null; for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) { const index = y * this.width + x; let depth; if (typeof information.getDepthInMeters === "function") depth = information.getDepthInMeters(x, y); else if (information.data) { const data = information.data; const raw = data instanceof DataView ? data.getUint16(index * 2, true) : data[index]; depth = raw * (information.rawValueToMeters || 1); } else depth = 0; depth = Number.isFinite(depth) && depth > 0 ? depth : 0; next[index] = previous && previous[index] > 0 && depth > 0 ? previous[index] * this.smoothing + depth * (1 - this.smoothing) : depth; } this.meters = next; this.stats.cpuFrames++; }
+        this.stats.frames++; return true;
+    }
+    samplePixel(x, y) { if (!this.meters || !this.width || !this.height) return null; x = Math.max(0, Math.min(this.width - 1, Math.round(x))); y = Math.max(0, Math.min(this.height - 1, Math.round(y))); this.stats.samples++; const value = this.meters[y * this.width + x]; return value > 0 ? value : null; }
+    sample(u, v) { return this.samplePixel((Number(u) || 0) * (this.width - 1), (Number(v) || 0) * (this.height - 1)); }
+    isOccluded(u, v, virtualDepth, bias = this.bias) { const realDepth = this.sample(u, v); return realDepth !== null && Number(virtualDepth) > realDepth + Math.max(0, Number(bias) || 0); }
+    createOcclusionMask(virtualDepths, options = {}) { if (!this.meters || !virtualDepths || virtualDepths.length !== this.meters.length) throw new Error("Depth occlusion mask dimensions disagree"); const bias = options.bias === undefined ? this.bias : Math.max(0, Number(options.bias) || 0), output = new Uint8Array(this.meters.length); for (let i = 0; i < output.length; i++) output[i] = this.meters[i] > 0 && virtualDepths[i] > this.meters[i] + bias ? 255 : 0; this.stats.masks++; return output; }
+    toPointCloud(options = {}) { if (!this.meters) return new Float32Array; const step = Math.max(1, options.step | 0 || 1), fx = Number(options.fx) || this.width, fy = Number(options.fy) || this.height, cx = options.cx === undefined ? (this.width - 1) * .5 : Number(options.cx), cy = options.cy === undefined ? (this.height - 1) * .5 : Number(options.cy), points = []; for (let y = 0; y < this.height; y += step) for (let x = 0; x < this.width; x += step) { const depth = this.meters[y * this.width + x]; if (!(depth > 0)) continue; points.push((x - cx) * depth / fx, -(y - cy) * depth / fy, -depth); } this.stats.pointClouds++; return new Float32Array(points); }
+    copyDepth() { return this.meters ? new Float32Array(this.meters) : null; }
+    report() { let minimum = Infinity, maximum = 0, valid = 0; if (this.meters) for (const value of this.meters) if (value > 0) { minimum = Math.min(minimum, value); maximum = Math.max(maximum, value); valid++; } return { width: this.width, height: this.height, mode: this.texture ? "gpu" : this.meters ? "cpu" : "none", valid, minimum: valid ? minimum : null, maximum: valid ? maximum : null, stats: Object.assign({}, this.stats), limitations: "Consumes platform depth data. It does not infer unavailable depth, perform hole filling, or guarantee cross-device depth accuracy." }; }
+    clear() { this.information = null; this.meters = null; this.texture = null; this.width = this.height = 0; return this; }
+}
+
+function anchorVector(value) { return value && value.x !== undefined ? new Vector3(value.x, value.y, value.z) : new Vector3(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0); }
+function anchorQuaternion(value) { if (value && value.w !== undefined) return new Quaternion(value.x, value.y, value.z, value.w); return new Quaternion(value && value[0] || 0, value && value[1] || 0, value && value[2] || 0, !value || value[3] === undefined ? 1 : value[3]); }
+class WebXRAnchorStore {
+    constructor(options = {}) { this.referenceSpace = options.referenceSpace || null; this.records = new Map; this.identities = new WeakMap; this.counter = 0; this.stats = { created: 0, restored: 0, updates: 0, removed: 0, lost: 0, frames: 0 }; }
+    _id(anchor) { let id = this.identities.get(anchor); if (!id) { id = `xr-anchor-${++this.counter}`; this.identities.set(anchor, id); } return id; }
+    _record(id, anchor, options = {}) { const record = { id, anchor: anchor || null, virtual: !anchor, label: options.label || "anchor", metadata: options.metadata || null, position: anchorVector(options.position), quaternion: anchorQuaternion(options.quaternion), matrix: options.matrix ? Array.from(options.matrix) : null, tracked: !!anchor, lastChangedTime: options.lastChangedTime || 0 }; this.records.set(id, record); return record; }
+    add(anchor, options = {}) { if (!anchor || typeof anchor !== "object") throw new Error("WebXR anchor object is required"); const id = options.id || this._id(anchor); if (this.records.has(id)) throw new Error(`Duplicate WebXR anchor ${id}`); const record = this._record(id, anchor, options); this.stats.created++; return record; }
+    async createFromHit(hit, options = {}) { const result = hit && (hit.hitResult || hit); if (!result || typeof result.createAnchor !== "function") throw new Error("Hit result does not support anchors"); const anchor = await result.createAnchor(); return this.add(anchor, Object.assign({}, options, hit && hit.position ? { position: hit.position, quaternion: hit.orientation, matrix: hit.matrix } : null)); }
+    async create(frame, transform, space, options = {}) { if (!frame || typeof frame.createAnchor !== "function") throw new Error("XRFrame does not support anchor creation"); return this.add(await frame.createAnchor(transform, space), options); }
+    update(frame, referenceSpace = this.referenceSpace) { const tracked = frame && frame.trackedAnchors ? new Set(frame.trackedAnchors) : null, changed = []; if (tracked) for (const anchor of tracked) if (!this.identities.has(anchor)) this.add(anchor); for (const record of this.records.values()) { if (!record.anchor) continue; if (tracked && !tracked.has(record.anchor)) { if (record.tracked) { record.tracked = false; this.stats.lost++; } continue; } const pose = frame && frame.getPose && record.anchor.anchorSpace ? frame.getPose(record.anchor.anchorSpace, referenceSpace) : null; if (pose && pose.transform) { const transform = pose.transform, position = transform.position || {}, orientation = transform.orientation || {}; record.position.set(position.x || 0, position.y || 0, position.z || 0); record.quaternion.set(orientation.x || 0, orientation.y || 0, orientation.z || 0, orientation.w === undefined ? 1 : orientation.w); record.matrix = transform.matrix ? Array.from(transform.matrix) : record.matrix; record.tracked = true; record.lastChangedTime = frame.predictedDisplayTime || record.lastChangedTime + 1; changed.push(record); this.stats.updates++; } } this.stats.frames++; return changed; }
+    remove(idOrRecord, options = {}) { const id = typeof idOrRecord === "object" ? idOrRecord.id : idOrRecord, record = this.records.get(id); if (!record) return false; if (options.deletePlatform !== false && record.anchor && typeof record.anchor.delete === "function") record.anchor.delete(); this.records.delete(id); this.stats.removed++; return true; }
+    get(id) { return this.records.get(id) || null; }
+    list(label) { return Array.from(this.records.values()).filter(record => label === undefined || record.label === label); }
+    nearest(pointValue, label) { const point = anchorVector(pointValue); let best = null; for (const record of this.list(label)) { const distance = point.distanceTo(record.position); if (!best || distance < best.distance) best = { record, distance }; } return best; }
+    serialize() { return { anchors: this.list().map(record => ({ id: record.id, label: record.label, metadata: record.metadata, position: record.position.toArray([]), quaternion: record.quaternion.toArray([]), matrix: record.matrix, lastChangedTime: record.lastChangedTime })) }; }
+    restore(data) { for (const item of data && data.anchors || []) { if (this.records.has(item.id)) continue; this._record(item.id, null, item); this.stats.restored++; const match = /^xr-anchor-(\d+)$/.exec(item.id); if (match) this.counter = Math.max(this.counter, Number(match[1])); } return this; }
+    report() { return { anchors: this.records.size, tracked: this.list().filter(record => record.tracked).length, virtual: this.list().filter(record => record.virtual).length, stats: Object.assign({}, this.stats), limitations: "Serialized anchors restore as virtual poses. Platform anchor persistence and relocalization depend on WebXR device support." }; }
+    clear(options = {}) { for (const record of this.list()) this.remove(record.id, options); return this; }
+}
+
+function intelligenceClone(value) { if (value === undefined || value === null || typeof value !== "object") return value; if (typeof structuredClone === "function") return structuredClone(value); return JSON.parse(JSON.stringify(value)); }
+class FunctionIntelligenceProvider {
+    constructor(id, handlers = {}, options = {}) { this.id = String(id); this.kind = options.kind || "local"; this.priority = Number(options.priority) || 0; this.handlers = handlers; this.capabilities = new Set(options.capabilities || Object.keys(handlers)); }
+    available(context) { return typeof this.handlers.available === "function" ? this.handlers.available(context) : true; }
+    invoke(capability, request, context) { const handler = this.handlers[capability] || this.handlers.invoke; if (typeof handler !== "function") throw new Error(`Provider ${this.id} does not implement ${capability}`); return handler(request, context, capability); }
+}
+class IntelligenceRuntime {
+    constructor(options = {}) { this.providers = new Map; this.tools = new Map; this.preferLocal = options.preferLocal !== false; this.timeout = Math.max(0, Number(options.timeout) || 0); this.maxToolRounds = Math.max(0, options.maxToolRounds | 0 || 4); this.stats = { requests: 0, successes: 0, failures: 0, fallbacks: 0, timeouts: 0, toolCalls: 0, toolFailures: 0, streams: 0 }; }
+    registerProvider(id, provider, options = {}) { if (this.providers.has(String(id))) throw new Error(`Duplicate intelligence provider ${id}`); const wrapped = provider instanceof FunctionIntelligenceProvider ? provider : new FunctionIntelligenceProvider(id, provider, options); this.providers.set(String(id), wrapped); return wrapped; }
+    removeProvider(id) { return this.providers.delete(String(id)); }
+    registerTool(name, definition, handler) { if (this.tools.has(name)) throw new Error(`Duplicate intelligence tool ${name}`); if (typeof handler !== "function") throw new Error("Intelligence tool requires a handler"); this.tools.set(name, { name, description: definition && definition.description || "", schema: definition && definition.schema || null, handler }); return this; }
+    removeTool(name) { return this.tools.delete(name); }
+    _candidates(capability, options = {}) { const requested = options.provider === undefined ? null : String(options.provider), candidates = Array.from(this.providers.values()).filter(provider => (!requested || provider.id === requested) && (provider.capabilities.has(capability) || provider.capabilities.has("invoke"))); candidates.sort((a, b) => { if (this.preferLocal && a.kind !== b.kind) return a.kind === "local" ? -1 : 1; return b.priority - a.priority || a.id.localeCompare(b.id); }); return candidates; }
+    async _timed(promise, timeout) { if (!(timeout > 0)) return await promise; let timer; try { return await Promise.race([ promise, new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error("Intelligence request timed out"), { code: "TIMEOUT" })), timeout); }) ]); } finally { clearTimeout(timer); } }
+    async _tools(response, provider, capability, request, context, options) { let current = response; for (let round = 0; round < this.maxToolRounds && current && Array.isArray(current.toolCalls) && current.toolCalls.length; round++) { const results = []; for (const call of current.toolCalls) { const tool = this.tools.get(call.name); if (!tool || options.tools === false || Array.isArray(options.tools) && !options.tools.includes(call.name)) { results.push({ id: call.id, name: call.name, error: "tool-not-allowed" }); this.stats.toolFailures++; continue; } try { results.push({ id: call.id, name: call.name, value: await tool.handler(intelligenceClone(call.arguments), context) }); this.stats.toolCalls++; } catch (error) { results.push({ id: call.id, name: call.name, error: error.message || String(error) }); this.stats.toolFailures++; } } const followup = Object.assign({}, request, { previous: current, toolResults: results }); current = await this._timed(Promise.resolve(provider.invoke(capability, followup, context)), options.timeout === undefined ? this.timeout : options.timeout); } return current; }
+    async request(capability, request, options = {}) { this.stats.requests++; const context = { signal: options.signal || null, tools: Array.from(this.tools.values(), tool => ({ name: tool.name, description: tool.description, schema: tool.schema })), metadata: intelligenceClone(options.metadata), runtime: this }, errors = [], candidates = this._candidates(capability, options); if (!candidates.length) { this.stats.failures++; throw new Error(`No intelligence provider for ${capability}`); } for (let index = 0; index < candidates.length; index++) { const provider = candidates[index]; try { if (await provider.available(context) === false) throw new Error("provider-unavailable"); let response = await this._timed(Promise.resolve(provider.invoke(capability, intelligenceClone(request), context)), options.timeout === undefined ? this.timeout : options.timeout); response = await this._tools(response, provider, capability, request, context, options); this.stats.successes++; this.stats.fallbacks += index; return { provider: provider.id, capability, output: response, attempts: index + 1 }; } catch (error) { if (error && error.code === "TIMEOUT") this.stats.timeouts++; errors.push({ provider: provider.id, error: error && error.message || String(error) }); if (options.fallback === false) break; } } this.stats.failures++; const error = new Error(`All intelligence providers failed for ${capability}`); error.attempts = errors; throw error; }
+    async stream(capability, request, options = {}) { const candidates = this._candidates(capability, options); if (!candidates.length) throw new Error(`No intelligence provider for ${capability}`); const provider = candidates[0], context = { signal: options.signal || null, metadata: intelligenceClone(options.metadata), runtime: this }, handler = provider.handlers.stream || provider.handlers[capability]; if (typeof handler !== "function") throw new Error(`Provider ${provider.id} does not support streaming`); const iterable = await handler(intelligenceClone(request), context, capability); if (!iterable || typeof iterable[Symbol.asyncIterator] !== "function") throw new Error("Intelligence stream must be an async iterable"); this.stats.streams++; return { provider: provider.id, stream: iterable }; }
+    describe() { return { providers: Array.from(this.providers.values(), provider => ({ id: provider.id, kind: provider.kind, priority: provider.priority, capabilities: Array.from(provider.capabilities).sort() })).sort((a, b) => a.id.localeCompare(b.id)), tools: Array.from(this.tools.values(), tool => ({ name: tool.name, description: tool.description, schema: tool.schema })).sort((a, b) => a.name.localeCompare(b.name)) }; }
+    report() { return { providers: this.providers.size, tools: this.tools.size, preferLocal: this.preferLocal, stats: Object.assign({}, this.stats), limitations: "Provider orchestration only. Credentials, network transport, model hosting, moderation policy, billing, and trust decisions remain application responsibilities." }; }
+}
+
+function sceneCommandClone(value) { if (value === undefined || value === null || typeof value !== "object") return value; if (typeof structuredClone === "function") return structuredClone(value); return JSON.parse(JSON.stringify(value)); }
+function sceneCommandVector(value, fallback) { if (!value) return fallback.slice(); return [ Number(value.x === undefined ? value[0] : value.x) || 0, Number(value.y === undefined ? value[1] : value.y) || 0, Number(value.z === undefined ? value[2] : value.z) || 0 ]; }
+function sceneCommandQuaternion(value, fallback) { if (!value) return fallback.slice(); return [ Number(value.x === undefined ? value[0] : value.x) || 0, Number(value.y === undefined ? value[1] : value.y) || 0, Number(value.z === undefined ? value[2] : value.z) || 0, value.w === undefined && value[3] === undefined ? 1 : Number(value.w === undefined ? value[3] : value.w) || 0 ]; }
+
+class SceneCommandRuntime {
+    constructor(root, options = {}) {
+        if (!root || typeof root.add !== "function" || typeof root.remove !== "function") throw new Error("SceneCommandRuntime requires an Object3D-compatible root");
+        this.root = root; this.rootId = String(options.rootId || "root"); this.policy = options.policy || null; this.principal = String(options.principal || "local"); this.objects = new Map([[ this.rootId, root ]]); this.identities = new WeakMap([[ root, this.rootId ]]); this.factories = new Map; this.allowedProperties = new Set(options.allowedProperties || [ "name", "visible", "renderOrder", "userData" ]); this.undoStack = []; this.redoStack = []; this.audit = []; this.maxHistory = Math.max(0, options.maxHistory === undefined ? 100 : options.maxHistory | 0); this.stats = { transactions: 0, commands: 0, created: 0, removed: 0, transformed: 0, reparented: 0, properties: 0, undos: 0, redos: 0, failures: 0 };
+        this.registerFactory("object", () => new Object3D);
+    }
+    registerFactory(type, factory) { if (typeof factory !== "function") throw new Error("Scene command factory must be a function"); this.factories.set(String(type), factory); return this; }
+    removeFactory(type) { return this.factories.delete(String(type)); }
+    register(id, object, parentId) { id = String(id); if (this.objects.has(id)) throw new Error(`Duplicate scene command id ${id}`); if (!object || typeof object.add !== "function") throw new Error("Registered scene command object must be Object3D-compatible"); this.objects.set(id, object); this.identities.set(object, id); if (parentId !== undefined) { const parent = this.get(parentId); if (!parent) throw new Error(`Unknown scene command parent ${parentId}`); parent.add(object); } this.stats.created++; return object; }
+    unregister(id, options = {}) { id = String(id); if (id === this.rootId) throw new Error("Cannot unregister scene command root"); const object = this.objects.get(id); if (!object) return false; if (object.parent) object.parent.remove(object); this.objects.delete(id); this.identities.delete(object); if (options.recursive !== false && object.traverse) object.traverse(child => { if (child !== object) { const childId = this.identities.get(child); if (childId) { this.objects.delete(childId); this.identities.delete(child); } } }); this.stats.removed++; return true; }
+    get(id) { return this.objects.get(String(id)) || null; }
+    idOf(object) { return this.identities.get(object) || null; }
+    _validate(commands) {
+        const known = new Set(this.objects.keys());
+        for (const command of commands) {
+            if (!command || typeof command.op !== "string") throw new Error("Scene command requires an operation");
+            const id = command.id === undefined ? null : String(command.id);
+            if (command.op === "create") { if (!id || known.has(id)) throw new Error(`Invalid or duplicate scene command id ${id}`); if (!this.factories.has(String(command.type || "object"))) throw new Error(`Unknown scene command factory ${command.type}`); if (command.properties) for (const property of Object.keys(command.properties)) if (!this.allowedProperties.has(property)) throw new Error(`Scene command property is not allowed: ${property}`); const parent = String(command.parent === undefined ? this.rootId : command.parent); if (!known.has(parent)) throw new Error(`Unknown scene command parent ${parent}`); known.add(id); }
+            else if (command.op === "remove") { if (!id || id === this.rootId || !known.has(id)) throw new Error(`Unknown or protected scene command object ${id}`); known.delete(id); }
+            else if (command.op === "transform" || command.op === "set" || command.op === "reparent") { if (!id || !known.has(id)) throw new Error(`Unknown scene command object ${id}`); if (command.op === "set" && !this.allowedProperties.has(command.property)) throw new Error(`Scene command property is not allowed: ${command.property}`); if (command.op === "reparent" && (!known.has(String(command.parent)) || String(command.parent) === id)) throw new Error("Invalid scene command parent"); }
+            else throw new Error(`Unknown scene command operation ${command.op}`);
+        }
+    }
+    _transformState(object) { return { position: object.position.toArray([]), quaternion: object.quaternion.toArray([]), scale: object.scale.toArray([]) }; }
+    _apply(command) {
+        const id = command.id === undefined ? null : String(command.id);
+        if (command.op === "create") { const parentId = String(command.parent === undefined ? this.rootId : command.parent), factory = this.factories.get(String(command.type || "object")), object = factory(sceneCommandClone(command.options), command); if (!object || typeof object.add !== "function") throw new Error("Scene command factory returned an incompatible object"); this.register(id, object, parentId); if (command.transform) this._apply({ op: "transform", id, ...command.transform }); if (command.properties) for (const property of Object.keys(command.properties)) this._apply({ op: "set", id, property, value: command.properties[property] }); return { op: "remove", id }; }
+        if (command.op === "remove") { const object = this.get(id), parent = object.parent, parentId = parent ? this.idOf(parent) || this.rootId : this.rootId, index = parent && parent.children ? parent.children.indexOf(object) : -1; this.unregister(id, { recursive: false }); return { op: "__restore", id, object, parentId, index }; }
+        if (command.op === "__restore") { const parent = this.get(command.parentId); this.objects.set(id, command.object); this.identities.set(command.object, id); parent.add(command.object); if (command.index >= 0 && parent.children && command.index < parent.children.length - 1) { const current = parent.children.indexOf(command.object); parent.children.splice(current, 1); parent.children.splice(command.index, 0, command.object); } this.stats.created++; return { op: "remove", id }; }
+        if (command.op === "transform") { const object = this.get(id), previous = this._transformState(object), position = sceneCommandVector(command.position, previous.position), quaternion = sceneCommandQuaternion(command.quaternion, previous.quaternion), scale = sceneCommandVector(command.scale, previous.scale); object.position.fromArray(position); object.quaternion.fromArray(quaternion); object.scale.fromArray(scale); if (object.updateMatrix) object.updateMatrix(); this.stats.transformed++; return { op: "transform", id, ...previous }; }
+        if (command.op === "set") { const object = this.get(id), property = command.property, had = Object.prototype.hasOwnProperty.call(object, property), previous = sceneCommandClone(object[property]); object[property] = sceneCommandClone(command.value); this.stats.properties++; return { op: "__set", id, property, value: previous, had }; }
+        if (command.op === "__set") { const object = this.get(id), previous = sceneCommandClone(object[command.property]), had = Object.prototype.hasOwnProperty.call(object, command.property); if (command.had) object[command.property] = sceneCommandClone(command.value); else delete object[command.property]; return { op: "__set", id, property: command.property, value: previous, had }; }
+        if (command.op === "reparent") { const object = this.get(id), previous = object.parent ? this.idOf(object.parent) || this.rootId : this.rootId, parent = this.get(command.parent); parent.add(object); this.stats.reparented++; return { op: "reparent", id, parent: previous }; }
+        throw new Error(`Unsupported internal scene command ${command.op}`);
+    }
+    execute(input, options = {}) {
+        const commands = Array.isArray(input) ? input.map(sceneCommandClone) : [ sceneCommandClone(input) ]; this._validate(commands); if (this.policy) { const principal = String(options.principal || this.principal); for (const command of commands) this.policy.authorize(principal, `scene.${command.op}`, String(command.id === undefined ? this.rootId : command.id), { approval: options.approval, now: options.now }); } const inverses = [], started = this.audit.length;
+        try { for (const command of commands) { const inverse = this._apply(command); inverses.unshift(inverse); this.audit.push({ index: this.audit.length, command: sceneCommandClone(command) }); this.stats.commands++; } } catch (error) { for (const inverse of inverses) try { this._apply(inverse); } catch (_) {} this.audit.length = started; this.stats.failures++; throw error; }
+        if (options.history !== false && this.maxHistory > 0) { this.undoStack.push({ undo: inverses, redo: commands }); if (this.undoStack.length > this.maxHistory) this.undoStack.shift(); this.redoStack.length = 0; }
+        this.stats.transactions++; return { commands: commands.length };
+    }
+    undo() { const transaction = this.undoStack.pop(); if (!transaction) return false; for (const command of transaction.undo) this._apply(command); this.redoStack.push(transaction); this.stats.undos++; return true; }
+    redo() { const transaction = this.redoStack.pop(); if (!transaction) return false; const inverses = []; for (const command of transaction.redo) inverses.unshift(this._apply(command)); transaction.undo = inverses; this.undoStack.push(transaction); this.stats.redos++; return true; }
+    schema() { return { operations: [ "create", "remove", "transform", "set", "reparent" ], factories: Array.from(this.factories.keys()).sort(), allowedProperties: Array.from(this.allowedProperties).sort() }; }
+    executeResponse(response, options) { const commands = response && (response.commands || response.output && response.output.commands); if (!Array.isArray(commands)) throw new Error("Intelligence response does not contain scene commands"); return this.execute(commands, options); }
+    report() { return { objects: this.objects.size, factories: this.factories.size, policy: !!this.policy, principal: this.principal, undo: this.undoStack.length, redo: this.redoStack.length, audit: this.audit.length, stats: Object.assign({}, this.stats), limitations: "Explicit allowlisted scene mutation only. Asset loading, arbitrary code execution, semantic validation, permissions, and multiplayer authority remain external." }; }
+}
+
+function permissionList(value) { return value === undefined ? [] : Array.isArray(value) ? value.map(String) : [ String(value) ]; }
+function permissionMatch(pattern, value) { pattern = String(pattern); value = String(value); if (pattern === "*") return true; const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*"); return new RegExp(`^${escaped}$`).test(value); }
+class RuntimePermissionPolicy {
+    constructor(options = {}) {
+        this.defaultEffect = options.defaultEffect === "allow" ? "allow" : "deny"; this.roles = new Map; this.assignments = new Map; this.principals = new Map; this.approvalRules = []; this.approvals = new Map; this.usage = new Map; this.audit = []; this.maxAudit = Math.max(0, options.maxAudit === undefined ? 1000 : options.maxAudit | 0); this.approvalCounter = 0; this.stats = { decisions: 0, allowed: 0, denied: 0, approvalsIssued: 0, approvalsConsumed: 0, quotaDenied: 0 };
+    }
+    defineRole(name, definition = {}) { this.roles.set(String(name), { allow: permissionList(definition.allow), deny: permissionList(definition.deny), resources: permissionList(definition.resources || "*"), limits: Array.isArray(definition.limits) ? definition.limits.map(limit => ({ action: String(limit.action || "*"), max: Math.max(0, limit.max | 0), window: Math.max(1, Number(limit.window) || 60000) })) : [] }); return this; }
+    removeRole(name) { return this.roles.delete(String(name)); }
+    assign(principal, roles) { this.assignments.set(String(principal), new Set(permissionList(roles))); return this; }
+    grant(principal, definition = {}) { this.principals.set(String(principal), { allow: permissionList(definition.allow), deny: permissionList(definition.deny), resources: permissionList(definition.resources || "*"), limits: Array.isArray(definition.limits) ? definition.limits.map(limit => ({ action: String(limit.action || "*"), max: Math.max(0, limit.max | 0), window: Math.max(1, Number(limit.window) || 60000) })) : [] }); return this; }
+    requireApproval(action, resource = "*") { this.approvalRules.push({ action: String(action), resource: String(resource) }); return this; }
+    issueApproval(principal, action, resource = "*", options = {}) { const now = Number(options.now === undefined ? Date.now() : options.now), ttl = Math.max(1, Number(options.ttl) || 60000), uses = Math.max(1, options.uses | 0 || 1), token = `approval-${++this.approvalCounter}`; this.approvals.set(token, { token, principal: String(principal), action: String(action), resource: String(resource), expires: now + ttl, uses }); this.stats.approvalsIssued++; return token; }
+    revokeApproval(token) { return this.approvals.delete(String(token)); }
+    _definitions(principal) { const output = [], direct = this.principals.get(principal); if (direct) output.push(direct); for (const role of this.assignments.get(principal) || []) { const definition = this.roles.get(role); if (definition) output.push(definition); } return output; }
+    _consumeApproval(token, principal, action, resource, now) { const approval = token && this.approvals.get(String(token)); if (!approval || approval.principal !== principal || approval.expires < now || !permissionMatch(approval.action, action) || !permissionMatch(approval.resource, resource)) return false; approval.uses--; this.stats.approvalsConsumed++; if (approval.uses <= 0) this.approvals.delete(approval.token); return true; }
+    _quota(definitions, principal, action, now, consume) { for (const definition of definitions) for (const limit of definition.limits) if (permissionMatch(limit.action, action)) { const key = `${principal}\u0000${limit.action}`, values = (this.usage.get(key) || []).filter(time => now - time < limit.window); if (values.length >= limit.max) { this.usage.set(key, values); return { ok: false, limit }; } if (consume) { values.push(now); this.usage.set(key, values); } } return { ok: true }; }
+    decide(principalValue, actionValue, resourceValue = "*", context = {}) {
+        const principal = String(principalValue), action = String(actionValue), resource = String(resourceValue), now = Number(context.now === undefined ? Date.now() : context.now), definitions = this._definitions(principal); let allowed = this.defaultEffect === "allow", reason = `default-${this.defaultEffect}`;
+        for (const definition of definitions) { const inScope = definition.resources.some(pattern => permissionMatch(pattern, resource)); if (!inScope) continue; if (definition.deny.some(pattern => permissionMatch(pattern, action))) { allowed = false; reason = "explicit-deny"; break; } if (definition.allow.some(pattern => permissionMatch(pattern, action))) { allowed = true; reason = "explicit-allow"; } }
+        const approvalRequired = allowed && this.approvalRules.some(rule => permissionMatch(rule.action, action) && permissionMatch(rule.resource, resource)); if (approvalRequired && !this._consumeApproval(context.approval, principal, action, resource, now)) { allowed = false; reason = "approval-required"; }
+        if (allowed) { const quota = this._quota(definitions, principal, action, now, context.consume !== false); if (!quota.ok) { allowed = false; reason = "quota-exceeded"; this.stats.quotaDenied++; } }
+        const decision = { allowed, principal, action, resource, reason, time: now, approvalRequired }; this.stats.decisions++; this.stats[allowed ? "allowed" : "denied"]++; if (this.maxAudit > 0) { this.audit.push(decision); if (this.audit.length > this.maxAudit) this.audit.shift(); } return Object.assign({}, decision);
+    }
+    authorize(principal, action, resource = "*", context = {}) { const decision = this.decide(principal, action, resource, context); if (!decision.allowed) { const error = new Error(`Permission denied: ${action} on ${resource} (${decision.reason})`); error.code = "PERMISSION_DENIED"; error.decision = decision; throw error; } return decision; }
+    prune(now = Date.now()) { let removed = 0; for (const [ token, approval ] of this.approvals) if (approval.expires < now) { this.approvals.delete(token); removed++; } return removed; }
+    report() { return { defaultEffect: this.defaultEffect, roles: this.roles.size, principals: this.principals.size, assignments: this.assignments.size, pendingApprovals: this.approvals.size, audit: this.audit.length, stats: Object.assign({}, this.stats), limitations: "In-process authorization policy. Identity verification, cryptographic approval tokens, durable audit storage, and server-side enforcement remain external." }; }
+}
+
+class RuntimeTelemetry {
+    constructor(options = {}) { this.counters = new Map; this.gauges = new Map; this.histograms = new Map; this.events = []; this.spans = new Map; this.completedSpans = []; this.maxEvents = Math.max(0, options.maxEvents === undefined ? 1000 : options.maxEvents | 0); this.maxSpans = Math.max(0, options.maxSpans === undefined ? 1000 : options.maxSpans | 0); this.spanCounter = 0; this.stats = { counterUpdates: 0, gaugeUpdates: 0, observations: 0, events: 0, spansStarted: 0, spansCompleted: 0, spansDropped: 0, merges: 0 }; }
+    increment(name, value = 1) { value = Number(value); if (!Number.isFinite(value)) throw new Error("Telemetry counter increment must be finite"); name = String(name); this.counters.set(name, (this.counters.get(name) || 0) + value); this.stats.counterUpdates++; return this.counters.get(name); }
+    gauge(name, value) { value = Number(value); if (!Number.isFinite(value)) throw new Error("Telemetry gauge must be finite"); this.gauges.set(String(name), value); this.stats.gaugeUpdates++; return value; }
+    observe(name, value) { value = Number(value); if (!Number.isFinite(value)) throw new Error("Telemetry observation must be finite"); name = String(name); let record = this.histograms.get(name); if (!record) this.histograms.set(name, record = { values: [], sum: 0, min: Infinity, max: -Infinity }); record.values.push(value); record.sum += value; record.min = Math.min(record.min, value); record.max = Math.max(record.max, value); this.stats.observations++; return value; }
+    event(name, attributes = {}, time = Date.now()) { const event = { name: String(name), time: Number(time), attributes: Object.assign({}, attributes) }; if (this.maxEvents > 0) { this.events.push(event); if (this.events.length > this.maxEvents) this.events.shift(); } this.stats.events++; return event; }
+    startSpan(name, options = {}) { const id = `span-${++this.spanCounter}`, span = { id, name: String(name), start: Number(options.time === undefined ? Date.now() : options.time), end: null, duration: null, parent: options.parent || null, attributes: Object.assign({}, options.attributes), status: "active" }; this.spans.set(id, span); this.stats.spansStarted++; return id; }
+    endSpan(id, options = {}) { const span = this.spans.get(String(id)); if (!span) return null; span.end = Number(options.time === undefined ? Date.now() : options.time); span.duration = Math.max(0, span.end - span.start); span.status = options.status || "ok"; if (options.attributes) Object.assign(span.attributes, options.attributes); this.spans.delete(span.id); if (this.maxSpans > 0) { this.completedSpans.push(span); if (this.completedSpans.length > this.maxSpans) { this.completedSpans.shift(); this.stats.spansDropped++; } } this.observe(`span.${span.name}.duration`, span.duration); this.stats.spansCompleted++; return Object.assign({}, span, { attributes: Object.assign({}, span.attributes) }); }
+    percentile(name, percentile) { const record = this.histograms.get(String(name)); if (!record || !record.values.length) return null; const values = record.values.slice().sort((a, b) => a - b), p = Math.max(0, Math.min(1, Number(percentile))); const index = (values.length - 1) * p, lower = Math.floor(index), upper = Math.ceil(index); return values[lower] + (values[upper] - values[lower]) * (index - lower); }
+    histogram(name) { const record = this.histograms.get(String(name)); if (!record || !record.values.length) return null; return { count: record.values.length, sum: record.sum, min: record.min, max: record.max, mean: record.sum / record.values.length, p50: this.percentile(name, .5), p95: this.percentile(name, .95), p99: this.percentile(name, .99) }; }
+    snapshot() { const histograms = {}; for (const name of Array.from(this.histograms.keys()).sort()) histograms[name] = this.histogram(name); const observations = {}; for (const name of Array.from(this.histograms.keys()).sort()) observations[name] = this.histograms.get(name).values.slice(); return { counters: Object.fromEntries(Array.from(this.counters.entries()).sort()), gauges: Object.fromEntries(Array.from(this.gauges.entries()).sort()), histograms, observations, events: this.events.map(event => ({ name: event.name, time: event.time, attributes: Object.assign({}, event.attributes) })), spans: this.completedSpans.map(span => Object.assign({}, span, { attributes: Object.assign({}, span.attributes) })), stats: Object.assign({}, this.stats) }; }
+    merge(snapshot) { for (const [ name, value ] of Object.entries(snapshot && snapshot.counters || {})) this.increment(name, value); for (const [ name, value ] of Object.entries(snapshot && snapshot.gauges || {})) this.gauge(name, value); for (const [ name, values ] of Object.entries(snapshot && snapshot.observations || {})) for (const value of values) this.observe(name, value); for (const event of snapshot && snapshot.events || []) this.event(event.name, event.attributes, event.time); for (const span of snapshot && snapshot.spans || []) { if (this.maxSpans > 0) { this.completedSpans.push(Object.assign({}, span, { attributes: Object.assign({}, span.attributes) })); if (this.completedSpans.length > this.maxSpans) { this.completedSpans.shift(); this.stats.spansDropped++; } } } this.stats.merges++; return this; }
+    chromeTrace() { return this.completedSpans.map(span => ({ name: span.name, cat: "faoxom", ph: "X", ts: span.start * 1000, dur: span.duration * 1000, pid: 1, tid: 1, args: Object.assign({}, span.attributes) })).concat(this.events.map(event => ({ name: event.name, cat: "faoxom", ph: "i", s: "g", ts: event.time * 1000, pid: 1, tid: 1, args: Object.assign({}, event.attributes) }))).sort((a, b) => a.ts - b.ts || a.name.localeCompare(b.name)); }
+    clear() { this.counters.clear(); this.gauges.clear(); this.histograms.clear(); this.events.length = 0; this.spans.clear(); this.completedSpans.length = 0; return this; }
+    report() { return { counters: this.counters.size, gauges: this.gauges.size, histograms: this.histograms.size, events: this.events.length, activeSpans: this.spans.size, completedSpans: this.completedSpans.length, stats: Object.assign({}, this.stats), limitations: "In-memory telemetry only. Export transport, durable retention, sampling policy, and distributed trace correlation remain external." }; }
+}
+
+function archiveStable(value) { if (Array.isArray(value)) return value.map(archiveStable); if (value && typeof value === "object") { const output = {}; for (const key of Object.keys(value).sort()) output[key] = archiveStable(value[key]); return output; } if (typeof value === "number" && !Number.isFinite(value)) throw new Error("State archive cannot encode non-finite numbers"); return value; }
+function archiveStringify(value) { return JSON.stringify(archiveStable(value)); }
+function archiveHash(text) { let hash = 2166136261; for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); } return (hash >>> 0).toString(16).padStart(8, "0"); }
+class StateArchive {
+    constructor(options = {}) { this.format = options.format || "faoxom-state"; this.formatVersion = Math.max(1, options.formatVersion | 0 || 1); this.maxBytes = Math.max(1024, Number(options.maxBytes) || 64 * 1024 * 1024); this.codecs = new Map; this.stats = { codecs: 0, captures: 0, restores: 0, sectionsEncoded: 0, sectionsDecoded: 0, migrations: 0, bytesEncoded: 0, failures: 0 }; this.registerCodec("json", { version: 1, encode: value => value, decode: value => value }); }
+    registerCodec(id, definition = {}) { id = String(id); if (this.codecs.has(id)) throw new Error(`Duplicate state archive codec ${id}`); const version = Math.max(1, definition.version | 0 || 1); if (typeof definition.encode !== "function" || typeof definition.decode !== "function") throw new Error("State archive codec requires encode and decode functions"); const migrations = new Map; if (definition.migrations) for (const [ from, migrate ] of Object.entries(definition.migrations)) { if (typeof migrate !== "function") throw new Error("State archive migration must be a function"); migrations.set(Number(from), migrate); } this.codecs.set(id, { id, version, encode: definition.encode, decode: definition.decode, migrations }); this.stats.codecs = this.codecs.size; return this; }
+    removeCodec(id) { if (id === "json") return false; const removed = this.codecs.delete(String(id)); this.stats.codecs = this.codecs.size; return removed; }
+    capture(sections, options = {}) { try { const encoded = {}; for (const name of Object.keys(sections || {}).sort()) { const specification = sections[name] && sections[name].codec ? sections[name] : { codec: "json", value: sections[name] }, codec = this.codecs.get(String(specification.codec || "json")); if (!codec) throw new Error(`Unknown state archive codec ${specification.codec}`); const value = typeof specification.value === "function" ? specification.value() : specification.value; encoded[name] = { codec: codec.id, version: codec.version, value: archiveStable(codec.encode(value, options)) }; this.stats.sectionsEncoded++; } const payload = { format: this.format, version: this.formatVersion, created: options.created === undefined ? 0 : Number(options.created), metadata: archiveStable(options.metadata || {}), sections: encoded }, canonical = archiveStringify(payload), envelope = { checksum: archiveHash(canonical), payload }, text = archiveStringify(envelope), bytes = new TextEncoder().encode(text); if (bytes.length > this.maxBytes) throw new Error("State archive exceeds maximum size"); this.stats.captures++; this.stats.bytesEncoded += bytes.length; return bytes; } catch (error) { this.stats.failures++; throw error; } }
+    inspect(bytes) { const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); if (data.length > this.maxBytes) throw new Error("State archive exceeds maximum size"); let envelope; try { envelope = JSON.parse(new TextDecoder().decode(data)); } catch (_) { throw new Error("State archive is not valid JSON"); } if (!envelope || !envelope.payload || envelope.payload.format !== this.format) throw new Error("State archive format mismatch"); const checksum = archiveHash(archiveStringify(envelope.payload)); if (checksum !== envelope.checksum) throw new Error("State archive checksum mismatch"); return { checksum, format: envelope.payload.format, version: envelope.payload.version, created: envelope.payload.created, metadata: envelope.payload.metadata, sections: Object.keys(envelope.payload.sections || {}).sort(), bytes: data.length, payload: envelope.payload };
+    }
+    restore(bytes, handlers = {}, options = {}) { try { const inspection = this.inspect(bytes), output = {}; if (inspection.version > this.formatVersion) throw new Error("State archive format version is newer than this runtime"); for (const name of inspection.sections) { const section = inspection.payload.sections[name], codec = this.codecs.get(section.codec); if (!codec) throw new Error(`Unknown state archive codec ${section.codec}`); if (section.version > codec.version) throw new Error(`State archive section ${name} is newer than codec ${section.codec}`); let value = section.value, version = section.version; while (version < codec.version) { const migration = codec.migrations.get(version); if (!migration) throw new Error(`Missing state archive migration for ${section.codec} version ${version}`); value = migration(value, options); version++; this.stats.migrations++; } value = codec.decode(value, options); output[name] = value; if (typeof handlers[name] === "function") handlers[name](value, inspection); this.stats.sectionsDecoded++; } this.stats.restores++; return { metadata: inspection.metadata, created: inspection.created, checksum: inspection.checksum, sections: output }; } catch (error) { this.stats.failures++; throw error; } }
+    report() { return { format: this.format, formatVersion: this.formatVersion, maxBytes: this.maxBytes, codecs: Array.from(this.codecs.values(), codec => ({ id: codec.id, version: codec.version, migrations: codec.migrations.size })).sort((a, b) => a.id.localeCompare(b.id)), stats: Object.assign({}, this.stats), limitations: "Deterministic JSON envelope with a non-cryptographic corruption checksum. Encryption, signatures, compression, durable storage, and schema policy remain external." }; }
+}
+
+function workflowClone(value) { if (value === undefined || value === null || typeof value !== "object") return value; if (typeof structuredClone === "function") return structuredClone(value); return JSON.parse(JSON.stringify(value)); }
+class WorkflowRuntime {
+    constructor(options = {}) { this.handlers = new Map; this.nodes = new Map; this.intelligence = options.intelligence || null; this.telemetry = options.telemetry || null; this.order = null; this.lastRun = null; this.stats = { definitions: 0, compilations: 0, runs: 0, nodes: 0, skipped: 0, retries: 0, failures: 0, resumes: 0 }; if (this.intelligence) this.registerHandler("intelligence", async (input, execution) => (await this.intelligence.request(execution.node.capability, input, execution.node.options || {})).output); }
+    registerHandler(name, handler) { if (typeof handler !== "function") throw new Error("Workflow handler must be a function"); this.handlers.set(String(name), handler); return this; }
+    removeHandler(name) { return this.handlers.delete(String(name)); }
+    define(nodes) { this.nodes.clear(); for (const specification of nodes || []) { const node = Object.assign({}, specification, { id: String(specification.id), depends: (specification.depends || []).map(String), handler: String(specification.handler) }); if (!node.id || this.nodes.has(node.id)) throw new Error(`Duplicate or invalid workflow node ${node.id}`); this.nodes.set(node.id, node); } this.order = null; this.stats.definitions++; return this; }
+    addNode(specification) { const node = Object.assign({}, specification, { id: String(specification.id), depends: (specification.depends || []).map(String), handler: String(specification.handler) }); if (!node.id || this.nodes.has(node.id)) throw new Error(`Duplicate or invalid workflow node ${node.id}`); this.nodes.set(node.id, node); this.order = null; return this; }
+    compile() { const indegree = new Map, outgoing = new Map; for (const node of this.nodes.values()) { if (!this.handlers.has(node.handler)) throw new Error(`Unknown workflow handler ${node.handler}`); indegree.set(node.id, node.depends.length); for (const dependency of node.depends) { if (!this.nodes.has(dependency)) throw new Error(`Unknown workflow dependency ${dependency}`); let list = outgoing.get(dependency); if (!list) outgoing.set(dependency, list = []); list.push(node.id); } } const ready = Array.from(indegree.entries()).filter(entry => entry[1] === 0).map(entry => entry[0]).sort(), order = []; while (ready.length) { const id = ready.shift(); order.push(id); for (const next of (outgoing.get(id) || []).sort()) { indegree.set(next, indegree.get(next) - 1); if (indegree.get(next) === 0) { ready.push(next); ready.sort(); } } } if (order.length !== this.nodes.size) throw new Error("Workflow graph contains a cycle"); this.order = order; this.stats.compilations++; return order.slice(); }
+    async _timed(value, timeout) { if (!(timeout > 0)) return await value; let timer; try { return await Promise.race([ value, new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error("Workflow node timed out")), timeout); }) ]); } finally { clearTimeout(timer); } }
+    async execute(context = {}, options = {}) { const order = this.order || this.compile(), checkpoint = options.checkpoint || {}, outputs = Object.assign({}, workflowClone(checkpoint.outputs || {})), status = Object.assign({}, checkpoint.status || {}), events = [], signal = options.signal || null; if (Object.keys(status).length) this.stats.resumes++; for (const id of order) { if (status[id] === "completed" || status[id] === "skipped") continue; if (signal && signal.aborted) { const error = new Error("Workflow aborted"); error.name = "AbortError"; throw error; } const node = this.nodes.get(id), dependencies = {}; for (const dependency of node.depends) dependencies[dependency] = outputs[dependency]; const condition = typeof node.condition === "function" ? await node.condition({ context, dependencies, outputs }) : node.condition; if (condition === false) { status[id] = "skipped"; events.push({ node: id, type: "skipped" }); this.stats.skipped++; continue; } const input = typeof node.input === "function" ? await node.input({ context, dependencies, outputs }) : workflowClone(node.input), handler = this.handlers.get(node.handler), retries = Math.max(0, node.retries | 0), span = this.telemetry && this.telemetry.startSpan(`workflow.${id}`, { time: options.now === undefined ? Date.now() : options.now, attributes: { handler: node.handler } }); let attempt = 0, completed = false, lastError; while (attempt <= retries && !completed) { attempt++; events.push({ node: id, type: "start", attempt }); try { outputs[id] = await this._timed(Promise.resolve(handler(input, { node, context, dependencies, outputs, signal, attempt, workflow: this })), Number(node.timeout) || 0); status[id] = "completed"; completed = true; events.push({ node: id, type: "completed", attempt }); this.stats.nodes++; } catch (error) { lastError = error; events.push({ node: id, type: "failed", attempt, error: error.message || String(error) }); if (attempt <= retries) this.stats.retries++; } } if (span) this.telemetry.endSpan(span, { time: options.now === undefined ? Date.now() : options.now, status: completed ? "ok" : "error" }); if (!completed) { status[id] = "failed"; this.stats.failures++; const error = new Error(`Workflow node failed: ${id}`); error.cause = lastError; error.checkpoint = { outputs: workflowClone(outputs), status: Object.assign({}, status) }; if (!options.continueOnError) throw error; } } const result = { outputs, status, events, checkpoint: { outputs: workflowClone(outputs), status: Object.assign({}, status) } }; this.lastRun = result; this.stats.runs++; return result; }
+    describe() { return { order: (this.order || this.compile()).slice(), nodes: Array.from(this.nodes.values(), node => ({ id: node.id, handler: node.handler, depends: node.depends.slice(), retries: Math.max(0, node.retries | 0), timeout: Number(node.timeout) || 0 })).sort((a, b) => a.id.localeCompare(b.id)), handlers: Array.from(this.handlers.keys()).sort() }; }
+    report() { return { nodes: this.nodes.size, handlers: this.handlers.size, compiled: !!this.order, stats: Object.assign({}, this.stats), limitations: "Deterministic in-process DAG orchestration. Distributed scheduling, durable queues, sandboxing, and exactly-once external side effects remain external." }; }
+}
 
 class DecalGeometry extends Geometry {
     constructor(zarna, zarnb, zarnc) {
@@ -28005,6 +29461,16 @@ class NetcodeSession {
 }
 
 
+const OFFSCREEN_COMMANDS=Object.freeze({FRAME:1,RESIZE:2,CAMERA:3,POINTER:4,QUALITY:5,STOP:255});
+class SharedCommandChannel{
+ constructor(options={}){if(typeof SharedArrayBuffer!=="undefined"&&options instanceof SharedArrayBuffer)options={buffer:options};this.capacity=Math.max(2,options.capacity||64);this.wordsPerSlot=Math.max(8,options.wordsPerSlot||16);const headerWords=16,bytes=(headerWords+this.capacity*this.wordsPerSlot)*4;if(options.buffer){this.buffer=options.buffer;this.header=new Int32Array(this.buffer,0,headerWords);this.capacity=Atomics.load(this.header,6);this.wordsPerSlot=Atomics.load(this.header,7);}else{if(typeof SharedArrayBuffer==="undefined")throw new Error("SharedCommandChannel requires SharedArrayBuffer and cross-origin isolation");this.buffer=new SharedArrayBuffer(bytes);this.header=new Int32Array(this.buffer,0,headerWords);Atomics.store(this.header,6,this.capacity);Atomics.store(this.header,7,this.wordsPerSlot);}this.words=new Int32Array(this.buffer);this.floats=new Float32Array(this.buffer);this.headerWords=headerWords;this.disposed=false;this.stats={sent:0,received:0,dropped:0,acknowledged:0};}
+ send(opcode,values=[],flags=0){if(this.disposed||Atomics.load(this.header,3))return false;const write=Atomics.load(this.header,0),read=Atomics.load(this.header,1);if(write-read>=this.capacity){Atomics.add(this.header,2,1);this.stats.dropped++;return false;}const sequence=Atomics.add(this.header,4,1)+1,slot=write%this.capacity,base=this.headerWords+slot*this.wordsPerSlot,count=Math.min(values.length,this.wordsPerSlot-4);this.words[base]=opcode|0;this.words[base+1]=sequence;this.words[base+2]=flags|0;this.words[base+3]=count;for(let index=0;index<count;index++)this.floats[base+4+index]=Number(values[index])||0;Atomics.store(this.header,0,write+1);Atomics.notify(this.header,0);this.stats.sent++;return sequence;}
+ receive(){if(this.disposed)return null;const read=Atomics.load(this.header,1),write=Atomics.load(this.header,0);if(read>=write)return null;const slot=read%this.capacity,base=this.headerWords+slot*this.wordsPerSlot,count=Math.min(this.words[base+3],this.wordsPerSlot-4),values=new Float32Array(count);for(let index=0;index<count;index++)values[index]=this.floats[base+4+index];const command={opcode:this.words[base],sequence:this.words[base+1],flags:this.words[base+2],values};Atomics.store(this.header,1,read+1);Atomics.notify(this.header,1);this.stats.received++;return command;}
+ drain(handler,limit=this.capacity){let count=0,command;while(count<limit&&(command=this.receive())){handler(command);this.acknowledge(command.sequence);count++;}return count;}
+ acknowledge(sequence){Atomics.store(this.header,5,sequence|0);Atomics.notify(this.header,5);this.stats.acknowledged++;return this;}acknowledged(){return Atomics.load(this.header,5);}async waitForAck(sequence,timeout=1000){if(this.acknowledged()>=sequence)return true;const start=Date.now();while(Date.now()-start<timeout){const current=this.acknowledged();if(current>=sequence)return true;if(typeof Atomics.waitAsync==="function"){const result=Atomics.waitAsync(this.header,5,current,Math.min(50,timeout-(Date.now()-start)));if(result.async)await result.value;}else await new Promise(resolve=>setTimeout(resolve,1));}return this.acknowledged()>=sequence;}
+ pending(){return Math.max(0,Atomics.load(this.header,0)-Atomics.load(this.header,1));}close(){if(this.disposed)return this;Atomics.store(this.header,3,1);Atomics.notify(this.header,0);return this;}report(){return{capacity:this.capacity,wordsPerSlot:this.wordsPerSlot,pending:this.pending(),closed:!!Atomics.load(this.header,3),sharedBytes:this.buffer.byteLength,atomic:{write:Atomics.load(this.header,0),read:Atomics.load(this.header,1),dropped:Atomics.load(this.header,2),acknowledged:this.acknowledged()},stats:{...this.stats}};}dispose(){if(this.disposed)return this;this.close();this.disposed=true;return this;}
+}
+
 class OffscreenEngine {
     constructor(zaiea) {
         zaiea = zaiea || {};
@@ -28026,6 +29492,12 @@ class OffscreenEngine {
         this._waiters = [];
         this._transferred = false;
         this._terminated = false;
+        this.sharedCommands = zaiea.sharedCommands !== false;
+        this.commandCapacity = Math.max(8, zaiea.commandCapacity || 64);
+        this.commandChannel = null;
+        this.commandMode = "postMessage";
+        this.stats.sharedCommands = 0;
+        this.stats.commandFallbacks = 0;
     }
     on(zaiea, zaieb) {
         if (typeof zaieb !== "function") return this;
@@ -28092,7 +29564,9 @@ class OffscreenEngine {
                 zaieb.lastDraws = zaiec.draws;
                 zaieb.stats.renders++;
             }
+            if (zaiec.type === "frame") { zaieb.lastDraws = zaiec.draws; zaieb.stats.renders++; }
             if (zaiec.type === "loaded") zaieb.stats.loaded++;
+            if (zaiec.type === "shared-commands") zaieb.stats.workerSharedCommands = zaiec.total;
             if (zaiec.type === "error") zaieb.emit("error", zaiec.message, zaiec.command);
             zaieb._resolveWaiters(zaiec);
             zaieb.emit(zaiec.type, zaiec);
@@ -28101,13 +29575,16 @@ class OffscreenEngine {
             zaieb.emit("error", zaiea && zaiea.message ? zaiea.message : "worker error", "worker");
         };
         var zaiec = this._waitFor("ready");
+        var zaied = null;
+        if (this.sharedCommands && typeof SharedArrayBuffer !== "undefined" && (typeof crossOriginIsolated === "undefined" || crossOriginIsolated)) { try { this.commandChannel = new SharedCommandChannel({ capacity: this.commandCapacity }); this.commandMode = "shared"; zaied = this.commandChannel.buffer; } catch (zaiea) { this.commandChannel = null; } }
         this.worker.postMessage({
             type: "init",
             canvas: zaiea,
             width: this.width,
             height: this.height,
             background: this.background,
-            fov: this.fov
+            fov: this.fov,
+            commandBuffer: zaied
         }, [ zaiea ]);
         await zaiec;
         this.ready = true;
@@ -28134,12 +29611,13 @@ class OffscreenEngine {
     setCamera(zaiea) {
         if (!this.ready) throw new Error("OffscreenEngine not initialized");
         zaiea = zaiea || {};
-        this.worker.postMessage({
+        var zaieb = zaiea.position || [ 0, 0, 5 ], zaiec = zaiea.target || [ 0, 0, 0 ], zaied = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.CAMERA, [ zaiea.fov || this.fov, zaieb[0], zaieb[1], zaieb[2], zaiec[0], zaiec[1], zaiec[2] ]);
+        if (zaied) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "camera",
             fov: zaiea.fov,
             position: zaiea.position,
             target: zaiea.target
-        });
+        }); }
         return this;
     }
     async render() {
@@ -28174,11 +29652,12 @@ class OffscreenEngine {
         if (!this.ready) return this;
         this.width = Math.max(1, Math.floor(zaiea || this.width));
         this.height = Math.max(1, Math.floor(zaieb || this.height));
-        this.worker.postMessage({
+        var zaiec = this.commandChannel && this.commandChannel.send(OFFSCREEN_COMMANDS.RESIZE, [ this.width, this.height ]);
+        if (zaiec) this.stats.sharedCommands++; else { this.stats.commandFallbacks++; this.worker.postMessage({
             type: "resize",
             width: this.width,
             height: this.height
-        });
+        }); }
         return this;
     }
     async ping() {
@@ -28196,9 +29675,10 @@ class OffscreenEngine {
         var zaiea = this;
         var zaieb = function() {
             if (!zaiea._loopActive || zaiea._terminated) return;
-            zaiea.worker.postMessage({
+            var zaiec = zaiea.commandChannel && zaiea.commandChannel.send(OFFSCREEN_COMMANDS.FRAME, [ typeof performance !== "undefined" && performance.now ? performance.now() : Date.now() ]);
+            if (zaiec) zaiea.stats.sharedCommands++; else { zaiea.stats.commandFallbacks++; zaiea.worker.postMessage({
                 type: "render"
-            });
+            }); }
             zaiea._frameHandle = requestAnimationFrame(zaieb);
         };
         this._frameHandle = requestAnimationFrame(zaieb);
@@ -28210,11 +29690,14 @@ class OffscreenEngine {
         this._frameHandle = undefined;
         return this;
     }
+    report() { return { ready: this.ready, width: this.width, height: this.height, commandMode: this.commandMode, commandChannel: this.commandChannel ? this.commandChannel.report() : null, stats: Object.assign({}, this.stats) }; }
     terminate() {
         this.stop();
         this._terminated = true;
+        if (this.commandChannel) this.commandChannel.dispose();
         if (this.worker) this.worker.terminate();
         this.worker = null;
+        this.commandChannel = null;
         this.ready = false;
         return this;
     }
@@ -29302,7 +30785,7 @@ class TaskPool {
 }
 
 
-var zajla = [ "anchors", "plane-detection", "hand-tracking", "dom-overlay", "passthrough" ];
+var zajla = [ "anchors", "plane-detection", "mesh-detection", "hand-tracking", "dom-overlay", "passthrough" ];
 
 class WebXRAR {
     constructor(zajla) {
@@ -29316,6 +30799,7 @@ class WebXRAR {
         this.anchors = {};
         this.anchorCounter = 0;
         this.planes = [];
+        this.meshes = [];
         this.passthroughLayer = null;
         this.foveation = null;
         this.hits = [];
@@ -29385,6 +30869,7 @@ class WebXRAR {
         this.hitTestSource = null;
         this.anchors = {};
         this.planes = [];
+        this.meshes = [];
         this.passthroughLayer = null;
         this.emit("end");
     }
@@ -29437,6 +30922,9 @@ class WebXRAR {
         if (zajla.worldInformation && zajla.worldInformation.detectedPlanes) {
             this.planes = Array.from(zajla.worldInformation.detectedPlanes);
         }
+        if (zajla.worldInformation && zajla.worldInformation.detectedMeshes) {
+            this.meshes = Array.from(zajla.worldInformation.detectedMeshes);
+        }
         return this;
     }
     async createAnchorFromHit(zajla) {
@@ -29484,6 +30972,9 @@ class WebXRAR {
                 plane: zajla
             };
         });
+    }
+    getMeshes() {
+        return this.meshes.slice();
     }
     hasFeature(zajla) {
         return this.enabledFeatures.indexOf(zajla) !== -1;
@@ -34235,6 +35726,31 @@ class AssetLoader {
             basis: "/decoders/basis_transcoder.js",
             basisWasm: "/decoders/basis_transcoder.wasm"
         };
+        this.allowRemoteDecoders = this.options.allowRemoteDecoders === true;
+        this.trustedDecoderOrigins = Array.isArray(this.options.trustedDecoderOrigins) ? this.options.trustedDecoderOrigins.slice() : [];
+    }
+    decoderResourceURL(zalva) {
+        if (!this.allowRemoteDecoders) throw new Error("Remote decoder loading is disabled. Use embedded decoders or explicitly set allowRemoteDecoders with trustedDecoderOrigins.");
+        var zalvb = typeof globalThis !== "undefined" && globalThis.location && globalThis.location.href ? globalThis.location.href : undefined;
+        var zalvc;
+        try {
+            zalvc = zalvb ? new URL(zalva, zalvb) : new URL(zalva);
+        } catch (zalvd) {
+            throw new Error("Remote decoder URL must be absolute outside a browser environment");
+        }
+        if (zalvc.username || zalvc.password) throw new Error("Remote decoder URLs must not contain credentials");
+        if (zalvc.protocol !== "https:" && !(zalvc.protocol === "http:" && zalvb && zalvc.origin === new URL(zalvb).origin)) throw new Error("Remote decoders require HTTPS or an explicitly enabled same-origin HTTP development page");
+        var zalve = zalvb && zalvc.origin === new URL(zalvb).origin;
+        if (!zalve && this.trustedDecoderOrigins.indexOf(zalvc.origin) === -1) throw new Error("Remote decoder origin is not trusted: " + zalvc.origin);
+        return zalvc.href;
+    }
+    async fetchDecoderResource(zalva) {
+        var zalvb = await fetch(this.decoderResourceURL(zalva), {
+            credentials: "omit",
+            redirect: "error"
+        });
+        if (!zalvb.ok) throw new Error("Decoder request failed: " + zalva);
+        return zalvb;
     }
     async loadDecoderScript(zalva, zalvb) {
         if (this.decoderCache[zalvb]) return this.decoderCache[zalvb];
@@ -34244,8 +35760,7 @@ class AssetLoader {
             var zalve = faoxomembeddeddecodersource[zalvc];
             zalvd = typeof atob === "function" ? (new TextDecoder).decode(new Uint8Array(faoxombase64bytes(zalve))) : typeof Buffer !== "undefined" ? Buffer.from(zalve.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8") : "";
         } else {
-            var zalvf = await fetch(zalva);
-            if (!zalvf.ok) throw new Error("Decoder request failed: " + zalva);
+            var zalvf = await this.fetchDecoderResource(zalva);
             zalvd = await zalvf.text();
         }
         var zalvg = new Function("process", zalvd + "\nreturn typeof " + zalvb + " !== 'undefined' ? " + zalvb + " : null;");
@@ -34262,7 +35777,7 @@ class AssetLoader {
     async loadDracoDecoder() {
         if (this.decoderCache.dracoModule) return this.decoderCache.dracoModule;
         var zalva = await this.loadDecoderScript(this.decoderPaths.draco, "DracoDecoderModule");
-        var zalvb = faoxomembeddeddecoderwasm.draco ? faoxombase64bytes(faoxomembeddeddecoderwasm.draco) : await (await fetch(this.decoderPaths.dracoWasm)).arrayBuffer();
+        var zalvb = faoxomembeddeddecoderwasm.draco ? faoxombase64bytes(faoxomembeddeddecoderwasm.draco) : await (await this.fetchDecoderResource(this.decoderPaths.dracoWasm)).arrayBuffer();
         var zalvc = await zalva({
             wasmBinary: zalvb
         });
@@ -34276,7 +35791,7 @@ class AssetLoader {
         return zalva;
     }
     async loadBasisWasm() {
-        return faoxomembeddeddecoderwasm.basis ? faoxombase64bytes(faoxomembeddeddecoderwasm.basis) : await (await fetch(this.decoderPaths.basisWasm)).arrayBuffer();
+        return faoxomembeddeddecoderwasm.basis ? faoxombase64bytes(faoxomembeddeddecoderwasm.basis) : await (await this.fetchDecoderResource(this.decoderPaths.basisWasm)).arrayBuffer();
     }
     async loadBasisModule() {
         if (this.decoderCache.basisRuntime) return this.decoderCache.basisRuntime;
@@ -39364,6 +40879,66 @@ class WebXRPlaneDetector {
 }
 
 
+function roomMeshArray(value, Type) { if (!value) return new Type(0); if (ArrayBuffer.isView(value)) return value instanceof Type ? new Type(value) : new Type(value); const result = new Type(value.length * (value.length && value[0] && value[0].x !== undefined ? 3 : 1)); if (value.length && value[0] && value[0].x !== undefined) for (let index = 0; index < value.length; index++) { result[index * 3] = value[index].x; result[index * 3 + 1] = value[index].y; result[index * 3 + 2] = value[index].z; } else result.set(value); return result; }
+
+class WebXRRoomMesh {
+    constructor(options = {}) {
+        this.root = options.root || new Group;
+        this.root.name = options.name || "WebXRRoomMesh";
+        this.materialFactory = options.materialFactory || (label => new StandardMaterial({ color: label === "floor" ? 0x668899 : label === "wall" ? 0x8899aa : 0x778899, transparent: true, opacity: .25 }));
+        this.records = new Map;
+        this.identities = new WeakMap;
+        this.nextId = 1;
+        this.referenceSpace = options.referenceSpace || null;
+        this.stats = { frames: 0, added: 0, updated: 0, removed: 0, vertices: 0, triangles: 0, poseUpdates: 0 };
+    }
+    identity(mesh) { if (mesh.uid !== undefined) return String(mesh.uid); if (mesh.id !== undefined) return String(mesh.id); if (!this.identities.has(mesh)) this.identities.set(mesh, `room-mesh-${this.nextId++}`); return this.identities.get(mesh); }
+    geometry(source) {
+        const positions = roomMeshArray(source.vertices, Float32Array), indices = roomMeshArray(source.indices, Uint32Array);
+        if (positions.length % 3 !== 0) throw new Error("WebXR room mesh vertices must contain xyz triplets");
+        if (indices.length % 3 !== 0) throw new Error("WebXR room mesh indices must contain triangles");
+        const geometry = new Geometry; geometry.setAttribute("position", positions, 3); if (indices.length) geometry.setIndex(indices); geometry.computeVertexNormals(); geometry.computeBounds();
+        geometry.userData.roomMesh = { label: source.semanticLabel || source.label || "unknown", lastChangedTime: source.lastChangedTime || 0 };
+        return geometry;
+    }
+    update(frame, referenceSpace = this.referenceSpace) {
+        if (!frame) return { added: [], updated: [], removed: [] };
+        const world = frame.worldInformation || frame, detected = world.detectedMeshes || frame.detectedMeshes;
+        if (!detected) return { added: [], updated: [], removed: [] };
+        const seen = new Set, added = [], updated = [];
+        for (const source of detected) {
+            const id = this.identity(source); seen.add(id); const changed = Number(source.lastChangedTime) || 0; let record = this.records.get(id);
+            if (!record) {
+                const geometry = this.geometry(source), label = source.semanticLabel || source.label || "unknown", object = new Mesh(geometry, this.materialFactory(label, source)); object.name = id; object.type = "WebXRRoomMeshSurface"; object.userData.roomMeshLabel = label; this.root.add(object);
+                record = { id, source, object, geometry, label, lastChangedTime: changed, worldBounds: new Box3, vertices: geometry.attributes.position.array.length / 3, triangles: geometry.index ? geometry.index.length / 3 : geometry.attributes.position.array.length / 9 };
+                this.records.set(id, record); this.stats.added++; added.push(record);
+            } else if (changed !== record.lastChangedTime) {
+                const geometry = this.geometry(source); record.geometry.dispose(); record.geometry = geometry; record.object.geometry = geometry; record.lastChangedTime = changed; record.source = source; record.vertices = geometry.attributes.position.array.length / 3; record.triangles = geometry.index ? geometry.index.length / 3 : geometry.attributes.position.array.length / 9; this.stats.updated++; updated.push(record);
+            }
+            const space = source.meshSpace || source.space, pose = frame.getPose && space && referenceSpace ? frame.getPose(space, referenceSpace) : source.pose || null;
+            if (pose && pose.transform) {
+                const transform = pose.transform, matrix = transform.matrix ? new Matrix4().fromArray(transform.matrix) : null;
+                if (matrix) matrix.decompose(record.object.position, record.object.quaternion, record.object.scale);
+                else { if (transform.position) record.object.position.set(transform.position.x || 0, transform.position.y || 0, transform.position.z || 0); if (transform.orientation) record.object.quaternion.set(transform.orientation.x || 0, transform.orientation.y || 0, transform.orientation.z || 0, transform.orientation.w === undefined ? 1 : transform.orientation.w); }
+                this.stats.poseUpdates++;
+            }
+            record.object.updateMatrixWorld(true); record.worldBounds.copy(record.geometry.boundingBox).applyMatrix4(record.object.matrixWorld);
+        }
+        const removed = [];
+        for (const [ id, record ] of this.records) if (!seen.has(id)) { this.root.remove(record.object); record.geometry.dispose(); if (record.object.material && record.object.material.dispose && record.object.material.userData && record.object.material.userData.roomMeshOwned) record.object.material.dispose(); this.records.delete(id); this.stats.removed++; removed.push(record); }
+        this.stats.frames++; this.recount(); return { added, updated, removed };
+    }
+    recount() { let vertices = 0, triangles = 0; for (const record of this.records.values()) { vertices += record.vertices; triangles += record.triangles; } this.stats.vertices = vertices; this.stats.triangles = triangles; }
+    getMeshes() { return Array.from(this.records.values()); }
+    getByLabel(label) { return this.getMeshes().filter(record => record.label === label); }
+    nearest(point, label) { const position = point && point.isVector3 ? point : new Vector3(point && point.x || 0, point && point.y || 0, point && point.z || 0); let best = null, distance = Infinity; for (const record of this.records.values()) { if (label && record.label !== label) continue; const value = record.worldBounds.distanceToPoint(position); if (value < distance) { distance = value; best = record; } } return best ? { record: best, distance } : null; }
+    createOcclusionMaterial(factory) { for (const record of this.records.values()) record.object.material = factory ? factory(record) : new StandardMaterial({ color: 0, colorWrite: false, depthWrite: true }); return this; }
+    report() { const labels = {}; for (const record of this.records.values()) labels[record.label] = (labels[record.label] || 0) + 1; return { meshes: this.records.size, labels, stats: Object.assign({}, this.stats), limitations: "Consumes WebXR detected mesh triangles when supplied by the runtime. Room closure, semantic accuracy, persistence, and privacy policy remain platform and application responsibilities." }; }
+    clear() { for (const record of this.records.values()) { this.root.remove(record.object); record.geometry.dispose(); } this.records.clear(); this.recount(); return this; }
+    dispose() { return this.clear(); }
+}
+
+
 class WebXRLightEstimator {
     constructor() {
         this.primaryLightDirection = new Vector3(0, 1, 0);
@@ -42194,6 +43769,19 @@ class GPUBroadphase {
 }
 
 
+function cloneState(value,seen=new Map()){if(value===null||typeof value!=="object")return value;if(seen.has(value))return seen.get(value);if(ArrayBuffer.isView(value)){const copy=new value.constructor(value);seen.set(value,copy);return copy;}if(value instanceof ArrayBuffer){const copy=value.slice(0);seen.set(value,copy);return copy;}if(Array.isArray(value)){const copy=[];seen.set(value,copy);for(const item of value)copy.push(cloneState(item,seen));return copy;}const copy={};seen.set(value,copy);for(const key of Object.keys(value).sort())copy[key]=cloneState(value[key],seen);return copy;}
+function equalInput(a,b){if(a===b)return true;if(!a||!b||typeof a!=="object"||typeof b!=="object")return false;if(ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;}const ak=Object.keys(a).sort(),bk=Object.keys(b).sort();if(ak.length!==bk.length)return false;for(let i=0;i<ak.length;i++)if(ak[i]!==bk[i]||!equalInput(a[ak[i]],b[bk[i]]))return false;return true;}
+function hashState(value,seed=2166136261){let hash=seed>>>0;const update=byte=>{hash^=byte;hash=Math.imul(hash,16777619)>>>0;},walk=item=>{if(item===null){update(0);return;}const type=typeof item;if(type==="number"){const bytes=new Uint8Array(new Float64Array([item]).buffer);for(const byte of bytes)update(byte);return;}if(type==="boolean"){update(item?1:2);return;}if(type==="string"){for(let i=0;i<item.length;i++){const code=item.charCodeAt(i);update(code&255);update(code>>>8);}return;}if(ArrayBuffer.isView(item)){const bytes=new Uint8Array(item.buffer,item.byteOffset,item.byteLength);for(const byte of bytes)update(byte);return;}if(item instanceof ArrayBuffer){for(const byte of new Uint8Array(item))update(byte);return;}if(Array.isArray(item)){update(3);for(const entry of item)walk(entry);return;}if(type==="object"){update(4);for(const key of Object.keys(item).sort()){walk(key);walk(item[key]);}}};walk(value);return hash>>>0;}
+class RollbackSimulation{
+ constructor(options={}){this.simulation=options.simulation;if(!this.simulation)throw new Error("RollbackSimulation requires a FixedSimulation-compatible simulation");if(this.simulation.inputDelay)throw new Error("RollbackSimulation requires simulation.inputDelay to be zero; schedule network delay before submitting inputs");this.maxRollback=Math.max(1,options.maxRollback||120);this.defaultInput=cloneState(options.defaultInput===undefined?this.simulation.defaultInput:options.defaultInput);this.predictor=typeof options.predictor==="function"?options.predictor:(tick,previous)=>cloneState(previous===undefined?this.defaultInput:previous);this.compare=typeof options.compare==="function"?options.compare:equalInput;this.onRollback=typeof options.onRollback==="function"?options.onRollback:null;this.onHashMismatch=typeof options.onHashMismatch==="function"?options.onHashMismatch:null;this.inputs=new Map();this.usedInputs=new Map();this.predicted=new Set();this.snapshots=new Map();this.hashes=new Map();this.confirmedTick=-1;this.disposed=false;this.stats={steps:0,predictions:0,corrections:0,rollbacks:0,replayedTicks:0,maxRollbackDepth:0,droppedLateInputs:0,hashChecks:0,hashMismatches:0};this.saveSnapshot(this.simulation.tick);}
+ assertAlive(){if(this.disposed)throw new Error("RollbackSimulation has been disposed");}saveSnapshot(tick=this.simulation.tick){const snapshot=cloneState(this.simulation.snapshot());this.snapshots.set(tick,snapshot);this.hashes.set(tick,hashState(snapshot));return snapshot;}inputForTick(tick){if(this.inputs.has(tick))return{input:cloneState(this.inputs.get(tick)),predicted:false};const previous=this.usedInputs.has(tick-1)?this.usedInputs.get(tick-1):this.defaultInput;return{input:cloneState(this.predictor(tick,cloneState(previous),this)),predicted:true};}
+ setInput(tick,input,confirmed=true){this.assertAlive();tick|=0;const value=cloneState(input),used=this.usedInputs.get(tick);this.inputs.set(tick,value);if(confirmed)this.confirmedTick=Math.max(this.confirmedTick,tick);if(tick<this.simulation.tick){if(used!==undefined&&!this.compare(used,value)){this.stats.corrections++;if(!this.rollback(tick))this.stats.droppedLateInputs++;}else if(used===undefined&&tick<this.simulation.tick-this.maxRollback)this.stats.droppedLateInputs++;}return this;}step(){this.assertAlive();const tick=this.simulation.tick;this.saveSnapshot(tick);const selected=this.inputForTick(tick);this.simulation.pushInput(tick,cloneState(selected.input));this.usedInputs.set(tick,cloneState(selected.input));if(selected.predicted){this.predicted.add(tick);this.stats.predictions++;}else this.predicted.delete(tick);this.simulation.stepOnce();this.saveSnapshot(this.simulation.tick);this.stats.steps++;this.prune();return this;}
+ advance(delta){this.assertAlive();this.simulation.accumulator+=Math.min(Math.max(delta||0,0),.25);let steps=0;while(this.simulation.accumulator>=this.simulation.timeStep&&steps<this.simulation.maxSubSteps){this.simulation.accumulator-=this.simulation.timeStep;this.step();steps++;}if(steps===this.simulation.maxSubSteps)this.simulation.accumulator=0;return steps;}stepTo(targetTick){this.assertAlive();while(this.simulation.tick<targetTick)this.step();return this;}
+ rollback(tick){this.assertAlive();tick|=0;const snapshot=this.snapshots.get(tick);if(!snapshot)return false;const target=this.simulation.tick,depth=target-tick;if(depth<0||depth>this.maxRollback)return false;this.simulation.restore(cloneState(snapshot));for(let replay=tick;replay<target;replay++){const selected=this.inputForTick(replay);this.simulation.pushInput(replay,cloneState(selected.input));this.usedInputs.set(replay,cloneState(selected.input));if(selected.predicted)this.predicted.add(replay);else this.predicted.delete(replay);this.simulation.stepOnce();this.saveSnapshot(this.simulation.tick);}this.stats.rollbacks++;this.stats.replayedTicks+=depth;this.stats.maxRollbackDepth=Math.max(this.stats.maxRollbackDepth,depth);if(this.onRollback)this.onRollback(tick,target,depth,this);this.prune();return true;}verifyHash(tick,remoteHash,peer=null){this.assertAlive();this.stats.hashChecks++;const local=this.hashes.get(tick),matches=local!==undefined&&local===(remoteHash>>>0);if(!matches){this.stats.hashMismatches++;if(this.onHashMismatch)this.onHashMismatch(tick,local,remoteHash>>>0,peer,this);}return{tick,local,remote:remoteHash>>>0,matches,peer};}
+ prune(){const minimum=this.simulation.tick-this.maxRollback;for(const map of [this.snapshots,this.hashes,this.usedInputs])for(const key of map.keys())if(key<minimum)map.delete(key);for(const key of this.predicted)if(key<minimum)this.predicted.delete(key);for(const key of this.inputs.keys())if(key<minimum)this.inputs.delete(key);return this;}stateHash(tick=this.simulation.tick){return this.hashes.get(tick);}report(){return{tick:this.simulation.tick,confirmedTick:this.confirmedTick,maxRollback:this.maxRollback,history:{snapshots:this.snapshots.size,inputs:this.inputs.size,predicted:this.predicted.size,hashes:this.hashes.size},stats:{...this.stats},limitations:{determinism:"Replay is deterministic only when the simulation, callbacks, inputs, and runtime math are deterministic. Floating-point physics is not claimed to be bit-identical across browsers or CPU architectures."}};}dispose(){if(this.disposed)return this;this.disposed=true;this.inputs.clear();this.usedInputs.clear();this.predicted.clear();this.snapshots.clear();this.hashes.clear();this.simulation=null;this.onRollback=null;this.onHashMismatch=null;return this;}
+}
+const cloneRollbackState=cloneState,hashRollbackState=hashState;
+
 class ResidencyManager {
     constructor(zaisa) {
         zaisa = zaisa || {};
@@ -43472,6 +45060,295 @@ class AutomaticLOD extends Object3D {
         this.activeLevel = -1;
         return this;
     }
+}
+
+
+const SLOT_BITS = 20;
+const SLOT_MASK = (1 << SLOT_BITS) - 1;
+const FLAG_CRITICAL = 1;
+const FLAG_FOCUSED = 2;
+const FLAG_INTERACTIVE = 4;
+const FLAG_VISIBLE = 8;
+
+function finite(value, fallback) {
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+function costOf(representation) {
+    return {
+        triangles: Math.max(0, finite(representation && representation.triangles, 0)),
+        drawCalls: Math.max(0, finite(representation && representation.drawCalls, representation ? 1 : 0)),
+        memoryBytes: Math.max(0, finite(representation && representation.memoryBytes, 0))
+    };
+}
+
+class SemanticLODManager {
+    constructor(options = {}) {
+        this.capacity = Math.max(16, options.capacity | 0 || 256);
+        this.count = 0;
+        this.frame = 0;
+        this.hysteresis = Math.max(0, finite(options.hysteresis, .12));
+        this.cooldownFrames = Math.max(0, options.cooldownFrames | 0 || 2);
+        this.categoryWeights = Object.assign({ default: 1, environment: .8, prop: 1, character: 1.5, vehicle: 1.35, landmark: 1.7, gameplay: 2 }, options.categoryWeights);
+        this.budgets = Object.assign({ triangles: Infinity, drawCalls: Infinity, memoryBytes: Infinity }, options.budgets);
+        this.active = new Uint8Array(this.capacity);
+        this.generation = new Uint16Array(this.capacity);
+        this.positionX = new Float64Array(this.capacity);
+        this.positionY = new Float64Array(this.capacity);
+        this.positionZ = new Float64Array(this.capacity);
+        this.radius = new Float32Array(this.capacity);
+        this.importance = new Float32Array(this.capacity);
+        this.flags = new Uint8Array(this.capacity);
+        this.current = new Uint16Array(this.capacity);
+        this.lastChanged = new Uint32Array(this.capacity);
+        this.records = new Array(this.capacity);
+        this.free = [];
+        this.nextSlot = 0;
+        this.stats = { registered: 0, removed: 0, selections: 0, transitions: 0, budgetDowngrades: 0, culled: 0 };
+        this.lastReport = null;
+    }
+    grow() {
+        if (this.capacity >= SLOT_MASK) throw new Error("SemanticLODManager handle capacity exhausted");
+        const next = Math.min(SLOT_MASK, this.capacity * 2);
+        for (const name of [ "active", "generation", "positionX", "positionY", "positionZ", "radius", "importance", "flags", "current", "lastChanged" ]) {
+            const value = this[name];
+            const grown = new value.constructor(next);
+            grown.set(value);
+            this[name] = grown;
+        }
+        this.records.length = next;
+        this.capacity = next;
+    }
+    handle(slot) {
+        return ((this.generation[slot] << SLOT_BITS) | slot) >>> 0;
+    }
+    slot(handle) {
+        const slot = handle & SLOT_MASK;
+        if (slot >= this.capacity || !this.active[slot] || this.generation[slot] !== handle >>> SLOT_BITS) throw new Error("Invalid or stale semantic LOD handle");
+        return slot;
+    }
+    register(options = {}) {
+        let slot = this.free.length ? this.free.pop() : this.nextSlot++;
+        if (slot >= this.capacity) this.grow();
+        const representations = (options.representations || []).map((representation, index) => Object.assign({ id: `lod-${index}`, minPixels: 0 }, representation)).sort((a, b) => finite(b.minPixels, 0) - finite(a.minPixels, 0));
+        if (!representations.length) throw new Error("SemanticLODManager requires at least one representation");
+        this.active[slot] = 1;
+        this.positionX[slot] = finite(options.x, options.position && finite(options.position.x, 0));
+        this.positionY[slot] = finite(options.y, options.position && finite(options.position.y, 0));
+        this.positionZ[slot] = finite(options.z, options.position && finite(options.position.z, 0));
+        this.radius[slot] = Math.max(0, finite(options.radius, 1));
+        this.importance[slot] = Math.max(0, finite(options.importance, 1));
+        this.flags[slot] = FLAG_VISIBLE | (options.critical ? FLAG_CRITICAL : 0) | (options.focused ? FLAG_FOCUSED : 0) | (options.interactive ? FLAG_INTERACTIVE : 0);
+        this.current[slot] = Math.min(representations.length - 1, Math.max(0, options.initialLevel | 0));
+        this.lastChanged[slot] = 0;
+        this.records[slot] = { category: options.category || "default", representations, object: options.object || null, userData: options.userData, allowCull: options.allowCull !== false };
+        this.count++;
+        this.stats.registered++;
+        this.apply(slot, this.current[slot]);
+        return this.handle(slot);
+    }
+    unregister(handle) {
+        const slot = this.slot(handle);
+        const record = this.records[slot];
+        if (record && record.object) this.apply(slot, record.representations.length);
+        this.active[slot] = 0;
+        this.records[slot] = null;
+        this.generation[slot] = this.generation[slot] + 1 & 4095;
+        this.free.push(slot);
+        this.count--;
+        this.stats.removed++;
+        return true;
+    }
+    update(handle, patch = {}) {
+        const slot = this.slot(handle), record = this.records[slot];
+        const position = patch.position;
+        if (patch.x !== undefined || position) this.positionX[slot] = finite(patch.x, finite(position && position.x, this.positionX[slot]));
+        if (patch.y !== undefined || position) this.positionY[slot] = finite(patch.y, finite(position && position.y, this.positionY[slot]));
+        if (patch.z !== undefined || position) this.positionZ[slot] = finite(patch.z, finite(position && position.z, this.positionZ[slot]));
+        if (patch.radius !== undefined) this.radius[slot] = Math.max(0, finite(patch.radius, this.radius[slot]));
+        if (patch.importance !== undefined) this.importance[slot] = Math.max(0, finite(patch.importance, this.importance[slot]));
+        if (patch.category !== undefined) record.category = patch.category;
+        for (const [ name, bit ] of [ [ "critical", FLAG_CRITICAL ], [ "focused", FLAG_FOCUSED ], [ "interactive", FLAG_INTERACTIVE ], [ "visible", FLAG_VISIBLE ] ]) if (patch[name] !== undefined) this.flags[slot] = patch[name] ? this.flags[slot] | bit : this.flags[slot] & ~bit;
+        return this;
+    }
+    semanticScore(slot) {
+        const record = this.records[slot], flags = this.flags[slot];
+        let score = this.importance[slot] * finite(this.categoryWeights[record.category], 1);
+        if (flags & FLAG_CRITICAL) score *= 4;
+        if (flags & FLAG_FOCUSED) score *= 2;
+        if (flags & FLAG_INTERACTIVE) score *= 1.5;
+        return score;
+    }
+    desiredLevel(slot, camera) {
+        const record = this.records[slot], representations = record.representations;
+        if (!(this.flags[slot] & FLAG_VISIBLE)) return { level: representations.length, distance: Infinity, pixels: 0, effectivePixels: 0 };
+        const dx = this.positionX[slot] - camera.x, dy = this.positionY[slot] - camera.y, dz = this.positionZ[slot] - camera.z;
+        const distance = Math.max(.0001, Math.sqrt(dx * dx + dy * dy + dz * dz) - this.radius[slot]);
+        const scale = finite(camera.viewportHeight, 1080) / (2 * Math.tan(finite(camera.fovY, Math.PI / 3) * .5));
+        const pixels = this.radius[slot] * scale / distance;
+        const effectivePixels = pixels * Math.sqrt(Math.max(.01, this.semanticScore(slot)));
+        let desired = representations.length - 1;
+        for (let level = 0; level < representations.length; level++) if (effectivePixels >= finite(representations[level].minPixels, 0)) { desired = level; break; }
+        const current = this.current[slot];
+        if (desired < current && this.frame - this.lastChanged[slot] < this.cooldownFrames) desired = current;
+        if (desired < current && effectivePixels < finite(representations[desired].minPixels, 0) * (1 + this.hysteresis)) desired = current;
+        if (desired > current && current < representations.length && effectivePixels > finite(representations[current].minPixels, 0) * (1 - this.hysteresis)) desired = current;
+        return { level: desired, distance, pixels, effectivePixels };
+    }
+    select(camera = {}, budgets = this.budgets) {
+        const view = { x: finite(camera.x, camera.position && finite(camera.position.x, 0)), y: finite(camera.y, camera.position && finite(camera.position.y, 0)), z: finite(camera.z, camera.position && finite(camera.position.z, 0)), fovY: camera.fovY, viewportHeight: camera.viewportHeight };
+        const selected = [], totals = { triangles: 0, drawCalls: 0, memoryBytes: 0 };
+        for (let slot = 0; slot < this.nextSlot; slot++) {
+            if (!this.active[slot]) continue;
+            const desired = this.desiredLevel(slot, view), record = this.records[slot], representation = record.representations[desired.level] || null, cost = costOf(representation);
+            const item = { slot, handle: this.handle(slot), level: desired.level, score: this.semanticScore(slot), distance: desired.distance, pixels: desired.pixels, effectivePixels: desired.effectivePixels, cost };
+            selected.push(item);
+            totals.triangles += cost.triangles; totals.drawCalls += cost.drawCalls; totals.memoryBytes += cost.memoryBytes;
+        }
+        const limits = { triangles: Math.max(0, finite(budgets.triangles, Infinity)), drawCalls: Math.max(0, finite(budgets.drawCalls, Infinity)), memoryBytes: Math.max(0, finite(budgets.memoryBytes, Infinity)) };
+        const over = () => totals.triangles > limits.triangles || totals.drawCalls > limits.drawCalls || totals.memoryBytes > limits.memoryBytes;
+        while (over()) {
+            let choice = null;
+            for (const item of selected) {
+                const record = this.records[item.slot], nextLevel = item.level + 1;
+                if (nextLevel > record.representations.length || nextLevel === record.representations.length && (!record.allowCull || this.flags[item.slot] & FLAG_CRITICAL)) continue;
+                const nextCost = costOf(record.representations[nextLevel] || null);
+                const saving = item.cost.triangles - nextCost.triangles + (item.cost.drawCalls - nextCost.drawCalls) * 1000 + (item.cost.memoryBytes - nextCost.memoryBytes) / 1024;
+                if (saving <= 0) continue;
+                const penalty = item.score * Math.max(1, item.effectivePixels) / saving;
+                if (!choice || penalty < choice.penalty || penalty === choice.penalty && item.handle < choice.item.handle) choice = { item, nextLevel, nextCost, penalty };
+            }
+            if (!choice) break;
+            const item = choice.item;
+            totals.triangles += choice.nextCost.triangles - item.cost.triangles; totals.drawCalls += choice.nextCost.drawCalls - item.cost.drawCalls; totals.memoryBytes += choice.nextCost.memoryBytes - item.cost.memoryBytes;
+            item.level = choice.nextLevel; item.cost = choice.nextCost; item.budgetLimited = true;
+            this.stats.budgetDowngrades++;
+        }
+        let transitions = 0, culled = 0;
+        for (const item of selected) {
+            if (item.level !== this.current[item.slot]) {
+                this.current[item.slot] = item.level;
+                this.lastChanged[item.slot] = this.frame;
+                this.apply(item.slot, item.level);
+                transitions++;
+            }
+            if (item.level >= this.records[item.slot].representations.length) culled++;
+            item.representation = this.records[item.slot].representations[item.level] || null;
+            delete item.slot;
+            delete item.cost;
+        }
+        this.frame++;
+        this.stats.selections++;
+        this.stats.transitions += transitions;
+        this.stats.culled = culled;
+        this.lastReport = { frame: this.frame, totals, limits, withinBudget: !over(), transitions, culled, selected };
+        return this.lastReport;
+    }
+    apply(slot, level) {
+        const record = this.records[slot];
+        if (!record || !record.object) return;
+        const objects = Array.isArray(record.object) ? record.object : record.object.levels || record.object.children || [ record.object ];
+        for (let index = 0; index < objects.length; index++) if (objects[index]) objects[index].visible = index === level;
+    }
+    gpuSnapshot() {
+        const data = new Float32Array(this.count * 8);
+        let offset = 0;
+        for (let slot = 0; slot < this.nextSlot; slot++) if (this.active[slot]) {
+            data[offset++] = this.positionX[slot]; data[offset++] = this.positionY[slot]; data[offset++] = this.positionZ[slot]; data[offset++] = this.radius[slot];
+            data[offset++] = this.current[slot]; data[offset++] = this.semanticScore(slot); data[offset++] = this.flags[slot]; data[offset++] = this.handle(slot);
+        }
+        return data;
+    }
+    report() {
+        return { count: this.count, capacity: this.capacity, frame: this.frame, stats: Object.assign({}, this.stats), lastSelection: this.lastReport };
+    }
+    clear() {
+        for (let slot = 0; slot < this.nextSlot; slot++) if (this.active[slot]) this.unregister(this.handle(slot));
+        return this;
+    }
+}
+
+
+const WEATHER_PRESETS = {
+    clear: { coverage: .08, humidity: .25, precipitation: 0, storm: 0, windSpeed: 3, temperature: 22, lightningRate: 0 },
+    cloudy: { coverage: .65, humidity: .7, precipitation: .05, storm: .15, windSpeed: 7, temperature: 16, lightningRate: 0 },
+    rain: { coverage: .9, humidity: .92, precipitation: .75, storm: .55, windSpeed: 12, temperature: 12, lightningRate: .03 },
+    storm: { coverage: 1, humidity: 1, precipitation: 1, storm: 1, windSpeed: 24, temperature: 9, lightningRate: .2 },
+    snow: { coverage: .85, humidity: .85, precipitation: .7, storm: .35, windSpeed: 9, temperature: -5, lightningRate: 0 }
+};
+
+function clamp01(value) { return Math.max(0, Math.min(1, Number(value) || 0)); }
+function mix(a, b, t) { return a + (b - a) * t; }
+function hash(value) { value = value | 0; value = Math.imul(value ^ value >>> 16, 0x45d9f3b); value = Math.imul(value ^ value >>> 16, 0x45d9f3b); return ((value ^ value >>> 16) >>> 0) / 4294967296; }
+
+class WeatherSystem {
+    constructor(options = {}) {
+        this.seed = options.seed === undefined ? 1717 : options.seed | 0;
+        this.time = Number(options.time) || 0;
+        this.transitionSeconds = Math.max(.001, Number(options.transitionSeconds) || 20);
+        this.windDirection = Number(options.windDirection) || 0;
+        this.state = Object.assign({}, WEATHER_PRESETS.clear, WEATHER_PRESETS[options.preset] || {}, options.state || {});
+        this.target = Object.assign({}, this.state);
+        this.zones = new Map;
+        this.nextZone = 1;
+        this.events = [];
+        this.lightningCursor = 0;
+        this.stats = { steps: 0, queries: 0, transitions: 0, lightning: 0, zonesAdded: 0, zonesRemoved: 0 };
+    }
+    setPreset(name, transitionSeconds) {
+        if (!WEATHER_PRESETS[name]) throw new Error(`Unknown weather preset: ${name}`);
+        Object.assign(this.target, WEATHER_PRESETS[name]);
+        if (transitionSeconds !== undefined) this.transitionSeconds = Math.max(.001, Number(transitionSeconds) || .001);
+        this.stats.transitions++;
+        return this;
+    }
+    setTarget(values = {}) { Object.assign(this.target, values); this.stats.transitions++; return this; }
+    setWind(direction, speed) { this.windDirection = Number(direction) || 0; if (speed !== undefined) this.target.windSpeed = Math.max(0, Number(speed) || 0); return this; }
+    addZone(options = {}) {
+        const id = this.nextZone++;
+        this.zones.set(id, { id, x: Number(options.x) || 0, z: Number(options.z) || 0, radius: Math.max(.001, Number(options.radius) || 1000), falloff: Math.max(.001, Number(options.falloff) || 1), state: Object.assign({}, options.state || {}) });
+        this.stats.zonesAdded++;
+        return id;
+    }
+    updateZone(id, patch = {}) { const zone = this.zones.get(id); if (!zone) return false; if (patch.state) Object.assign(zone.state, patch.state); for (const key of [ "x", "z", "radius", "falloff" ]) if (patch[key] !== undefined) zone[key] = key === "radius" || key === "falloff" ? Math.max(.001, Number(patch[key]) || .001) : Number(patch[key]) || 0; return true; }
+    removeZone(id) { const removed = this.zones.delete(id); if (removed) this.stats.zonesRemoved++; return removed; }
+    update(deltaSeconds) {
+        const dt = Math.max(0, Number(deltaSeconds) || 0), blend = 1 - Math.exp(-dt / this.transitionSeconds);
+        this.time += dt;
+        for (const key of [ "coverage", "humidity", "precipitation", "storm", "windSpeed", "temperature", "lightningRate" ]) this.state[key] = mix(Number(this.state[key]) || 0, Number(this.target[key]) || 0, blend);
+        this.state.coverage = clamp01(this.state.coverage); this.state.humidity = clamp01(this.state.humidity); this.state.precipitation = clamp01(this.state.precipitation); this.state.storm = clamp01(this.state.storm);
+        const expected = Math.max(0, this.state.lightningRate) * dt;
+        this.lightningCursor += expected;
+        while (this.lightningCursor >= 1) { this.lightningCursor--; this.emitLightning(); }
+        this.stats.steps++;
+        return this;
+    }
+    emitLightning() {
+        const index = this.stats.lightning++, angle = hash(this.seed + index * 17) * Math.PI * 2, distance = Math.sqrt(hash(this.seed + index * 31)) * 10000;
+        this.events.push({ type: "lightning", time: this.time, x: Math.cos(angle) * distance, z: Math.sin(angle) * distance, intensity: 1 + hash(this.seed + index * 47) * 2 });
+    }
+    sample(position = {}) {
+        const result = Object.assign({}, this.state), x = Number(position.x) || 0, z = Number(position.z) || 0;
+        let total = 1;
+        for (const zone of this.zones.values()) {
+            const dx = x - zone.x, dz = z - zone.z, distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance >= zone.radius) continue;
+            const weight = Math.pow(1 - distance / zone.radius, zone.falloff);
+            for (const key of Object.keys(zone.state)) result[key] = (Number(result[key]) * total + Number(zone.state[key]) * weight) / (total + weight);
+            total += weight;
+        }
+        result.windX = Math.cos(this.windDirection) * result.windSpeed;
+        result.windZ = Math.sin(this.windDirection) * result.windSpeed;
+        result.precipitationType = result.precipitation <= 0 ? "none" : result.temperature <= 0 ? "snow" : "rain";
+        this.stats.queries++;
+        return result;
+    }
+    consumeEvents() { const events = this.events.slice(); this.events.length = 0; return events; }
+    uniformData(position) {
+        const state = this.sample(position);
+        return new Float32Array([ state.windX, state.windZ, state.coverage, state.humidity, state.precipitation, state.storm, state.temperature, state.windSpeed, this.time, this.seed, state.lightningRate, 0 ]);
+    }
+    report() { return { time: this.time, state: Object.assign({}, this.state), target: Object.assign({}, this.target), zones: this.zones.size, pendingEvents: this.events.length, stats: Object.assign({}, this.stats) }; }
 }
 
 
@@ -49754,6 +51631,218 @@ class VirtualGeometryRuntime {
 }
 
 
+function typed(values, length, fallback) {
+    const output = new Float32Array(length);
+    if (fallback !== undefined) output.fill(fallback);
+    if (values) output.set(Array.from(values).slice(0, length));
+    return output;
+}
+
+function activate(value, name) {
+    if (name === "relu") return Math.max(0, value);
+    if (name === "tanh") return Math.tanh(value);
+    if (name === "sigmoid") return 1 / (1 + Math.exp(-value));
+    return value;
+}
+
+class NeuralMotionModel {
+    constructor(options = {}) {
+        this.inputSize = Math.max(1, options.inputSize | 0);
+        this.outputSize = Math.max(1, options.outputSize | 0);
+        if (!options.inputSize || !options.outputSize) throw new Error("NeuralMotionModel requires positive inputSize and outputSize");
+        this.inputMean = typed(options.inputMean, this.inputSize, 0);
+        this.inputScale = typed(options.inputScale, this.inputSize, 1);
+        this.outputMean = typed(options.outputMean, this.outputSize, 0);
+        this.outputScale = typed(options.outputScale, this.outputSize, 1);
+        this.layers = [];
+        let expected = this.inputSize;
+        for (const specification of options.layers || []) {
+            const inputSize = specification.inputSize === undefined ? expected : specification.inputSize | 0;
+            const outputSize = specification.outputSize | 0;
+            if (inputSize !== expected || outputSize < 1) throw new Error("NeuralMotionModel layer dimensions do not form a valid chain");
+            const weights = typed(specification.weights, inputSize * outputSize), bias = typed(specification.bias, outputSize, 0);
+            if (!specification.weights || specification.weights.length !== weights.length) throw new Error("NeuralMotionModel layer weights have an invalid length");
+            if (specification.bias && specification.bias.length !== bias.length) throw new Error("NeuralMotionModel layer bias has an invalid length");
+            this.layers.push({ inputSize, outputSize, weights, bias, activation: specification.activation || "linear" });
+            expected = outputSize;
+        }
+        if (!this.layers.length || expected !== this.outputSize) throw new Error("NeuralMotionModel final layer must match outputSize");
+        this.workspace = this.layers.map(layer => new Float32Array(layer.outputSize));
+        this.stats = { inferences: 0, samples: 0, multiplyAdds: 0 };
+    }
+    infer(input, target) {
+        if (!input || input.length < this.inputSize) throw new Error("NeuralMotionModel input is too small");
+        let source = new Float32Array(this.inputSize);
+        for (let i = 0; i < this.inputSize; i++) source[i] = (Number(input[i]) - this.inputMean[i]) * this.inputScale[i];
+        for (let layerIndex = 0; layerIndex < this.layers.length; layerIndex++) {
+            const layer = this.layers[layerIndex], output = this.workspace[layerIndex];
+            for (let row = 0; row < layer.outputSize; row++) {
+                let sum = layer.bias[row], offset = row * layer.inputSize;
+                for (let column = 0; column < layer.inputSize; column++) sum += layer.weights[offset + column] * source[column];
+                output[row] = activate(sum, layer.activation);
+            }
+            source = output;
+            this.stats.multiplyAdds += layer.inputSize * layer.outputSize;
+        }
+        const result = target || new Float32Array(this.outputSize);
+        if (result.length < this.outputSize) throw new Error("NeuralMotionModel output target is too small");
+        for (let i = 0; i < this.outputSize; i++) result[i] = source[i] * this.outputScale[i] + this.outputMean[i];
+        this.stats.inferences++; this.stats.samples++;
+        return result;
+    }
+    inferBatch(inputs, count, target) {
+        count = count === undefined ? Math.floor(inputs.length / this.inputSize) : Math.max(0, count | 0);
+        if (inputs.length < count * this.inputSize) throw new Error("NeuralMotionModel batch input is too small");
+        const result = target || new Float32Array(count * this.outputSize), sample = new Float32Array(this.inputSize);
+        if (result.length < count * this.outputSize) throw new Error("NeuralMotionModel batch output target is too small");
+        for (let row = 0; row < count; row++) { sample.set(inputs.subarray ? inputs.subarray(row * this.inputSize, (row + 1) * this.inputSize) : Array.from(inputs).slice(row * this.inputSize, (row + 1) * this.inputSize)); this.infer(sample, result.subarray(row * this.outputSize, (row + 1) * this.outputSize)); }
+        return result;
+    }
+    toJSON() {
+        return { inputSize: this.inputSize, outputSize: this.outputSize, inputMean: Array.from(this.inputMean), inputScale: Array.from(this.inputScale), outputMean: Array.from(this.outputMean), outputScale: Array.from(this.outputScale), layers: this.layers.map(layer => ({ inputSize: layer.inputSize, outputSize: layer.outputSize, activation: layer.activation, weights: Array.from(layer.weights), bias: Array.from(layer.bias) })) };
+    }
+    report() { return { inputSize: this.inputSize, outputSize: this.outputSize, layers: this.layers.map(layer => ({ inputSize: layer.inputSize, outputSize: layer.outputSize, activation: layer.activation, parameters: layer.weights.length + layer.bias.length })), stats: Object.assign({}, this.stats), limitations: "Feed-forward dense inference baseline. Model training, recurrent state, GPU inference, and model conversion are external." }; }
+    static fromJSON(data) { return new NeuralMotionModel(data); }
+}
+
+class NeuralMotionController {
+    constructor(model, options = {}) {
+        if (!(model instanceof NeuralMotionModel)) throw new Error("NeuralMotionController requires a NeuralMotionModel");
+        this.model = model;
+        this.fixedDelta = Math.max(1e-5, Number(options.fixedDelta) || 1 / 60);
+        this.maxSubsteps = Math.max(1, options.maxSubsteps | 0 || 4);
+        this.halfLife = Math.max(0, options.halfLife === undefined ? .08 : Number(options.halfLife));
+        this.residual = options.residual === true;
+        this.velocityIndices = options.velocityIndices || [ 0, 1, 2 ];
+        this.yawIndex = options.yawIndex === undefined ? 3 : options.yawIndex;
+        this.features = new Float32Array(model.inputSize);
+        this.rawOutput = new Float32Array(model.outputSize);
+        this.output = new Float32Array(model.outputSize);
+        this.position = new Float64Array(3);
+        this.yaw = 0;
+        this.accumulator = 0;
+        this.time = 0;
+        this.stats = { updates: 0, steps: 0, droppedTime: 0, resets: 0 };
+    }
+    setFeatures(features) { if (!features || features.length < this.features.length) throw new Error("NeuralMotionController feature input is too small"); for (let i = 0; i < this.features.length; i++) this.features[i] = Number(features[i]) || 0; return this; }
+    step() {
+        this.model.infer(this.features, this.rawOutput);
+        const alpha = this.halfLife === 0 ? 1 : 1 - Math.exp(-Math.LN2 * this.fixedDelta / this.halfLife);
+        for (let i = 0; i < this.output.length; i++) { const predicted = this.residual ? this.output[i] + this.rawOutput[i] : this.rawOutput[i]; this.output[i] += (predicted - this.output[i]) * alpha; }
+        for (let axis = 0; axis < 3; axis++) { const index = this.velocityIndices[axis]; if (index !== undefined && index >= 0 && index < this.output.length) this.position[axis] += this.output[index] * this.fixedDelta; }
+        if (this.yawIndex >= 0 && this.yawIndex < this.output.length) this.yaw += this.output[this.yawIndex] * this.fixedDelta;
+        this.time += this.fixedDelta; this.stats.steps++;
+    }
+    update(features, deltaSeconds) {
+        if (features) this.setFeatures(features);
+        let delta = Math.max(0, Number(deltaSeconds) || 0); this.accumulator += delta;
+        let steps = 0;
+        while (this.accumulator + 1e-12 >= this.fixedDelta && steps < this.maxSubsteps) { this.step(); this.accumulator -= this.fixedDelta; steps++; }
+        if (this.accumulator >= this.fixedDelta) { const dropped = this.accumulator - this.accumulator % this.fixedDelta; this.accumulator %= this.fixedDelta; this.stats.droppedTime += dropped; }
+        this.stats.updates++;
+        return { output: this.output, position: this.position, yaw: this.yaw, steps, alpha: this.fixedDelta > 0 ? this.accumulator / this.fixedDelta : 0 };
+    }
+    predict(features, target) { return this.model.infer(features, target); }
+    reset(state = {}) { this.features.fill(0); this.rawOutput.fill(0); this.output.fill(0); if (state.output) this.output.set(Array.from(state.output).slice(0, this.output.length)); this.position.set(state.position || [ 0, 0, 0 ]); this.yaw = Number(state.yaw) || 0; this.time = Number(state.time) || 0; this.accumulator = 0; this.stats.resets++; return this; }
+    snapshot() { return { features: Array.from(this.features), output: Array.from(this.output), position: Array.from(this.position), yaw: this.yaw, time: this.time, accumulator: this.accumulator }; }
+    restore(snapshot = {}) { this.features.set(snapshot.features || new Float32Array(this.features.length)); this.output.set(snapshot.output || new Float32Array(this.output.length)); this.position.set(snapshot.position || [ 0, 0, 0 ]); this.yaw = Number(snapshot.yaw) || 0; this.time = Number(snapshot.time) || 0; this.accumulator = Number(snapshot.accumulator) || 0; return this; }
+    report() { return { fixedDelta: this.fixedDelta, halfLife: this.halfLife, time: this.time, position: Array.from(this.position), yaw: this.yaw, stats: Object.assign({}, this.stats), model: this.model.report() }; }
+}
+
+
+const HUMANOID_BONE_ALIASES = {
+    root: [ "root", "armature" ], hips: [ "hips", "pelvis", "hip" ], spine: [ "spine", "spine01", "spine1" ], chest: [ "chest", "spine02", "spine2", "upperchest" ], neck: [ "neck", "neck01" ], head: [ "head" ],
+    leftShoulder: [ "leftshoulder", "shoulderl", "lshoulder", "claviclel" ], leftUpperArm: [ "leftupperarm", "leftarm", "upperarml", "lupperarm" ], leftLowerArm: [ "leftlowerarm", "leftforearm", "lowerarml", "forearml" ], leftHand: [ "lefthand", "handl", "lhand" ],
+    rightShoulder: [ "rightshoulder", "shoulderr", "rshoulder", "clavicler" ], rightUpperArm: [ "rightupperarm", "rightarm", "upperarmr", "rupperarm" ], rightLowerArm: [ "rightlowerarm", "rightforearm", "lowerarmr", "forearmr" ], rightHand: [ "righthand", "handr", "rhand" ],
+    leftUpperLeg: [ "leftupperleg", "leftupleg", "thighl", "lthigh" ], leftLowerLeg: [ "leftlowerleg", "leftleg", "calfl", "shinl" ], leftFoot: [ "leftfoot", "footl", "lfoot" ], leftToes: [ "lefttoes", "toel", "balll" ],
+    rightUpperLeg: [ "rightupperleg", "rightupleg", "thighr", "rthigh" ], rightLowerLeg: [ "rightlowerleg", "rightleg", "calfr", "shinr" ], rightFoot: [ "rightfoot", "footr", "rfoot" ], rightToes: [ "righttoes", "toer", "ballr" ]
+};
+
+function normalizeName(name) { return String(name || "").toLowerCase().replace(/[\s_.:\-]/g, "").replace(/^mixamorig/, ""); }
+function copyTransform(pose, offset, position, quaternion, scale) { pose[offset] = position.x; pose[offset + 1] = position.y; pose[offset + 2] = position.z; pose[offset + 3] = quaternion.x; pose[offset + 4] = quaternion.y; pose[offset + 5] = quaternion.z; pose[offset + 6] = quaternion.w; pose[offset + 7] = scale.x; pose[offset + 8] = scale.y; pose[offset + 9] = scale.z; }
+
+class RigDefinition {
+    constructor(root, options = {}) {
+        if (!root || typeof root.traverse !== "function") throw new Error("RigDefinition requires an Object3D hierarchy root");
+        this.root = root;
+        this.bones = [];
+        root.traverse(object => { if (object && object.position && object.quaternion && object.scale && (object.isBone || object.type === "Bone" || options.includeObjects === true || object === root)) this.bones.push(object); });
+        if (!this.bones.length) throw new Error("RigDefinition hierarchy contains no transform bones");
+        this.indexByObject = new Map; this.indexByName = new Map; this.parent = new Int32Array(this.bones.length); this.parent.fill(-1);
+        this.restPose = new Float32Array(this.bones.length * 10);
+        for (let index = 0; index < this.bones.length; index++) { const bone = this.bones[index]; this.indexByObject.set(bone, index); if (bone.name) this.indexByName.set(normalizeName(bone.name), index); copyTransform(this.restPose, index * 10, bone.position, bone.quaternion, bone.scale); }
+        for (let index = 0; index < this.bones.length; index++) if (this.indexByObject.has(this.bones[index].parent)) this.parent[index] = this.indexByObject.get(this.bones[index].parent);
+        this.roles = new Map;
+        const mapping = options.mapping || {};
+        for (const role of Object.keys(HUMANOID_BONE_ALIASES)) {
+            const explicit = mapping[role], names = explicit ? [ explicit ] : HUMANOID_BONE_ALIASES[role];
+            for (const name of names) { const index = this.indexByName.get(normalizeName(name)); if (index !== undefined) { this.roles.set(role, index); break; } }
+        }
+        this.height = this.measureHeight();
+    }
+    measureHeight() {
+        if (typeof this.root.updateMatrixWorld === "function") this.root.updateMatrixWorld(true);
+        let minimum = Infinity, maximum = -Infinity;
+        for (const bone of this.bones) {
+            const position = bone.matrixWorld ? new Vector3().setFromMatrixPosition(bone.matrixWorld) : bone.position;
+            minimum = Math.min(minimum, position.y); maximum = Math.max(maximum, position.y);
+        }
+        let height = maximum - minimum;
+        if (!(height > 1e-6)) { height = 0; for (let index = 0; index < this.bones.length; index++) if (this.parent[index] >= 0) height += this.bones[index].position.length(); }
+        return height > 1e-6 ? height : 1;
+    }
+    index(roleOrName) { if (this.roles.has(roleOrName)) return this.roles.get(roleOrName); const value = this.indexByName.get(normalizeName(roleOrName)); return value === undefined ? -1 : value; }
+    bone(roleOrName) { const index = this.index(roleOrName); return index >= 0 ? this.bones[index] : null; }
+    capturePose(target) { const pose = target || new Float32Array(this.bones.length * 10); if (pose.length < this.bones.length * 10) throw new Error("RigDefinition pose target is too small"); for (let index = 0; index < this.bones.length; index++) copyTransform(pose, index * 10, this.bones[index].position, this.bones[index].quaternion, this.bones[index].scale); return pose; }
+    applyPose(pose, weight = 1) {
+        if (!pose || pose.length < this.bones.length * 10) throw new Error("RigDefinition pose is too small");
+        weight = Math.max(0, Math.min(1, Number(weight)));
+        const quaternion = new Quaternion;
+        for (let index = 0; index < this.bones.length; index++) { const bone = this.bones[index], offset = index * 10; bone.position.x += (pose[offset] - bone.position.x) * weight; bone.position.y += (pose[offset + 1] - bone.position.y) * weight; bone.position.z += (pose[offset + 2] - bone.position.z) * weight; quaternion.fromArray(pose, offset + 3); bone.quaternion.slerp(quaternion, weight); bone.scale.x += (pose[offset + 7] - bone.scale.x) * weight; bone.scale.y += (pose[offset + 8] - bone.scale.y) * weight; bone.scale.z += (pose[offset + 9] - bone.scale.z) * weight; }
+        if (typeof this.root.updateMatrixWorld === "function") this.root.updateMatrixWorld(true);
+        return this;
+    }
+    reset(weight = 1) { return this.applyPose(this.restPose, weight); }
+    report() { const required = [ "hips", "spine", "head", "leftUpperArm", "rightUpperArm", "leftUpperLeg", "rightUpperLeg" ]; return { bones: this.bones.length, height: this.height, roles: Object.fromEntries(Array.from(this.roles, ([ role, index ]) => [ role, this.bones[index].name ])), missing: required.filter(role => !this.roles.has(role)) }; }
+}
+
+class PoseRetargeter {
+    constructor(sourceRig, targetRig, options = {}) {
+        if (!(sourceRig instanceof RigDefinition) || !(targetRig instanceof RigDefinition)) throw new Error("PoseRetargeter requires source and target RigDefinition instances");
+        this.source = sourceRig; this.target = targetRig;
+        this.positionScale = options.positionScale === undefined ? targetRig.height / sourceRig.height : Number(options.positionScale);
+        this.rootRole = options.rootRole || (sourceRig.roles.has("hips") && targetRig.roles.has("hips") ? "hips" : "root");
+        this.translateBones = new Set(options.translateBones || [ this.rootRole ]);
+        this.preserveScale = options.preserveScale !== false;
+        this.mapping = [];
+        const usedTargets = new Set;
+        for (const [ role, sourceIndex ] of sourceRig.roles) if (targetRig.roles.has(role)) { const targetIndex = targetRig.roles.get(role); this.mapping.push({ role, sourceIndex, targetIndex }); usedTargets.add(targetIndex); }
+        for (let sourceIndex = 0; sourceIndex < sourceRig.bones.length; sourceIndex++) { if (this.mapping.some(pair => pair.sourceIndex === sourceIndex)) continue; const targetIndex = targetRig.index(sourceRig.bones[sourceIndex].name); if (targetIndex >= 0 && !usedTargets.has(targetIndex)) { this.mapping.push({ role: sourceRig.bones[sourceIndex].name, sourceIndex, targetIndex }); usedTargets.add(targetIndex); } }
+        this.stats = { poses: 0, bonesRetargeted: 0, applications: 0 };
+    }
+    retargetPose(sourcePose, targetPose) {
+        if (!sourcePose || sourcePose.length < this.source.bones.length * 10) throw new Error("PoseRetargeter source pose is too small");
+        const output = targetPose || new Float32Array(this.target.restPose);
+        if (output.length < this.target.bones.length * 10) throw new Error("PoseRetargeter target pose is too small");
+        output.set(this.target.restPose);
+        const sourceRest = this.source.restPose, targetRest = this.target.restPose;
+        for (const pair of this.mapping) {
+            const sourceOffset = pair.sourceIndex * 10, targetOffset = pair.targetIndex * 10;
+            const sourceRestRotation = new Quaternion().fromArray(sourceRest, sourceOffset + 3), sourceRotation = new Quaternion().fromArray(sourcePose, sourceOffset + 3);
+            const delta = sourceRestRotation.clone().invert().multiply(sourceRotation).normalize();
+            const targetRotation = new Quaternion().fromArray(targetRest, targetOffset + 3).multiply(delta).normalize();
+            output[targetOffset + 3] = targetRotation.x; output[targetOffset + 4] = targetRotation.y; output[targetOffset + 5] = targetRotation.z; output[targetOffset + 6] = targetRotation.w;
+            if (this.translateBones.has(pair.role) || this.translateBones.has(this.source.bones[pair.sourceIndex].name)) for (let axis = 0; axis < 3; axis++) output[targetOffset + axis] = targetRest[targetOffset + axis] + (sourcePose[sourceOffset + axis] - sourceRest[sourceOffset + axis]) * this.positionScale;
+            if (!this.preserveScale) for (let axis = 0; axis < 3; axis++) output[targetOffset + 7 + axis] = sourcePose[sourceOffset + 7 + axis];
+        }
+        this.stats.poses++; this.stats.bonesRetargeted += this.mapping.length;
+        return output;
+    }
+    retargetCurrent(options = {}) { const pose = this.retargetPose(this.source.capturePose(), options.target); if (options.apply !== false) { this.target.applyPose(pose, options.weight === undefined ? 1 : options.weight); this.stats.applications++; } return pose; }
+    report() { return { mappedBones: this.mapping.length, positionScale: this.positionScale, rootRole: this.rootRole, mapping: this.mapping.map(pair => ({ role: pair.role, source: this.source.bones[pair.sourceIndex].name, target: this.target.bones[pair.targetIndex].name })), source: this.source.report(), target: this.target.report(), stats: Object.assign({}, this.stats), limitations: "Local rest-pose delta retargeting baseline. Joint limits, twist distribution, contacts, IK cleanup, and dissimilar-axis calibration require authored integration." }; }
+}
+
+
 function zaawa(zaawa) {
     var zaawb = zaawa.lastIndexOf(".");
     if (zaawb <= 0) return null;
@@ -50643,6 +52732,95 @@ class TextureLoader {
         }, zanbc, zanbd);
         return zanbe;
     }
+}
+
+
+function assetStreamAbortError() { const error = new Error("Asset stream request aborted"); error.name = "AbortError"; return error; }
+function assetStreamFinite(value, fallback) { return typeof value === "number" && Number.isFinite(value) ? value : fallback; }
+
+class AssetStreamManager {
+    constructor(options = {}) {
+        this.maxConcurrent = Math.max(1, options.maxConcurrent | 0 || 4);
+        this.byteBudget = Math.max(0, assetStreamFinite(options.byteBudget, 256 * 1024 * 1024));
+        this.loader = options.loader || null;
+        this.onProgress = options.onProgress || null;
+        this.retryCount = Math.max(0, options.retryCount | 0 || 0);
+        this.assets = new Map;
+        this.resident = new Map;
+        this.pending = new Map;
+        this.tasks = new Map;
+        this.queue = [];
+        this.inflight = 0;
+        this.residentBytes = 0;
+        this.clock = 0;
+        this.sequence = 0;
+        this.stats = { registered: 0, requests: 0, cacheHits: 0, deduplicated: 0, queued: 0, loaded: 0, failed: 0, aborted: 0, evicted: 0, fetchedBytes: 0, peakResidentBytes: 0 };
+    }
+    register(specification) {
+        if (!specification || specification.id === undefined) throw new Error("AssetStreamManager.register requires an id");
+        if (this.assets.has(specification.id)) throw new Error(`AssetStreamManager duplicate asset ${specification.id}`);
+        const sourceLevels = specification.levels && specification.levels.length ? specification.levels : [ { url: specification.url, bytes: specification.bytes, decode: specification.decode, metadata: specification.metadata } ];
+        const levels = sourceLevels.map((level, index) => ({ id: level.id === undefined ? index : level.id, quality: assetStreamFinite(level.quality, index + 1), url: level.url || specification.url || null, bytes: Math.max(0, assetStreamFinite(level.bytes, specification.bytes || 0)), range: level.range || null, decode: level.decode || specification.decode || null, metadata: level.metadata || null })).sort((a, b) => a.quality - b.quality);
+        const asset = { id: specification.id, type: specification.type || "binary", dependencies: (specification.dependencies || []).slice(), levels, metadata: specification.metadata || null, dispose: specification.dispose || null };
+        this.assets.set(asset.id, asset); this.stats.registered++; return asset;
+    }
+    unregister(id) { if (!this.assets.has(id)) return false; this.cancel(id); for (const key of Array.from(this.resident.keys())) if (key.startsWith(`${id}@`)) this.evictKey(key, "unregister", true); this.assets.delete(id); return true; }
+    selectLevel(asset, quality) { quality = assetStreamFinite(quality, Infinity); for (const level of asset.levels) if (level.quality >= quality) return level; return asset.levels[asset.levels.length - 1]; }
+    key(id, level) { return `${id}@${level.id}`; }
+    request(id, options = {}) {
+        const asset = this.assets.get(id); if (!asset) return Promise.reject(new Error(`Unknown streamed asset ${id}`));
+        const level = this.selectLevel(asset, options.quality), key = this.key(id, level); this.stats.requests++; this.clock++;
+        const cached = this.resident.get(key);
+        if (cached) { cached.lastUsed = this.clock; if (options.retain !== false) cached.references++; this.stats.cacheHits++; return this.withSignal(Promise.resolve(cached.value), options.signal); }
+        if (this.pending.has(key)) { this.stats.deduplicated++; return this.withSignal(this.pending.get(key).then(value => { const entry = this.resident.get(key); if (entry && options.retain !== false) entry.references++; return value; }), options.signal); }
+        const dependencies = asset.dependencies.map(dependency => this.request(typeof dependency === "object" ? dependency.id : dependency, { quality: typeof dependency === "object" ? dependency.quality : options.quality, priority: assetStreamFinite(options.priority, 0) + 1, retain: false, signal: options.signal }));
+        const loading = dependencies.length ? Promise.all(dependencies).then(() => this.enqueue(asset, level, options)) : this.enqueue(asset, level, options);
+        const promise = loading.finally(() => this.pending.delete(key));
+        this.pending.set(key, promise); return this.withSignal(promise, options.signal);
+    }
+    withSignal(promise, signal) { if (!signal) return promise; if (signal.aborted) return Promise.reject(assetStreamAbortError()); return new Promise((resolve, reject) => { const abort = () => reject(assetStreamAbortError()); signal.addEventListener("abort", abort, { once: true }); promise.then(value => { signal.removeEventListener("abort", abort); resolve(value); }, error => { signal.removeEventListener("abort", abort); reject(error); }); }); }
+    enqueue(asset, level, options) {
+        const key = this.key(asset.id, level), controller = new AbortController;
+        return new Promise((resolve, reject) => { const task = { key, asset, level, priority: assetStreamFinite(options.priority, 0), sequence: this.sequence++, controller, resolve, reject, attempts: 0, state: "queued", initialReferences: options.retain === false ? 0 : 1 }; this.tasks.set(key, task); this.queue.push(task); this.sortQueue(); this.stats.queued++; this.pump(); });
+    }
+    sortQueue() { this.queue.sort((a, b) => b.priority - a.priority || a.sequence - b.sequence); }
+    pump() { while (this.inflight < this.maxConcurrent && this.queue.length) { const task = this.queue.shift(); if (task.state !== "queued") continue; this.run(task); } return this; }
+    async run(task) {
+        task.state = "loading"; task.attempts++; this.inflight++;
+        try {
+            const context = { id: task.asset.id, type: task.asset.type, level: task.level, signal: task.controller.signal, reportProgress: (loaded, total) => this.progress(task, loaded, total) };
+            const result = this.loader ? await this.loader(task.asset, task.level, context) : await this.fetchLevel(task.asset, task.level, context);
+            if (task.controller.signal.aborted) throw assetStreamAbortError();
+            const value = result && Object.prototype.hasOwnProperty.call(result, "value") ? result.value : result;
+            const bytes = Math.max(0, assetStreamFinite(result && result.bytes, task.level.bytes || value && value.byteLength || 0));
+            this.clock++; this.resident.set(task.key, { key: task.key, id: task.asset.id, level: task.level.id, value, bytes, references: task.initialReferences, pinned: false, lastUsed: this.clock, dispose: result && result.dispose || task.asset.dispose });
+            this.residentBytes += bytes; this.stats.loaded++; this.stats.fetchedBytes += bytes; this.stats.peakResidentBytes = Math.max(this.stats.peakResidentBytes, this.residentBytes);
+            task.state = "resident"; task.resolve(value); this.enforceBudget();
+        } catch (error) {
+            if (error && error.name === "AbortError") { task.state = "aborted"; this.stats.aborted++; task.reject(error); }
+            else if (task.attempts <= this.retryCount) { task.state = "queued"; this.queue.push(task); this.sortQueue(); }
+            else { task.state = "failed"; this.stats.failed++; task.reject(error); }
+        } finally { this.inflight--; if (task.state !== "queued") this.tasks.delete(task.key); this.pump(); }
+    }
+    async fetchLevel(asset, level, context) {
+        if (!level.url) throw new Error(`Streamed asset ${asset.id} has no URL or custom loader`);
+        const headers = {}; if (level.range) headers.Range = `bytes=${level.range[0]}-${level.range[1]}`;
+        const response = await fetch(level.url, { headers, signal: context.signal }); if (!response.ok && response.status !== 206) throw new Error(`Asset request failed: ${response.status} ${level.url}`);
+        const total = Number(response.headers.get("content-length")) || level.bytes || 0; let buffer;
+        if (response.body && response.body.getReader) { const reader = response.body.getReader(), chunks = []; let loaded = 0; for (;;) { const part = await reader.read(); if (part.done) break; chunks.push(part.value); loaded += part.value.byteLength; context.reportProgress(loaded, total); } const bytes = new Uint8Array(loaded); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; } buffer = bytes.buffer; }
+        else { buffer = await response.arrayBuffer(); context.reportProgress(buffer.byteLength, total); }
+        const value = level.decode ? await level.decode(buffer, context) : buffer; return { value, bytes: buffer.byteLength };
+    }
+    progress(task, loaded, total) { if (this.onProgress) this.onProgress({ id: task.asset.id, level: task.level.id, loaded, total, ratio: total > 0 ? loaded / total : 0 }); }
+    release(id, quality = Infinity) { const asset = this.assets.get(id); if (!asset) return false; const entry = this.resident.get(this.key(id, this.selectLevel(asset, quality))); if (!entry) return false; entry.references = Math.max(0, entry.references - 1); entry.lastUsed = ++this.clock; this.enforceBudget(); return true; }
+    pin(id, pinned = true, quality = Infinity) { const asset = this.assets.get(id); if (!asset) return false; const entry = this.resident.get(this.key(id, this.selectLevel(asset, quality))); if (!entry) return false; entry.pinned = pinned; return true; }
+    cancel(id) { let cancelled = false; for (const task of this.tasks.values()) if (task.asset.id === id) { task.controller.abort(); if (task.state === "queued") { task.state = "aborted"; task.reject(assetStreamAbortError()); this.tasks.delete(task.key); this.stats.aborted++; } cancelled = true; } this.queue = this.queue.filter(task => task.state === "queued"); return cancelled; }
+    enforceBudget() { if (this.residentBytes <= this.byteBudget) return this; const candidates = Array.from(this.resident.values()).filter(entry => !entry.pinned && entry.references === 0).sort((a, b) => a.lastUsed - b.lastUsed || String(a.key).localeCompare(String(b.key))); for (const entry of candidates) { if (this.residentBytes <= this.byteBudget) break; this.evictKey(entry.key, "budget"); } return this; }
+    evict(id, quality = Infinity) { const asset = this.assets.get(id); return !!asset && this.evictKey(this.key(id, this.selectLevel(asset, quality)), "manual", true); }
+    evictKey(key, reason, force = false) { const entry = this.resident.get(key); if (!entry || !force && (entry.references > 0 || entry.pinned)) return false; if (entry.dispose) entry.dispose(entry.value, reason); else if (entry.value && typeof entry.value.dispose === "function") entry.value.dispose(); this.resident.delete(key); this.residentBytes -= entry.bytes; this.stats.evicted++; return true; }
+    async flush() { while (this.queue.length || this.inflight || this.pending.size) { const promises = Array.from(this.pending.values()); if (promises.length) await Promise.allSettled(promises); else await new Promise(resolve => setTimeout(resolve, 0)); } return this; }
+    clear(force = true) { for (const id of this.assets.keys()) this.cancel(id); for (const key of Array.from(this.resident.keys())) this.evictKey(key, "clear", force); return this; }
+    report() { return { assets: this.assets.size, resident: this.resident.size, residentBytes: this.residentBytes, byteBudget: this.byteBudget, queued: this.queue.length, inflight: this.inflight, pending: this.pending.size, stats: Object.assign({}, this.stats), entries: Array.from(this.resident.values(), entry => ({ id: entry.id, level: entry.level, bytes: entry.bytes, references: entry.references, pinned: entry.pinned, lastUsed: entry.lastUsed })) }; }
 }
 
 
@@ -52478,6 +54656,82 @@ class SOGLoader {
 }
 
 
+function multiScreenVector(value, fallback) { if (value && value.x !== undefined) return value.clone ? value.clone() : new Vector3(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0); if (value && value.length !== undefined) return new Vector3(Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0); return fallback ? fallback.clone() : new Vector3; }
+function multiScreenAddScaled(origin, right, rightScale, up, upScale) { return origin.clone().addScaledVector(right, rightScale).addScaledVector(up, upScale); }
+
+class MultiScreenFrustum {
+    constructor(options = {}) {
+        this.near = Math.max(1e-4, Number(options.near) || .1);
+        this.far = Math.max(this.near + 1e-3, Number(options.far) || 2000);
+        this.displays = new Map;
+        this.eye = multiScreenVector(options.eye, new Vector3(0, 0, 1));
+        this.stats = { frames: 0, views: 0, renders: 0, calibrations: 0 };
+    }
+    addDisplay(id, specification = {}) {
+        if (id === undefined || id === null) throw new Error("MultiScreenFrustum display requires an id");
+        if (this.displays.has(id)) throw new Error(`MultiScreenFrustum duplicate display ${id}`);
+        let lowerLeft, lowerRight, upperLeft;
+        if (specification.lowerLeft && specification.lowerRight && specification.upperLeft) { lowerLeft = multiScreenVector(specification.lowerLeft); lowerRight = multiScreenVector(specification.lowerRight); upperLeft = multiScreenVector(specification.upperLeft); }
+        else {
+            const center = multiScreenVector(specification.center), right = multiScreenVector(specification.right, new Vector3(1, 0, 0)).normalize(), up = multiScreenVector(specification.up, new Vector3(0, 1, 0)).normalize(), width = Number(specification.width) || 1, height = Number(specification.height) || 1;
+            lowerLeft = multiScreenAddScaled(center, right, -width * .5, up, -height * .5); lowerRight = multiScreenAddScaled(center, right, width * .5, up, -height * .5); upperLeft = multiScreenAddScaled(center, right, -width * .5, up, height * .5);
+        }
+        const rightVector = lowerRight.clone().sub(lowerLeft), upVector = upperLeft.clone().sub(lowerLeft), width = rightVector.length(), height = upVector.length();
+        if (!(width > 1e-6) || !(height > 1e-6)) throw new Error("MultiScreenFrustum display dimensions must be non-zero");
+        const orthogonality = Math.abs(rightVector.clone().normalize().dot(upVector.clone().normalize()));
+        if (orthogonality > (specification.orthogonalityTolerance === undefined ? .01 : specification.orthogonalityTolerance)) throw new Error("MultiScreenFrustum display axes must be approximately perpendicular");
+        const bezel = specification.bezel || {}, vr = rightVector.clone().normalize(), vu = upVector.clone().normalize();
+        lowerLeft.addScaledVector(vr, Number(bezel.left) || 0).addScaledVector(vu, Number(bezel.bottom) || 0);
+        lowerRight.addScaledVector(vr, -(Number(bezel.right) || 0)).addScaledVector(vu, Number(bezel.bottom) || 0);
+        upperLeft.addScaledVector(vr, Number(bezel.left) || 0).addScaledVector(vu, -(Number(bezel.top) || 0));
+        const camera = specification.camera || new PerspectiveCamera(50, width / height, this.near, this.far);
+        const record = { id, lowerLeft, lowerRight, upperLeft, viewport: Object.assign({ x: 0, y: 0, width: 1, height: 1 }, specification.viewport), camera, enabled: specification.enabled !== false, metadata: specification.metadata || null, bezel: Object.assign({ left: 0, right: 0, bottom: 0, top: 0 }, bezel), projection: null };
+        this.displays.set(id, record); this.stats.calibrations++; return record;
+    }
+    removeDisplay(id) { return this.displays.delete(id); }
+    getDisplay(id) { return this.displays.get(id) || null; }
+    setDisplayEnabled(id, enabled = true) { const record = this.displays.get(id); if (!record) throw new Error(`Unknown multi-screen display ${id}`); record.enabled = enabled !== false; return this; }
+    setEnabledDisplays(ids) { const selected = new Set(ids); for (const record of this.displays.values()) record.enabled = selected.has(record.id); return this; }
+    setEye(eye) { this.eye.copy(multiScreenVector(eye)); return this; }
+    configureWall(options = {}) {
+        const rows = Math.max(1, options.rows | 0 || 1), columns = Math.max(1, options.columns | 0 || 1), width = Number(options.width) || 1, height = Number(options.height) || 1, gapX = options.gapX === undefined ? Number(options.gap) || 0 : Number(options.gapX) || 0, gapY = options.gapY === undefined ? Number(options.gap) || 0 : Number(options.gapY) || 0;
+        const viewportWidth = Number(options.viewportWidth === undefined ? options.pixelWidth : options.viewportWidth) || width, viewportHeight = Number(options.viewportHeight === undefined ? options.pixelHeight : options.viewportHeight) || height, viewportGapX = Number(options.viewportGapX) || 0, viewportGapY = Number(options.viewportGapY) || 0, viewportX = Number(options.viewportX) || 0, viewportY = Number(options.viewportY) || 0;
+        const origin = multiScreenVector(options.origin), right = multiScreenVector(options.right, new Vector3(1, 0, 0)).normalize(), up = multiScreenVector(options.up, new Vector3(0, 1, 0)).normalize(), prefix = options.prefix || "display";
+        for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) { const lowerLeft = multiScreenAddScaled(origin, right, column * (width + gapX), up, row * (height + gapY)); this.addDisplay(`${prefix}-${row}-${column}`, { lowerLeft, lowerRight: lowerLeft.clone().addScaledVector(right, width), upperLeft: lowerLeft.clone().addScaledVector(up, height), viewport: { x: viewportX + column * (viewportWidth + viewportGapX), y: viewportY + row * (viewportHeight + viewportGapY), width: viewportWidth, height: viewportHeight }, bezel: options.bezel, metadata: { row, column } }); }
+        return this;
+    }
+    calculate(record, eye = this.eye) {
+        const pa = record.lowerLeft, pb = record.lowerRight, pc = record.upperLeft, vr = pb.clone().sub(pa).normalize(), vu = pc.clone().sub(pa).normalize(), vn = vr.clone().cross(vu).normalize();
+        const va = pa.clone().sub(eye), vb = pb.clone().sub(eye), vc = pc.clone().sub(eye); const distance = -va.dot(vn);
+        if (!(distance > 1e-6)) throw new Error(`Eye must remain in front of display ${record.id}`);
+        const near = record.camera.near || this.near, far = record.camera.far || this.far, left = vr.dot(va) * near / distance, right = vr.dot(vb) * near / distance, bottom = vu.dot(va) * near / distance, top = vu.dot(vc) * near / distance;
+        const projection = new Matrix4().set(2 * near / (right - left), 0, (right + left) / (right - left), 0, 0, 2 * near / (top - bottom), (top + bottom) / (top - bottom), 0, 0, 0, -(far + near) / (far - near), -2 * far * near / (far - near), 0, 0, -1, 0);
+        const rotation = new Matrix4().makeBasis(vr, vu, vn), quaternion = new Quaternion().setFromRotationMatrix(rotation);
+        return { left, right, bottom, top, near, far, distance, vr, vu, vn, projection, quaternion };
+    }
+    update(eye) {
+        if (eye) this.setEye(eye);
+        const views = [];
+        for (const record of this.displays.values()) {
+            if (!record.enabled) continue;
+            const result = this.calculate(record, this.eye); record.projection = result; record.camera.position.copy(this.eye); record.camera.quaternion.copy(result.quaternion); record.camera.rotation.setFromQuaternion(record.camera.quaternion, record.camera.rotation.order); record.camera.projectionMatrix.copy(result.projection); record.camera.projectionMatrixInverse.copy(result.projection).invert(); record.camera.updateMatrixWorld(true); views.push(record);
+        }
+        this.stats.frames++; this.stats.views += views.length; return views;
+    }
+    render(renderer, scene, eye, options = {}) {
+        const views = this.update(eye), renderView = options.renderView;
+        if (renderer.setScissorTest) renderer.setScissorTest(true);
+        for (const record of views) { const viewport = record.viewport; if (renderer.setViewport) renderer.setViewport(viewport.x, viewport.y, viewport.width, viewport.height); if (renderer.setScissor) renderer.setScissor(viewport.x, viewport.y, viewport.width, viewport.height); if (renderView) renderView(renderer, scene, record.camera, record); else renderer.render(scene, record.camera); this.stats.renders++; }
+        if (renderer.setScissorTest) renderer.setScissorTest(false);
+        return views;
+    }
+    getViews() { return Array.from(this.displays.values()); }
+    calibration() { return { near: this.near, far: this.far, eye: this.eye.toArray([]), displays: this.getViews().map(record => ({ id: record.id, lowerLeft: record.lowerLeft.toArray([]), lowerRight: record.lowerRight.toArray([]), upperLeft: record.upperLeft.toArray([]), viewport: Object.assign({}, record.viewport), bezel: Object.assign({}, record.bezel), enabled: record.enabled, metadata: record.metadata })) }; }
+    restore(calibration) { this.displays.clear(); this.near = calibration.near; this.far = calibration.far; this.setEye(calibration.eye); for (const display of calibration.displays || []) { const record = this.addDisplay(display.id, Object.assign({}, display, { bezel: null })); record.bezel = Object.assign({}, display.bezel); } return this; }
+    report() { return { displays: this.displays.size, enabled: this.getViews().filter(record => record.enabled).length, eye: this.eye.toArray([]), stats: Object.assign({}, this.stats), limitations: "Sequential multi-display camera and viewport orchestration. Cross-device frame lock, swap synchronization, network transport, and hardware calibration remain external." }; }
+}
+
+
 class FirstPersonControls {
     constructor(zabqa, zabqb) {
         this.camera = zabqa;
@@ -53860,6 +56114,226 @@ class SpatialAudioSystem {
         this.listenerObject = null;
         return this;
     }
+}
+
+
+function acousticVector(value, fallback) {
+    if (value && value.x !== undefined) return value.clone ? value.clone() : new Vector3(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0);
+    if (value && value.length !== undefined) return new Vector3(Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0);
+    return fallback ? fallback.clone() : new Vector3;
+}
+function acousticClamp(value, low = 0, high = 1) { return Math.max(low, Math.min(high, Number(value) || 0)); }
+function acousticBands(value, count, fallback) {
+    const output = new Float32Array(count);
+    for (let i = 0; i < count; i++) output[i] = acousticClamp(value && value.length !== undefined ? value[Math.min(i, value.length - 1)] : value === undefined ? fallback : value);
+    return output;
+}
+function acousticRandom(seed) {
+    let state = seed >>> 0;
+    return () => { state = state + 1831565813 >>> 0; let value = state; value = Math.imul(value ^ value >>> 15, value | 1); value ^= value + Math.imul(value ^ value >>> 7, value | 61); return ((value ^ value >>> 14) >>> 0) / 4294967296; };
+}
+function acousticDirection(random, hemisphereNormal) {
+    const z = random() * 2 - 1, angle = random() * Math.PI * 2, radius = Math.sqrt(Math.max(0, 1 - z * z));
+    const direction = new Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, z);
+    if (hemisphereNormal && direction.dot(hemisphereNormal) < 0) direction.multiplyScalar(-1);
+    return direction;
+}
+function acousticClosest(origin, direction, length, point) {
+    const offset = point.clone().sub(origin);
+    const along = Math.max(0, Math.min(length, offset.dot(direction)));
+    const closest = origin.clone().addScaledVector(direction, along);
+    return { along, distance: closest.distanceTo(point) };
+}
+
+class AcousticMaterial {
+    constructor(options = {}, bandCount = 4) {
+        this.name = options.name || "material";
+        this.absorption = acousticBands(options.absorption, bandCount, .2);
+        this.transmission = acousticBands(options.transmission, bandCount, 0);
+        this.scattering = acousticClamp(options.scattering === undefined ? .1 : options.scattering);
+    }
+    clone() { return new AcousticMaterial({ name: this.name, absorption: this.absorption, transmission: this.transmission, scattering: this.scattering }, this.absorption.length); }
+    toJSON() { return { name: this.name, absorption: Array.from(this.absorption), transmission: Array.from(this.transmission), scattering: this.scattering }; }
+}
+
+class AcousticRayTracer {
+    constructor(options = {}) {
+        this.frequencies = Float32Array.from(options.frequencies || [ 125, 500, 2000, 8000 ]);
+        if (!this.frequencies.length) throw new Error("AcousticRayTracer requires at least one frequency band");
+        this.speedOfSound = Math.max(1, Number(options.speedOfSound) || 343);
+        this.airAbsorption = acousticBands(options.airAbsorption || [ .0001, .0003, .001, .003 ], this.frequencies.length, 0);
+        this.materials = new Map;
+        this.surfaces = [];
+        this.bvh = null;
+        this.triangleMaterials = [];
+        this.stats = { builds: 0, traces: 0, rays: 0, segments: 0, reflections: 0, arrivals: 0, triangleTests: 0 };
+        this.addMaterial("default", options.defaultMaterial || { absorption: .2, scattering: .1 });
+    }
+    addMaterial(id, options = {}) {
+        if (id === undefined || id === null) throw new Error("Acoustic material requires an id");
+        const material = options instanceof AcousticMaterial ? options.clone() : new AcousticMaterial(Object.assign({}, options, { name: options.name || String(id) }), this.frequencies.length);
+        if (material.absorption.length !== this.frequencies.length) throw new Error("Acoustic material frequency-band count mismatch");
+        this.materials.set(id, material);
+        return material;
+    }
+    removeMaterial(id) { if (id === "default") return false; return this.materials.delete(id); }
+    addGeometry(id, geometryOrMesh, options = {}) {
+        if (this.surfaces.some(surface => surface.id === id)) throw new Error(`Duplicate acoustic geometry ${id}`);
+        const mesh = geometryOrMesh && geometryOrMesh.geometry ? geometryOrMesh : null;
+        const geometry = mesh ? mesh.geometry : geometryOrMesh;
+        const position = geometry && geometry.attributes && geometry.attributes.position ? geometry.attributes.position.array : geometry && (geometry.positions || geometry.vertices);
+        const rawIndex = geometry && geometry.index ? geometry.index.array || geometry.index : geometry && geometry.indices;
+        if (!position || position.length % 3 || !position.length) throw new Error("Acoustic geometry requires triangle positions");
+        const matrix = options.matrix || (mesh && mesh.matrixWorld);
+        if (mesh && mesh.updateMatrixWorld) mesh.updateMatrixWorld(true);
+        const positions = new Float32Array(position.length), point = new Vector3;
+        for (let i = 0; i < position.length; i += 3) { point.set(position[i], position[i + 1], position[i + 2]); if (matrix) point.applyMatrix4(matrix); positions[i] = point.x; positions[i + 1] = point.y; positions[i + 2] = point.z; }
+        const indices = rawIndex ? Uint32Array.from(rawIndex) : null;
+        const triangleCount = indices ? indices.length / 3 : positions.length / 9;
+        if (!Number.isInteger(triangleCount) || triangleCount < 1) throw new Error("Acoustic geometry requires complete triangles");
+        const material = options.material === undefined ? "default" : options.material;
+        if (!this.materials.has(material)) throw new Error(`Unknown acoustic material ${material}`);
+        const materialIndices = options.materials ? Array.from(options.materials) : null;
+        if (materialIndices && materialIndices.length !== triangleCount) throw new Error("Acoustic per-triangle material count mismatch");
+        if (materialIndices) for (const materialId of materialIndices) if (!this.materials.has(materialId)) throw new Error(`Unknown acoustic material ${materialId}`);
+        this.surfaces.push({ id, positions, indices, triangleCount, material, materials: materialIndices });
+        this.bvh = null;
+        return this;
+    }
+    removeGeometry(id) { const index = this.surfaces.findIndex(surface => surface.id === id); if (index < 0) return false; this.surfaces.splice(index, 1); this.bvh = null; return true; }
+    clearGeometry() { this.surfaces.length = 0; this.triangleMaterials.length = 0; if (this.bvh) this.bvh.dispose(); this.bvh = null; return this; }
+    build(options = {}) {
+        if (!this.surfaces.length) throw new Error("AcousticRayTracer requires geometry before build");
+        let vertexCount = 0, indexCount = 0;
+        for (const surface of this.surfaces) { vertexCount += surface.positions.length / 3; indexCount += surface.triangleCount * 3; }
+        const positions = new Float32Array(vertexCount * 3), indices = new Uint32Array(indexCount), triangleMaterials = [];
+        let vertexOffset = 0, positionOffset = 0, indexOffset = 0;
+        for (const surface of this.surfaces) {
+            positions.set(surface.positions, positionOffset);
+            for (let triangle = 0; triangle < surface.triangleCount; triangle++) {
+                for (let corner = 0; corner < 3; corner++) indices[indexOffset++] = vertexOffset + (surface.indices ? surface.indices[triangle * 3 + corner] : triangle * 3 + corner);
+                triangleMaterials.push(surface.materials ? surface.materials[triangle] : surface.material);
+            }
+            vertexOffset += surface.positions.length / 3; positionOffset += surface.positions.length;
+        }
+        if (this.bvh) this.bvh.dispose();
+        this.bvh = new BVH({ positions, indices }, options);
+        this.triangleMaterials = triangleMaterials;
+        this.stats.builds++;
+        return this;
+    }
+    _material(faceIndex) { return this.materials.get(this.triangleMaterials[faceIndex]) || this.materials.get("default"); }
+    _attenuate(energy, distance) { for (let band = 0; band < energy.length; band++) energy[band] *= Math.exp(-this.airAbsorption[band] * distance); }
+    trace(sourceValue, listenerValue, options = {}) {
+        if (!this.bvh) this.build(options.build);
+        const source = acousticVector(sourceValue), listener = acousticVector(listenerValue), rayCount = Math.max(1, options.rays | 0 || 256), maxBounces = Math.max(0, options.maxBounces | 0 || 8), maxDistance = Math.max(.01, Number(options.maxDistance) || 100), receiverRadius = Math.max(.001, Number(options.receiverRadius) || .2), energyFloor = Math.max(0, Number(options.energyFloor) || 1e-5), random = acousticRandom(options.seed === undefined ? 1 : options.seed), arrivals = [];
+        const directOffset = listener.clone().sub(source), directDistance = directOffset.length();
+        if (directDistance > 1e-6) {
+            const direction = directOffset.clone().divideScalar(directDistance), hit = this.bvh.raycastFirst(source, direction, { near: 1e-4, far: Math.max(0, directDistance - 1e-4) });
+            this.stats.triangleTests += this.bvh.lastQueryTriangleTests;
+            const energy = new Float32Array(this.frequencies.length); energy.fill(1); this._attenuate(energy, directDistance);
+            if (hit) { const material = this._material(hit.faceIndex); for (let band = 0; band < energy.length; band++) energy[band] *= material.transmission[band]; }
+            if (energy.some(value => value > energyFloor)) arrivals.push({ time: directDistance / this.speedOfSound, distance: directDistance, bounce: 0, energy, direction: direction.clone(), occluded: !!hit });
+        }
+        for (let rayIndex = 0; rayIndex < rayCount; rayIndex++) {
+            let origin = source.clone(), direction = acousticDirection(random), pathDistance = 0;
+            const energy = new Float32Array(this.frequencies.length); energy.fill(1 / rayCount);
+            for (let bounce = 0; bounce <= maxBounces && pathDistance < maxDistance; bounce++) {
+                const remaining = maxDistance - pathDistance, hit = this.bvh.raycastFirst(origin, direction, { near: 1e-4, far: remaining });
+                this.stats.triangleTests += this.bvh.lastQueryTriangleTests;
+                const segment = hit ? hit.distance : remaining, receiver = acousticClosest(origin, direction, segment, listener);
+                this.stats.segments++;
+                if (bounce > 0 && receiver.distance <= receiverRadius) {
+                    const received = new Float32Array(energy); this._attenuate(received, receiver.along);
+                    const capture = 1 - receiver.distance / receiverRadius;
+                    for (let band = 0; band < received.length; band++) received[band] *= capture;
+                    if (received.some(value => value > energyFloor)) arrivals.push({ time: (pathDistance + receiver.along) / this.speedOfSound, distance: pathDistance + receiver.along, bounce, energy: received, direction: direction.clone(), occluded: false });
+                }
+                this._attenuate(energy, segment); pathDistance += segment;
+                if (!hit || bounce === maxBounces) break;
+                const material = this._material(hit.faceIndex);
+                let peak = 0;
+                for (let band = 0; band < energy.length; band++) { energy[band] *= Math.max(0, 1 - material.absorption[band] - material.transmission[band]); peak = Math.max(peak, energy[band]); }
+                if (peak <= energyFloor) break;
+                const normal = hit.normal.clone(); if (direction.dot(normal) > 0) normal.multiplyScalar(-1);
+                const reflected = direction.clone().addScaledVector(normal, -2 * direction.dot(normal)).normalize();
+                if (material.scattering > 0) reflected.lerp(acousticDirection(random, normal), material.scattering).normalize();
+                origin.copy(hit.point).addScaledVector(normal, 1e-4); direction.copy(reflected); this.stats.reflections++;
+            }
+        }
+        arrivals.sort((a, b) => a.time - b.time || a.bounce - b.bounce);
+        this.stats.traces++; this.stats.rays += rayCount; this.stats.arrivals += arrivals.length;
+        return { source, listener, frequencies: new Float32Array(this.frequencies), speedOfSound: this.speedOfSound, arrivals, rays: rayCount, maxBounces, receiverRadius };
+    }
+    synthesizeImpulseResponse(result, options = {}) {
+        const sampleRate = Math.max(8000, options.sampleRate | 0 || 48000), duration = Math.max(.01, Number(options.duration) || Math.max(1, result.arrivals.length ? result.arrivals[result.arrivals.length - 1].time + .1 : 1)), channels = result.frequencies.length, frames = Math.ceil(duration * sampleRate), bands = Array.from({ length: channels }, () => new Float32Array(frames)), mono = new Float32Array(frames);
+        for (const arrival of result.arrivals) { const frame = Math.round(arrival.time * sampleRate); if (frame < 0 || frame >= frames) continue; for (let band = 0; band < channels; band++) { bands[band][frame] += arrival.energy[band]; mono[frame] += arrival.energy[band] / channels; } }
+        return { sampleRate, duration, frequencies: new Float32Array(result.frequencies), bands, mono };
+    }
+    analyze(result) {
+        let directEnergy = 0, reflectedEnergy = 0, earlyEnergy = 0, lateEnergy = 0, weightedTime = 0, total = 0;
+        for (const arrival of result.arrivals) for (let band = 0; band < arrival.energy.length; band++) { const energy = arrival.energy[band] * arrival.energy[band]; total += energy; weightedTime += energy * arrival.time; if (arrival.bounce === 0) directEnergy += energy; else reflectedEnergy += energy; if (arrival.time <= .08) earlyEnergy += energy; else lateEnergy += energy; }
+        return { arrivals: result.arrivals.length, directEnergy, reflectedEnergy, earlyEnergy, lateEnergy, clarity80: 10 * Math.log10((earlyEnergy + 1e-12) / (lateEnergy + 1e-12)), centerTime: total ? weightedTime / total : 0 };
+    }
+    report() { return { frequencies: Array.from(this.frequencies), materials: this.materials.size, surfaces: this.surfaces.length, triangles: this.triangleMaterials.length, built: !!this.bvh, stats: Object.assign({}, this.stats), limitations: "CPU geometric-acoustics baseline using specular and stochastic diffuse reflections. Diffraction, wave interference, phase, dynamic geometry refits, and production binaural rendering remain external." }; }
+    dispose() { this.clearGeometry(); this.materials.clear(); return this; }
+}
+
+
+function foleyClamp(value, low = 0, high = 1) { return Math.max(low, Math.min(high, Number(value) || 0)); }
+function foleyRandom(seed) { let state = seed >>> 0; return () => { state = state + 1831565813 >>> 0; let value = state; value = Math.imul(value ^ value >>> 15, value | 1); value ^= value + Math.imul(value ^ value >>> 7, value | 61); return ((value ^ value >>> 14) >>> 0) / 4294967296; }; }
+
+const FOLEY_MATERIALS = Object.freeze({
+    concrete: { hardness: .9, roughness: .7, damping: .35, resonance: 180 },
+    wood: { hardness: .65, roughness: .55, damping: .25, resonance: 420 },
+    metal: { hardness: 1, roughness: .3, damping: .08, resonance: 1100 },
+    dirt: { hardness: .25, roughness: .9, damping: .8, resonance: 120 },
+    grass: { hardness: .15, roughness: 1, damping: .92, resonance: 80 },
+    glass: { hardness: .95, roughness: .15, damping: .06, resonance: 1800 }
+});
+
+class ProceduralFoley {
+    constructor(options = {}) {
+        this.sampleRate = Math.max(8000, options.sampleRate | 0 || 48000);
+        this.seed = options.seed === undefined ? 1 : options.seed >>> 0;
+        this.materials = new Map;
+        for (const name of Object.keys(FOLEY_MATERIALS)) this.addMaterial(name, FOLEY_MATERIALS[name]);
+        this.stats = { generated: 0, samples: 0, footsteps: 0, impacts: 0, scrapes: 0, rolls: 0, mixes: 0 };
+    }
+    addMaterial(id, profile = {}) { this.materials.set(id, { hardness: foleyClamp(profile.hardness === undefined ? .5 : profile.hardness), roughness: foleyClamp(profile.roughness === undefined ? .5 : profile.roughness), damping: foleyClamp(profile.damping === undefined ? .5 : profile.damping), resonance: Math.max(20, Number(profile.resonance) || 300) }); return this; }
+    _profile(id) { const profile = this.materials.get(id || "concrete"); if (!profile) throw new Error(`Unknown Foley material ${id}`); return profile; }
+    _buffer(duration) { return new Float32Array(Math.max(1, Math.ceil(Math.max(.001, duration) * this.sampleRate))); }
+    _finish(type, samples) { let peak = 0; for (const value of samples) peak = Math.max(peak, Math.abs(value)); if (peak > 1) for (let i = 0; i < samples.length; i++) samples[i] /= peak; this.stats.generated++; this.stats.samples += samples.length; this.stats[type]++; return { type, sampleRate: this.sampleRate, samples, duration: samples.length / this.sampleRate, peak: Math.min(1, peak) }; }
+    footstep(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .7 : options.intensity), duration = Number(options.duration) || (.12 + profile.damping * .18), samples = this._buffer(duration), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed), tone = profile.resonance * (.45 + intensity * .35);
+        let low = 0;
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate, envelope = Math.exp(-t * (12 - profile.damping * 7)), noise = random() * 2 - 1; low += (noise - low) * (.04 + profile.roughness * .12); const heel = Math.sin(Math.PI * 2 * tone * t) * Math.exp(-t * 28) * profile.hardness; const toeTime = .055, toe = t > toeTime ? Math.sin(Math.PI * 2 * tone * 1.45 * (t - toeTime)) * Math.exp(-(t - toeTime) * 35) * .35 : 0; samples[i] = (low * (.25 + profile.roughness * .55) + heel + toe) * envelope * intensity; }
+        return this._finish("footsteps", samples);
+    }
+    impact(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? 1 : options.intensity), duration = Number(options.duration) || (.08 + profile.damping * .5), samples = this._buffer(duration), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed), modes = [ profile.resonance, profile.resonance * 1.61, profile.resonance * 2.37 ];
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate; let value = (random() * 2 - 1) * Math.exp(-t * 90) * profile.roughness * .5; for (let mode = 0; mode < modes.length; mode++) value += Math.sin(Math.PI * 2 * modes[mode] * t) * Math.exp(-t * (8 + profile.damping * 30 + mode * 4)) * profile.hardness / (mode + 1); samples[i] = value * intensity; }
+        return this._finish("impacts", samples);
+    }
+    scrape(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .6 : options.intensity), speed = Math.max(.05, Number(options.speed) || 1), samples = this._buffer(Number(options.duration) || .6), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed); let low = 0, phase = 0;
+        for (let i = 0; i < samples.length; i++) { const t = i / this.sampleRate, envelope = Math.sin(Math.PI * Math.min(1, t / .03)) * Math.min(1, (samples.length - i) / (this.sampleRate * .04)), noise = random() * 2 - 1; low += (noise - low) * (.08 + profile.roughness * .35); phase += speed * (20 + profile.roughness * 70) / this.sampleRate; const ridges = Math.max(0, Math.sin(phase * Math.PI * 2)) ** 8; samples[i] = (low * .65 + ridges * (random() * 2 - 1) * .45) * envelope * intensity * (1 - profile.damping * .45); }
+        return this._finish("scrapes", samples);
+    }
+    roll(options = {}) {
+        const profile = this._profile(options.material), intensity = foleyClamp(options.intensity === undefined ? .5 : options.intensity), speed = Math.max(.05, Number(options.speed) || 1), samples = this._buffer(Number(options.duration) || 1), random = foleyRandom(options.seed === undefined ? this.seed + this.stats.generated : options.seed); let phase = 0;
+        for (let i = 0; i < samples.length; i++) { phase += speed * (8 + profile.roughness * 22) / this.sampleRate; const bump = Math.max(0, Math.sin(phase * Math.PI * 2)) ** 12, noise = random() * 2 - 1; samples[i] = (bump * profile.hardness + noise * profile.roughness * .12) * intensity; }
+        return this._finish("rolls", samples);
+    }
+    generate(type, options) { if (type === "footstep") return this.footstep(options); if (type === "impact") return this.impact(options); if (type === "scrape") return this.scrape(options); if (type === "roll") return this.roll(options); throw new Error(`Unknown Foley event ${type}`); }
+    mix(events, options = {}) {
+        let frames = 1; for (const event of events) frames = Math.max(frames, Math.round((Number(event.time) || 0) * this.sampleRate) + event.clip.samples.length);
+        const samples = new Float32Array(frames);
+        for (const event of events) { const offset = Math.max(0, Math.round((Number(event.time) || 0) * this.sampleRate)), gain = Number(event.gain) || 1; for (let i = 0; i < event.clip.samples.length && offset + i < samples.length; i++) samples[offset + i] += event.clip.samples[i] * gain; }
+        if (options.normalize !== false) { let peak = 0; for (const value of samples) peak = Math.max(peak, Math.abs(value)); if (peak > 1) for (let i = 0; i < samples.length; i++) samples[i] /= peak; }
+        this.stats.mixes++; return { type: "mix", sampleRate: this.sampleRate, samples, duration: samples.length / this.sampleRate };
+    }
+    report() { return { sampleRate: this.sampleRate, materials: this.materials.size, stats: Object.assign({}, this.stats), limitations: "Deterministic procedural PCM synthesis, not recorded-sample matching or semantic contact inference." }; }
 }
 
 
@@ -55500,6 +57974,187 @@ class NURBSSurface {
 }
 
 
+const EPSILON = 1e-5;
+
+class CSGVector {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    clone() { return new CSGVector(this.x, this.y, this.z); }
+    plus(v) { return new CSGVector(this.x + v.x, this.y + v.y, this.z + v.z); }
+    minus(v) { return new CSGVector(this.x - v.x, this.y - v.y, this.z - v.z); }
+    times(s) { return new CSGVector(this.x * s, this.y * s, this.z * s); }
+    dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+    cross(v) { return new CSGVector(this.y * v.z - this.z * v.y, this.z * v.x - this.x * v.z, this.x * v.y - this.y * v.x); }
+    unit() { const length = Math.sqrt(this.dot(this)) || 1; return this.times(1 / length); }
+    lerp(v, t) { return this.plus(v.minus(this).times(t)); }
+}
+
+class CSGVertex {
+    constructor(position, normal, uv = null) { this.position = position; this.normal = normal; this.uv = uv; }
+    clone() { return new CSGVertex(this.position.clone(), this.normal.clone(), this.uv && this.uv.slice()); }
+    flip() { this.normal = this.normal.times(-1); }
+    interpolate(other, t) {
+        const uv = this.uv && other.uv ? [ this.uv[0] + (other.uv[0] - this.uv[0]) * t, this.uv[1] + (other.uv[1] - this.uv[1]) * t ] : null;
+        return new CSGVertex(this.position.lerp(other.position, t), this.normal.lerp(other.normal, t).unit(), uv);
+    }
+}
+
+class CSGPlane {
+    constructor(normal, w) { this.normal = normal; this.w = w; }
+    clone() { return new CSGPlane(this.normal.clone(), this.w); }
+    flip() { this.normal = this.normal.times(-1); this.w = -this.w; }
+    static fromPoints(a, b, c) { const normal = b.minus(a).cross(c.minus(a)).unit(); return new CSGPlane(normal, normal.dot(a)); }
+    splitPolygon(polygon, coplanarFront, coplanarBack, front, back) {
+        const COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
+        let polygonType = 0;
+        const types = polygon.vertices.map(vertex => {
+            const t = this.normal.dot(vertex.position) - this.w;
+            const type = t < -EPSILON ? BACK : t > EPSILON ? FRONT : COPLANAR;
+            polygonType |= type;
+            return type;
+        });
+        if (polygonType === COPLANAR) (this.normal.dot(polygon.plane.normal) > 0 ? coplanarFront : coplanarBack).push(polygon);
+        else if (polygonType === FRONT) front.push(polygon);
+        else if (polygonType === BACK) back.push(polygon);
+        else if (polygonType === SPANNING) {
+            const f = [], b = [];
+            for (let i = 0; i < polygon.vertices.length; i++) {
+                const j = (i + 1) % polygon.vertices.length, ti = types[i], tj = types[j], vi = polygon.vertices[i], vj = polygon.vertices[j];
+                if (ti !== BACK) f.push(vi);
+                if (ti !== FRONT) b.push(ti !== BACK ? vi.clone() : vi);
+                if ((ti | tj) === SPANNING) {
+                    const denominator = this.normal.dot(vj.position.minus(vi.position));
+                    const t = Math.abs(denominator) < EPSILON ? 0 : (this.w - this.normal.dot(vi.position)) / denominator;
+                    const vertex = vi.interpolate(vj, t);
+                    f.push(vertex); b.push(vertex.clone());
+                }
+            }
+            if (f.length >= 3) front.push(new CSGPolygon(f, polygon.shared));
+            if (b.length >= 3) back.push(new CSGPolygon(b, polygon.shared));
+        }
+    }
+}
+
+class CSGPolygon {
+    constructor(vertices, shared = 0) { this.vertices = vertices; this.shared = shared; this.plane = CSGPlane.fromPoints(vertices[0].position, vertices[1].position, vertices[2].position); }
+    clone() { return new CSGPolygon(this.vertices.map(vertex => vertex.clone()), this.shared); }
+    flip() { this.vertices.reverse().forEach(vertex => vertex.flip()); this.plane.flip(); }
+}
+
+class CSGNode {
+    constructor(polygons) { this.plane = null; this.front = null; this.back = null; this.polygons = []; if (polygons) this.build(polygons); }
+    clone() { const node = new CSGNode; node.plane = this.plane && this.plane.clone(); node.front = this.front && this.front.clone(); node.back = this.back && this.back.clone(); node.polygons = this.polygons.map(polygon => polygon.clone()); return node; }
+    invert() { for (const polygon of this.polygons) polygon.flip(); if (this.plane) this.plane.flip(); if (this.front) this.front.invert(); if (this.back) this.back.invert(); const front = this.front; this.front = this.back; this.back = front; }
+    clipPolygons(polygons) {
+        if (!this.plane) return polygons.slice();
+        let front = [], back = [];
+        for (const polygon of polygons) this.plane.splitPolygon(polygon, front, back, front, back);
+        if (this.front) front = this.front.clipPolygons(front);
+        if (this.back) back = this.back.clipPolygons(back); else back = [];
+        return front.concat(back);
+    }
+    clipTo(node) { this.polygons = node.clipPolygons(this.polygons); if (this.front) this.front.clipTo(node); if (this.back) this.back.clipTo(node); }
+    allPolygons() { let polygons = this.polygons.slice(); if (this.front) polygons = polygons.concat(this.front.allPolygons()); if (this.back) polygons = polygons.concat(this.back.allPolygons()); return polygons; }
+    build(polygons) {
+        if (!polygons.length) return;
+        if (!this.plane) this.plane = polygons[0].plane.clone();
+        const front = [], back = [];
+        for (const polygon of polygons) this.plane.splitPolygon(polygon, this.polygons, this.polygons, front, back);
+        if (front.length) { if (!this.front) this.front = new CSGNode; this.front.build(front); }
+        if (back.length) { if (!this.back) this.back = new CSGNode; this.back.build(back); }
+    }
+}
+
+function materialForTriangle(geometry, offset) {
+    for (const group of geometry.groups || []) if (offset >= group.start && offset < group.start + group.count) return group.materialIndex || 0;
+    return 0;
+}
+
+function geometryInput(input) {
+    if (!input) throw new Error("CSG requires a geometry or mesh");
+    const source = input.geometry || input;
+    if (!source.attributes || !source.attributes.position) throw new Error("CSG input requires a position attribute");
+    const geometry = source.clone ? source.clone() : source;
+    if (input.geometry) {
+        if (typeof input.updateMatrixWorld === "function") input.updateMatrixWorld(true);
+        const matrix = input.matrixWorld || input.matrix;
+        if (matrix && typeof geometry.applyMatrix4 === "function") geometry.applyMatrix4(matrix);
+    }
+    return geometry;
+}
+
+class CSG {
+    constructor(polygons = []) { this.polygons = polygons; }
+    clone() { return new CSG(this.polygons.map(polygon => polygon.clone())); }
+    toPolygons() { return this.polygons; }
+    union(other) {
+        const a = new CSGNode(this.clone().polygons), b = new CSGNode(CSG.from(other).clone().polygons);
+        a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.allPolygons());
+        return new CSG(a.allPolygons());
+    }
+    subtract(other) {
+        const a = new CSGNode(this.clone().polygons), b = new CSGNode(CSG.from(other).clone().polygons);
+        a.invert(); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.allPolygons()); a.invert();
+        return new CSG(a.allPolygons());
+    }
+    intersect(other) {
+        const a = new CSGNode(this.clone().polygons), b = new CSGNode(CSG.from(other).clone().polygons);
+        a.invert(); b.clipTo(a); b.invert(); a.clipTo(b); b.clipTo(a); a.build(b.allPolygons()); a.invert();
+        return new CSG(a.allPolygons());
+    }
+    inverse() { const csg = this.clone(); for (const polygon of csg.polygons) polygon.flip(); return csg; }
+    toGeometry(options = {}) {
+        const positions = [], normals = [], uvs = [], groups = [];
+        let offset = 0, currentMaterial = null, currentGroup = null;
+        for (const polygon of this.polygons) {
+            for (let i = 2; i < polygon.vertices.length; i++) {
+                const triangle = [ polygon.vertices[0], polygon.vertices[i - 1], polygon.vertices[i] ];
+                if (polygon.shared !== currentMaterial) {
+                    currentMaterial = polygon.shared;
+                    currentGroup = { start: offset, count: 0, materialIndex: currentMaterial };
+                    groups.push(currentGroup);
+                }
+                for (const vertex of triangle) {
+                    positions.push(vertex.position.x, vertex.position.y, vertex.position.z);
+                    normals.push(vertex.normal.x, vertex.normal.y, vertex.normal.z);
+                    uvs.push(vertex.uv ? vertex.uv[0] : 0, vertex.uv ? vertex.uv[1] : 0);
+                    offset++;
+                    currentGroup.count++;
+                }
+            }
+        }
+        const geometry = new Geometry;
+        geometry.setAttribute("position", new Float32Array(positions), 3);
+        geometry.setAttribute("normal", new Float32Array(normals), 3);
+        if (options.uv !== false) geometry.setAttribute("uv", new Float32Array(uvs), 2);
+        geometry.groups = groups;
+        geometry.computeBounds();
+        geometry.userData.csg = { polygons: this.polygons.length, triangles: positions.length / 9, epsilon: EPSILON };
+        return geometry;
+    }
+    static from(input) { return input instanceof CSG ? input : CSG.fromGeometry(input); }
+    static fromGeometry(input) {
+        const geometry = geometryInput(input), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, index = geometry.index;
+        const count = index ? index.length : Math.floor(position.array.length / position.itemSize), polygons = [];
+        const read = (attribute, vertex, component) => attribute.array[vertex * attribute.itemSize + component] || 0;
+        for (let offset = 0; offset + 2 < count; offset += 3) {
+            const ids = [ index ? index[offset] : offset, index ? index[offset + 1] : offset + 1, index ? index[offset + 2] : offset + 2 ];
+            const points = ids.map(id => new CSGVector(read(position, id, 0), read(position, id, 1), read(position, id, 2)));
+            const faceCross = points[1].minus(points[0]).cross(points[2].minus(points[0]));
+            if (faceCross.dot(faceCross) < EPSILON * EPSILON) continue;
+            const faceNormal = faceCross.unit();
+            const vertices = ids.map((id, i) => new CSGVertex(points[i], normal ? new CSGVector(read(normal, id, 0), read(normal, id, 1), read(normal, id, 2)).unit() : faceNormal.clone(), uv ? [ read(uv, id, 0), read(uv, id, 1) ] : null));
+            polygons.push(new CSGPolygon(vertices, materialForTriangle(geometry, offset)));
+        }
+        return new CSG(polygons);
+    }
+    static union(a, b, options) { return CSG.from(a).union(b).toGeometry(options); }
+    static subtract(a, b, options) { return CSG.from(a).subtract(b).toGeometry(options); }
+    static intersect(a, b, options) { return CSG.from(a).intersect(b).toGeometry(options); }
+}
+
+const CSG_EPSILON = EPSILON;
+
+
 class ShapeGeometry extends Geometry {
     constructor(zakpa, zakpb) {
         super();
@@ -55920,6 +58575,12 @@ FaoxomJs.ResidencyManager = ResidencyManager;
 
 FaoxomJs.AutomaticLOD = AutomaticLOD;
 
+FaoxomJs.SemanticLODManager = SemanticLODManager;
+
+FaoxomJs.WeatherSystem = WeatherSystem;
+
+FaoxomJs.WEATHER_PRESETS = WEATHER_PRESETS;
+
 FaoxomJs.BVH = BVH;
 
 FaoxomJs.simplifyQuadric = simplifyQuadric;
@@ -55931,6 +58592,10 @@ FaoxomJs.ditherThreshold = ditherThreshold;
 FaoxomJs.ditheredOpacity = ditheredOpacity;
 
 FaoxomJs.Geometry = Geometry;
+
+FaoxomJs.CSG = CSG;
+
+FaoxomJs.CSG_EPSILON = CSG_EPSILON;
 
 FaoxomJs.GeometryFactory = GeometryFactory;
 
@@ -55993,6 +58658,10 @@ FaoxomJs.TextureStreamer = TextureStreamer;
 FaoxomJs.VirtualTexture = VirtualTexture;
 
 FaoxomJs.VTStreamer = VTStreamer;
+
+FaoxomJs.VirtualTexturePageCodec = VirtualTexturePageCodec;
+
+FaoxomJs.GPUVirtualTextureResidency = GPUVirtualTextureResidency;
 
 FaoxomJs.VTSurface = VTSurface;
 
@@ -56184,6 +58853,8 @@ FaoxomJs.MathUtils = {
 
 FaoxomJs.Texture = Texture;
 
+FaoxomJs.UVTexturePainter = UVTexturePainter;
+
 FaoxomJs.LoadingManager = LoadingManager;
 
 FaoxomJs.FileLoader = FileLoader;
@@ -56222,6 +58893,8 @@ FaoxomJs.Camera = Camera;
 
 FaoxomJs.PerspectiveCamera = PerspectiveCamera;
 
+FaoxomJs.MultiScreenFrustum = MultiScreenFrustum;
+
 FaoxomJs.OrthographicCamera = OrthographicCamera;
 
 FaoxomJs.Bone = Bone;
@@ -56249,6 +58922,16 @@ FaoxomJs.BlendTree = BlendTree;
 FaoxomJs.TwoBoneIKSolver = TwoBoneIKSolver;
 
 FaoxomJs.MotionMatcher = MotionMatcher;
+
+FaoxomJs.NeuralMotionModel = NeuralMotionModel;
+
+FaoxomJs.NeuralMotionController = NeuralMotionController;
+
+FaoxomJs.RigDefinition = RigDefinition;
+
+FaoxomJs.PoseRetargeter = PoseRetargeter;
+
+FaoxomJs.HUMANOID_BONE_ALIASES = HUMANOID_BONE_ALIASES;
 
 FaoxomJs.FacialAnimation = FacialAnimation;
 
@@ -56283,6 +58966,10 @@ FaoxomJs.ReplayRecorder = ReplayRecorder;
 FaoxomJs.SharedCounter = SharedCounter;
 
 FaoxomJs.SharedRingBuffer = SharedRingBuffer;
+
+FaoxomJs.SharedCommandChannel = SharedCommandChannel;
+
+FaoxomJs.OFFSCREEN_COMMANDS = OFFSCREEN_COMMANDS;
 
 FaoxomJs.SpeedhackDetector = SpeedhackDetector;
 
@@ -56349,6 +59036,18 @@ FaoxomJs.Navmesh = Navmesh;
 FaoxomJs.Pathfinder = Pathfinder;
 
 FaoxomJs.NavmeshManager = NavmeshManager;
+
+FaoxomJs.NavmeshCrowd = NavmeshCrowd;
+
+FaoxomJs.CRDTDocument = CRDTDocument;
+
+FaoxomJs.CRDTPresence = CRDTPresence;
+
+FaoxomJs.SceneCRDTBridge = SceneCRDTBridge;
+
+FaoxomJs.SpatialPortal = SpatialPortal;
+
+FaoxomJs.PortalSystem = PortalSystem;
 
 FaoxomJs.InputManager = InputManager;
 
@@ -56440,9 +59139,39 @@ FaoxomJs.GPUResidencyManager2 = GPUResidencyManager2;
 
 FaoxomJs.RuntimeQualityContract = RuntimeQualityContract;
 
+FaoxomJs.FunctionIntelligenceProvider = FunctionIntelligenceProvider;
+
+FaoxomJs.IntelligenceRuntime = IntelligenceRuntime;
+
+FaoxomJs.SceneCommandRuntime = SceneCommandRuntime;
+
+FaoxomJs.RuntimePermissionPolicy = RuntimePermissionPolicy;
+
+FaoxomJs.RuntimeTelemetry = RuntimeTelemetry;
+
+FaoxomJs.StateArchive = StateArchive;
+
+FaoxomJs.WorkflowRuntime = WorkflowRuntime;
+
 FaoxomJs.CounterfactualRenderer = CounterfactualRenderer;
 
 FaoxomJs.PersistentGPUScene = PersistentGPUScene;
+
+FaoxomJs.GPUBufferArena = GPUBufferArena;
+
+FaoxomJs.GPUDrivenWorldPipeline = GPUDrivenWorldPipeline;
+
+FaoxomJs.GPUDrivenVisibilityBuffer = GPUDrivenVisibilityBuffer;
+
+FaoxomJs.GPUAnimationPipeline = GPUAnimationPipeline;
+
+FaoxomJs.RadianceCascadeGI = RadianceCascadeGI;
+
+FaoxomJs.SparseVoxelOctreeReflections = SparseVoxelOctreeReflections;
+
+FaoxomJs.LayeredPhysicalMaterialTable = LayeredPhysicalMaterialTable;
+
+FaoxomJs.QuantizedVertexCodec = QuantizedVertexCodec;
 
 FaoxomJs.BindlessMaterialTable = BindlessMaterialTable;
 
@@ -56488,6 +59217,18 @@ FaoxomJs.DeviceLossManager = DeviceLossManager;
 
 FaoxomJs.FrameProfiler = FrameProfiler;
 
+FaoxomJs.GPUFrameBudgetController = GPUFrameBudgetController;
+
+FaoxomJs.GPUFluidSimulation = GPUFluidSimulation;
+
+FaoxomJs.GPUSoftBodySimulation = GPUSoftBodySimulation;
+
+FaoxomJs.GPUWorldClipmap = GPUWorldClipmap;
+
+FaoxomJs.GPUCloudVolume = GPUCloudVolume;
+
+FaoxomJs.gpuCloudVolumeWGSL = gpuCloudVolumeWGSL;
+
 FaoxomJs.WebXRAR = WebXRAR;
 
 FaoxomJs.TaskPool = TaskPool;
@@ -56513,6 +59254,8 @@ FaoxomJs.PostProcessingComposer = PostProcessingComposer;
 FaoxomJs.WebGLRenderer = WebGLRenderer;
 
 FaoxomJs.AssetLoader = AssetLoader;
+
+FaoxomJs.AssetStreamManager = AssetStreamManager;
 
 FaoxomJs.registerModel = function(zagea, zageb, zagec) {
     faoxomregistermodel(zagea, zageb, zagec);
@@ -56880,6 +59623,8 @@ FaoxomJs.GPUBroadphase = GPUBroadphase;
 
 FaoxomJs.FixedSimulation = FixedSimulation;
 
+FaoxomJs.RollbackSimulation = RollbackSimulation;
+
 FaoxomJs.MegaGeometry = MegaGeometry;
 
 FaoxomJs.GPUMeshletCuller = GPUMeshletCuller;
@@ -56891,6 +59636,10 @@ FaoxomJs.VirtualGeometryGPUHierarchy = VirtualGeometryGPUHierarchy;
 FaoxomJs.VirtualShadowMap = VirtualShadowMap;
 
 FaoxomJs.TemporalSuperResolution = TemporalSuperResolution;
+
+FaoxomJs.GPUOpticalFlowEstimator = GPUOpticalFlowEstimator;
+
+FaoxomJs.ArtifactGatedFrameInterpolator = ArtifactGatedFrameInterpolator;
 
 FaoxomJs.FoveatedQualityRegions = FoveatedQualityRegions;
 
@@ -56964,9 +59713,23 @@ FaoxomJs.PositionalAudio = PositionalAudio;
 
 FaoxomJs.AudioEnvironment = AudioEnvironment;
 
+FaoxomJs.AcousticMaterial = AcousticMaterial;
+
+FaoxomJs.AcousticRayTracer = AcousticRayTracer;
+
+FaoxomJs.ProceduralFoley = ProceduralFoley;
+
+FaoxomJs.FOLEY_MATERIALS = FOLEY_MATERIALS;
+
 FaoxomJs.WebXRHandTracker = WebXRHandTracker;
 
 FaoxomJs.WebXRPlaneDetector = WebXRPlaneDetector;
+
+FaoxomJs.WebXRRoomMesh = WebXRRoomMesh;
+
+FaoxomJs.WebXRDepthSensing = WebXRDepthSensing;
+
+FaoxomJs.WebXRAnchorStore = WebXRAnchorStore;
 
 FaoxomJs.WebXRLightEstimator = WebXRLightEstimator;
 
@@ -56978,7 +59741,7 @@ FaoxomJs.AtmospherePass = FaoxomJs.AtmosphereRenderer;
 
 FaoxomJs.ComputePass = FaoxomJs.GPUComputePass;
 
-FaoxomJs.VERSION = "v8";
+FaoxomJs.VERSION = "v9";
 
 var FAOXOM = {};
 FAOXOM["faoxomclamp"] = faoxomclamp;
@@ -57147,6 +59910,16 @@ FAOXOM["SkinnedCrowd"] = SkinnedCrowd;
 FAOXOM["ResourceLedger"] = ResourceLedger;
 FAOXOM["DeviceLossManager"] = DeviceLossManager;
 FAOXOM["FrameProfiler"] = FrameProfiler;
+FAOXOM["GPUFrameBudgetController"] = GPUFrameBudgetController;
+FAOXOM["DEFAULT_GPU_QUALITY_LEVELS"] = DEFAULT_GPU_QUALITY_LEVELS;
+FAOXOM["GPUFluidSimulation"] = GPUFluidSimulation;
+FAOXOM["GPUSoftBodySimulation"] = GPUSoftBodySimulation;
+FAOXOM["gpuFluidDensityWGSL"] = gpuFluidDensityWGSL;
+FAOXOM["gpuFluidIntegrateWGSL"] = gpuFluidIntegrateWGSL;
+FAOXOM["gpuSoftBodyWGSL"] = gpuSoftBodyWGSL;
+FAOXOM["GPUWorldClipmap"] = GPUWorldClipmap;
+FAOXOM["GPUCloudVolume"] = GPUCloudVolume;
+FAOXOM["gpuCloudVolumeWGSL"] = gpuCloudVolumeWGSL;
 FAOXOM["ShaderDX"] = ShaderDX;
 FAOXOM["VelocityBuffer"] = VelocityBuffer;
 FAOXOM["MotionBlurPass"] = MotionBlurPass;
@@ -57170,6 +59943,25 @@ FAOXOM["passParity"] = passParity;
 FAOXOM["passes"] = passes;
 FAOXOM["registerPass"] = registerPass;
 FAOXOM["PersistentGPUScene"] = PersistentGPUScene;
+FAOXOM["QuantizedVertexCodec"] = QuantizedVertexCodec;
+FAOXOM["QUANTIZED_VERTEX_FORMAT"] = QUANTIZED_VERTEX_FORMAT;
+FAOXOM["QUANTIZED_VERTEX_STRIDE"] = QUANTIZED_VERTEX_STRIDE;
+FAOXOM["QUANTIZED_GEOMETRY_FLAG"] = QUANTIZED_GEOMETRY_FLAG;
+FAOXOM["quantizedVertexDecodeWGSL"] = quantizedVertexDecodeWGSL;
+FAOXOM["GPUBufferArena"] = GPUBufferArena;
+FAOXOM["GPUDrivenWorldPipeline"] = GPUDrivenWorldPipeline;
+FAOXOM["gpuDrivenWorldCullWGSL"] = gpuDrivenWorldCullWGSL;
+FAOXOM["GPUDrivenVisibilityBuffer"] = GPUDrivenVisibilityBuffer;
+FAOXOM["gpuDrivenVisibilityWGSL"] = gpuDrivenVisibilityWGSL;
+FAOXOM["gpuDrivenQuantizedVisibilityWGSL"] = gpuDrivenQuantizedVisibilityWGSL;
+FAOXOM["gpuDrivenVisibilityShadeWGSL"] = gpuDrivenVisibilityShadeWGSL;
+FAOXOM["GPUAnimationPipeline"] = GPUAnimationPipeline;
+FAOXOM["gpuAnimationSkinningWGSL"] = gpuAnimationSkinningWGSL;
+FAOXOM["RadianceCascadeGI"] = RadianceCascadeGI;
+FAOXOM["radianceCascadeInjectWGSL"] = radianceCascadeInjectWGSL;
+FAOXOM["SparseVoxelOctreeReflections"] = SparseVoxelOctreeReflections;
+FAOXOM["sparseVoxelReflectionWGSL"] = sparseVoxelReflectionWGSL;
+FAOXOM["LayeredPhysicalMaterialTable"] = LayeredPhysicalMaterialTable;
 FAOXOM["BindlessMaterialTable"] = BindlessMaterialTable;
 FAOXOM["TextureHandleHeap"] = TextureHandleHeap;
 FAOXOM["VirtualGeometryGPUHierarchy"] = VirtualGeometryGPUHierarchy;
@@ -57181,11 +59973,16 @@ FAOXOM["VirtualShadowMap"] = VirtualShadowMap;
 FAOXOM["virtualShadowCasterWGSL"] = virtualShadowCasterWGSL;
 FAOXOM["virtualShadowFXOMWGSL"] = virtualShadowFXOMWGSL;
 FAOXOM["virtualShadowFeedbackWGSL"] = virtualShadowFeedbackWGSL;
+FAOXOM["GPUOpticalFlowEstimator"] = GPUOpticalFlowEstimator;
+FAOXOM["ArtifactGatedFrameInterpolator"] = ArtifactGatedFrameInterpolator;
+FAOXOM["opticalFlowWGSL"] = opticalFlowWGSL;
+FAOXOM["frameInterpolationWGSL"] = frameInterpolationWGSL;
 FAOXOM["HDRTexture"] = HDRTexture;
 FAOXOM["CompressedCubeTexture"] = CompressedCubeTexture;
 FAOXOM["CompressedTextureArray"] = CompressedTextureArray;
 FAOXOM["CompressedTexture3D"] = CompressedTexture3D;
 FAOXOM["VideoTexture"] = VideoTexture;
+FAOXOM["UVTexturePainter"] = UVTexturePainter;
 FAOXOM["DataArrayTexture"] = DataArrayTexture;
 FAOXOM["TextureFormatSelector"] = TextureFormatSelector;
 FAOXOM["TextureStreamer"] = TextureStreamer;
@@ -57194,6 +59991,9 @@ FAOXOM["PMREMGenerator"] = PMREMGenerator;
 FAOXOM["Data3DTexture"] = Data3DTexture;
 FAOXOM["VirtualTexture"] = VirtualTexture;
 FAOXOM["VTStreamer"] = VTStreamer;
+FAOXOM["VirtualTexturePageCodec"] = VirtualTexturePageCodec;
+FAOXOM["GPUVirtualTextureResidency"] = GPUVirtualTextureResidency;
+FAOXOM["gpuVirtualTextureFeedbackWGSL"] = gpuVirtualTextureFeedbackWGSL;
 FAOXOM["VTSurface"] = VTSurface;
 FAOXOM["VTShadowBaker"] = VTShadowBaker;
 FAOXOM["faoxomshapeextents"] = faoxomshapeextents;
@@ -57248,6 +60048,21 @@ FAOXOM["faoxompointintriangle"] = faoxompointintriangle;
 FAOXOM["Navmesh"] = Navmesh;
 FAOXOM["Pathfinder"] = Pathfinder;
 FAOXOM["NavmeshManager"] = NavmeshManager;
+FAOXOM["NavmeshCrowd"] = NavmeshCrowd;
+FAOXOM["PortalSystem"] = PortalSystem;
+FAOXOM["SpatialPortal"] = SpatialPortal;
+FAOXOM["CRDTDocument"] = CRDTDocument;
+FAOXOM["CRDTPresence"] = CRDTPresence;
+FAOXOM["SceneCRDTBridge"] = SceneCRDTBridge;
+FAOXOM["WebXRDepthSensing"] = WebXRDepthSensing;
+FAOXOM["WebXRAnchorStore"] = WebXRAnchorStore;
+FAOXOM["FunctionIntelligenceProvider"] = FunctionIntelligenceProvider;
+FAOXOM["IntelligenceRuntime"] = IntelligenceRuntime;
+FAOXOM["SceneCommandRuntime"] = SceneCommandRuntime;
+FAOXOM["RuntimePermissionPolicy"] = RuntimePermissionPolicy;
+FAOXOM["RuntimeTelemetry"] = RuntimeTelemetry;
+FAOXOM["StateArchive"] = StateArchive;
+FAOXOM["WorkflowRuntime"] = WorkflowRuntime;
 FAOXOM["DecalGeometry"] = DecalGeometry;
 FAOXOM["Decal"] = Decal;
 FAOXOM["WorldStreamer"] = WorldStreamer;
@@ -57284,6 +60099,8 @@ FAOXOM["HeadlessRenderer"] = HeadlessRenderer;
 FAOXOM["IntegrityVM"] = IntegrityVM;
 FAOXOM["FixedSimulation"] = FixedSimulation;
 FAOXOM["NetcodeSession"] = NetcodeSession;
+FAOXOM["SharedCommandChannel"] = SharedCommandChannel;
+FAOXOM["OFFSCREEN_COMMANDS"] = OFFSCREEN_COMMANDS;
 FAOXOM["OffscreenEngine"] = OffscreenEngine;
 FAOXOM["PerfGovernor"] = PerfGovernor;
 FAOXOM["PhysicsDebugRenderer"] = PhysicsDebugRenderer;
@@ -57458,6 +60275,7 @@ FAOXOM["SPHFluidSimulation"] = SPHFluidSimulation;
 FAOXOM["ContinuousLOD"] = ContinuousLOD;
 FAOXOM["WebXRHandTracker"] = WebXRHandTracker;
 FAOXOM["WebXRPlaneDetector"] = WebXRPlaneDetector;
+FAOXOM["WebXRRoomMesh"] = WebXRRoomMesh;
 FAOXOM["WebXRLightEstimator"] = WebXRLightEstimator;
 FAOXOM["WebXRHaptics"] = WebXRHaptics;
 FAOXOM["MeshletSet"] = MeshletSet;
@@ -57474,12 +60292,18 @@ FAOXOM["PCGDungeon"] = PCGDungeon;
 FAOXOM["PCGGrammar"] = PCGGrammar;
 FAOXOM["FloatingOrigin"] = FloatingOrigin;
 FAOXOM["GPUBroadphase"] = GPUBroadphase;
+FAOXOM["RollbackSimulation"] = RollbackSimulation;
+FAOXOM["cloneRollbackState"] = cloneRollbackState;
+FAOXOM["hashRollbackState"] = hashRollbackState;
 FAOXOM["ResidencyManager"] = ResidencyManager;
 FAOXOM["AutomaticLOD"] = AutomaticLOD;
 FAOXOM["simplifyQuadric"] = simplifyQuadric;
 FAOXOM["bayer8"] = bayer8;
 FAOXOM["ditherThreshold"] = ditherThreshold;
 FAOXOM["ditheredOpacity"] = ditheredOpacity;
+FAOXOM["SemanticLODManager"] = SemanticLODManager;
+FAOXOM["WeatherSystem"] = WeatherSystem;
+FAOXOM["WEATHER_PRESETS"] = WEATHER_PRESETS;
 FAOXOM["BVH"] = BVH;
 FAOXOM["TerrainClipmap"] = TerrainClipmap;
 FAOXOM["ScatterField"] = ScatterField;
@@ -57525,11 +60349,17 @@ FAOXOM["VertexPullingStore"] = VertexPullingStore;
 FAOXOM["VirtualGeometryAsset"] = VirtualGeometryAsset;
 FAOXOM["VirtualGeometryRuntime"] = VirtualGeometryRuntime;
 FAOXOM["VirtualGeometrySelector"] = VirtualGeometrySelector;
+FAOXOM["NeuralMotionModel"] = NeuralMotionModel;
+FAOXOM["NeuralMotionController"] = NeuralMotionController;
+FAOXOM["HUMANOID_BONE_ALIASES"] = HUMANOID_BONE_ALIASES;
+FAOXOM["RigDefinition"] = RigDefinition;
+FAOXOM["PoseRetargeter"] = PoseRetargeter;
 FAOXOM["AnimationGraph"] = AnimationGraph;
 FAOXOM["SkeletonRetargeter"] = SkeletonRetargeter;
 FAOXOM["BeveledBoxGeometry"] = BeveledBoxGeometry;
 FAOXOM["ModelBuilder"] = ModelBuilder;
 FAOXOM["TextureLoader"] = TextureLoader;
+FAOXOM["AssetStreamManager"] = AssetStreamManager;
 FAOXOM["STLLoader"] = STLLoader;
 FAOXOM["PLYLoader"] = PLYLoader;
 FAOXOM["PCDLoader"] = PCDLoader;
@@ -57548,6 +60378,7 @@ FAOXOM["MSDFText"] = MSDFText;
 FAOXOM["SplatPLYLoader"] = SplatPLYLoader;
 FAOXOM["SPZLoader"] = SPZLoader;
 FAOXOM["SOGLoader"] = SOGLoader;
+FAOXOM["MultiScreenFrustum"] = MultiScreenFrustum;
 FAOXOM["FirstPersonControls"] = FirstPersonControls;
 FAOXOM["PointerLockControls"] = PointerLockControls;
 FAOXOM["ArcballControls"] = ArcballControls;
@@ -57588,6 +60419,10 @@ FAOXOM["AudioListener"] = AudioListener;
 FAOXOM["PositionalAudio"] = PositionalAudio;
 FAOXOM["AudioEnvironment"] = AudioEnvironment;
 FAOXOM["SpatialAudioSystem"] = SpatialAudioSystem;
+FAOXOM["AcousticMaterial"] = AcousticMaterial;
+FAOXOM["AcousticRayTracer"] = AcousticRayTracer;
+FAOXOM["FOLEY_MATERIALS"] = FOLEY_MATERIALS;
+FAOXOM["ProceduralFoley"] = ProceduralFoley;
 FAOXOM["TubeLight"] = TubeLight;
 FAOXOM["LightClusterGrid"] = LightClusterGrid;
 FAOXOM["ClusteredLightingManager"] = ClusteredLightingManager;
@@ -57646,6 +60481,8 @@ FAOXOM["LineCurve3"] = LineCurve3;
 FAOXOM["NURBSUtils"] = NURBSUtils;
 FAOXOM["NURBSCurve"] = NURBSCurve;
 FAOXOM["NURBSSurface"] = NURBSSurface;
+FAOXOM["CSG"] = CSG;
+FAOXOM["CSG_EPSILON"] = CSG_EPSILON;
 FAOXOM["ShapeGeometry"] = ShapeGeometry;
 FAOXOM["CircleGeometry"] = CircleGeometry;
 FAOXOM["TubeGeometry"] = TubeGeometry;

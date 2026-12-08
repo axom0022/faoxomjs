@@ -1,6 +1,40 @@
 import { WebGPURenderer, Camera, Scene } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
+export class FrameProfiler {
+  renderer: any; history: any[]; stats: any; lastReadback: Promise<any> | null;
+  constructor(renderer?: any, options?: { enabled?: boolean; overlay?: boolean; history?: number; maxPasses?: number; gpuTimestamps?: boolean; timestampPeriod?: number });
+  beginFrame(): this;
+  passDescriptor(name: string, descriptor?: any): any;
+  resolve(encoder: any): this | undefined;
+  endFrame(renderer?: any): this;
+  frameSnapshot(): any;
+  exportTrace(): any;
+  dispose(): this;
+}
+
+export class GPUFrameBudgetController {
+  targetFps: number; frameBudgetMs: number; level: number; manual: boolean; stats: any;
+  constructor(options?: { targetFps?: number; levels?: any[]; minLevel?: number; maxLevel?: number; level?: number; degradeThreshold?: number; upgradeThreshold?: number; degradeFrames?: number; upgradeFrames?: number; cooldownFrames?: number; alpha?: number; passBudgets?: Record<string, number>; sampleCount?: number; profiler?: FrameProfiler; manual?: boolean; onChange?: Function });
+  current(): any;
+  registerTarget(name: string, target: any, apply?: Function): this;
+  unregisterTarget(name: string): this;
+  setProfiler(profiler: FrameProfiler | null): this;
+  setPassBudget(name: string, milliseconds: number | null): this;
+  sample(metrics?: { frameMs?: number; cpuMs?: number; gpuMs?: number; passes?: any[] }): this;
+  sampleProfiler(profiler?: FrameProfiler): this;
+  setLevel(level: number, reason?: string): this;
+  forceLevel(level: number): this;
+  releaseAuto(): this;
+  reset(): this;
+  serialize(): any;
+  restore(state?: any): this;
+  report(): any;
+  dispose(): this;
+}
+
+export const DEFAULT_GPU_QUALITY_LEVELS: any[];
+
 export class GPUComputePass {
   device: any;
   shaderCode: string;
@@ -23,6 +57,59 @@ export class GPUIndirectDrawBuffer {
   byteSize: number;
   constructor(device: any, maxDrawCommands?: number);
   writeCommand(index: number, vertexCount: number, instanceCount: number, firstVertex?: number, firstInstance?: number): void;
+}
+
+export class GPUCloudVolume {
+  width: number; height: number; depth: number; texture: any; view: any; stats: any;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number });
+  update(weather?: any, options?: { position?: any; time?: number; encoder?: any }): this;
+  samplingWGSL(group?: number, binding?: number, name?: string): string;
+  bindings(): { texture: any; dimensions: number[]; format: string };
+  readDensity(x: number, y: number, z: number): Promise<number>;
+  report(): any;
+  dispose(): this;
+}
+export const gpuCloudVolumeWGSL: string;
+
+export class GPUFluidSimulation {
+  count: number; maxParticles: number; stateIndex: number; stats: any;
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[] });
+  setParticles(positions: ArrayLike<number>, velocities?: ArrayLike<number>): this;
+  encode(encoder: any, delta?: number): this;
+  execute(delta?: number): this;
+  bindings(): { particles: { buffer: any }; densities: { buffer: any }; count: number; stride: number };
+  readParticles(): Promise<Float32Array>;
+  report(): any;
+  dispose(): this;
+}
+
+export class GPUSoftBodySimulation {
+  count: number; edgeCount: number; stateIndex: number; stats: any;
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number });
+  setMesh(positions: ArrayLike<number>, edges: Array<ArrayLike<number> | { a: number; b: number; restLength?: number; stiffness?: number }>, options?: { invMasses?: ArrayLike<number>; stiffness?: number }): this;
+  encode(encoder: any, delta?: number): this;
+  execute(delta?: number): this;
+  bindings(): { particles: { buffer: any }; edges: { buffer: any }; count: number; edgeCount: number; stride: number };
+  readParticles(): Promise<Float32Array>;
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuFluidDensityWGSL: string;
+export const gpuFluidIntegrateWGSL: string;
+export const gpuSoftBodyWGSL: string;
+
+export class GPUWorldClipmap {
+  levelCount: number; resolution: number; baseSpacing: number; texture: any; view: any; levelBuffer: any; levels: any[]; stats: any;
+  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
+  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }): this;
+  extent(level: number): number;
+  update(center: { x: number; z: number } | { position: { x: number; z: number } }): { updated: number[]; pending: number };
+  sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): any;
+  readHeight(level: number, x: number, y: number): Promise<number>;
+  report(): any;
+  dispose(): this;
 }
 
 export class GPUParticleComputeSystem {
@@ -220,6 +307,31 @@ export class TemporalSuperResolution {
 
 export const foveatedQualityWGSL: string;
 export const temporalSuperResolutionWGSL: string;
+
+export class GPUOpticalFlowEstimator {
+  width: number; height: number; searchRadius: number; flowTexture: any; flowView: any; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { searchRadius?: number; errorScale?: number });
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, options?: any): this;
+  bindings(): { flow: any; flowTexture: any };
+  report(): any;
+  dispose(): this;
+}
+
+export class ArtifactGatedFrameInterpolator {
+  width: number; height: number; outputTexture: any; outputView: any; artifactTexture: any; artifactView: any; stats: Record<string, number | boolean>;
+  constructor(deviceOrRenderer: any, options?: { confidenceThreshold?: number; differenceThreshold?: number; reactiveThreshold?: number });
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
+  execute(inputs: any, options?: any): this;
+  bindings(): { output: any; outputTexture: any; artifactMap: any; artifactTexture: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const opticalFlowWGSL: string;
+export const frameInterpolationWGSL: string;
 
 export class AdaptiveHybridReflections {
   device: any;
@@ -477,6 +589,209 @@ export class PersistentGPUScene {
   report(): any;
   dispose(): this;
 }
+
+export class QuantizedVertexCodec {
+  positionBits: number;
+  normalBits: number;
+  uvBits: number;
+  stride: number;
+  constructor(options?: { clampUV?: boolean });
+  encode(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; uvs?: ArrayLike<number>; uv?: ArrayLike<number> }): { bytes: Uint8Array; vertexCount: number; stride: number; format: string; offset: number[]; scale: number[]; bounds: { minimum: number[]; maximum: number[] }; sourceBytes: number; encodedBytes: number };
+  decode(encoded: any): { positions: Float32Array; normals: Float32Array; uvs: Float32Array };
+}
+
+export const QUANTIZED_VERTEX_FORMAT: "quantized-v1";
+export const QUANTIZED_VERTEX_STRIDE: 20;
+export const QUANTIZED_GEOMETRY_FLAG: 1;
+export const quantizedVertexDecodeWGSL: string;
+
+export class GPUBufferArena {
+  device: any;
+  vertexStride: number;
+  vertexCount: number;
+  indexCount: number;
+  vertexFormat: string;
+  records: Array<{ id: number; indexCount: number; firstIndex: number; baseVertex: number; flags: number; nextLOD: number; lodThreshold: number; subpixelThreshold: number; meshletGroup: number; quantOffset: number[]; quantScale: number[] }>;
+  constructor(device?: any, options?: { vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; quantizedCodec?: QuantizedVertexCodec });
+  addGeometry(vertexBytes: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number; nextLOD?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }): number;
+  addQuantizedGeometry(attributes: { positions: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number> }, indices: ArrayLike<number>, options?: any): number;
+  addQuantizedLODChain(levels: any[]): { root: number; levels: number[] };
+  setLOD(id: number, nextLOD: number | null, threshold?: number): this;
+  addLODChain(levels: Array<{ vertices: ArrayBufferView | ArrayBuffer; indices: ArrayLike<number>; flags?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }>): { root: number; levels: number[] };
+  addMeshletSet(meshlets: any[]): Array<{ root: number; levels: number[]; meshletGroup: number }>;
+  upload(): number;
+  report(): any;
+  dispose(): this;
+}
+
+export class GPUDrivenWorldPipeline {
+  device: any;
+  scene: PersistentGPUScene;
+  arena: GPUBufferArena;
+  commandBuffer: any;
+  visibleBuffer: any;
+  occlusionHistoryBuffer: any;
+  occlusionConfidenceFrames: number;
+  cameraCutThreshold: number;
+  stats: Record<string, number>;
+  hiz: any;
+  occlusionBias: number;
+  reverseDepth: boolean;
+  subpixelThreshold: number;
+  maxLODSteps: number;
+  constructor(deviceOrRenderer: any, options?: { scene?: PersistentGPUScene; arena?: GPUBufferArena; objectCapacity?: number; vertexFormat?: "float32-position" | "quantized-v1"; vertexStride?: number; vertexCapacity?: number; indexCapacity?: number; occlusionBias?: number; reverseDepth?: boolean; subpixelThreshold?: number; maxLODSteps?: number; occlusionConfidenceFrames?: number; cameraCutThreshold?: number; quantizedCodec?: QuantizedVertexCodec });
+  registerGeometry(vertices: ArrayBufferView | ArrayBuffer, indices: ArrayLike<number>, options?: { flags?: number; nextLOD?: number; lodThreshold?: number; subpixelThreshold?: number; meshletGroup?: number }): number;
+  registerQuantizedGeometry(attributes: { positions: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number> }, indices: ArrayLike<number>, options?: any): number;
+  registerQuantizedLODChain(levels: any[]): { root: number; levels: number[] };
+  registerLODChain(levels: any[]): { root: number; levels: number[] };
+  registerMeshletSet(meshlets: any[]): Array<{ root: number; levels: number[]; meshletGroup: number }>;
+  createMeshletInstances(meshletSet: Array<{ root: number }>, values?: any | ((meshlet: any, index: number) => any)): number[];
+  createInstance(geometry: number, values?: any): number;
+  setHiZ(hiz: any | null, options?: { bias?: number; reverseDepth?: boolean }): this;
+  resetOcclusionHistory(): this;
+  encodeCull(encoder: any, camera: any): this;
+  encodeLateCull(encoder: any, camera: any, hiz?: any, options?: { bias?: number; reverseDepth?: boolean }): this;
+  visibilityOutput(): { buffer: any; headerBytes: 256; recordStride: 16; fields: { objectId: 0; geometryId: 4; lodFactor: 8; flags: 12 } };
+  recordRenderBundle(descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): any;
+  executeBundle(pass: any, descriptor: any, configure?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void, cacheKey?: string): this;
+  execute(camera: any, encodeRender?: (encoder: any, pipeline: GPUDrivenWorldPipeline) => void): this;
+  readStats(): Promise<Record<string, number>>;
+  report(): any;
+  dispose(): this;
+}
+
+export class LayeredPhysicalMaterialTable {
+  maxMaterials: number; maxLayers: number; materials: any[]; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxMaterials?: number; maxLayers?: number });
+  setMaterials(materials: any[]): this;
+  wgsl(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): any; report(): any; dispose(): this;
+}
+
+export class SparseVoxelOctreeReflections {
+  width: number; height: number; levels: number; nodeCount: number; outputTexture: any; outputView: any; stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number });
+  build(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): this;
+  resize(width: number, height: number): this;
+  encode(encoder: any, inputs: { depthView: any; normalRoughnessView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, camera: any, options?: any): this;
+  bindings(): any; report(): any; dispose(): this;
+}
+
+export const sparseVoxelReflectionWGSL: string;
+
+export class RadianceCascadeGI {
+  device: any;
+  cascadeCount: number;
+  resolution: number;
+  baseExtent: number;
+  extentScale: number;
+  triangleCount: number;
+  textures: any[];
+  views: any[];
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number; updateInterval?: number });
+  configure(center: ArrayLike<number> | { x: number; y: number; z: number }): this;
+  uploadEmissiveMeshes(meshes: Array<{ positions?: ArrayLike<number>; position?: ArrayLike<number>; indices: ArrayLike<number>; emissive?: ArrayLike<number> | any; color?: ArrayLike<number> | any; intensity?: number; twoSided?: boolean; geometry?: any }>): this;
+  extent(cascade: number): number;
+  encode(encoder: any): this;
+  execute(): this;
+  sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  screenWGSL(): string;
+  resizeScreen(width: number, height: number): this;
+  encodeScreen(encoder: any, inputs: { depthView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
+  bindings(): { cascades: any[]; textures: any[]; center: number[]; extents: number[] };
+  report(): any;
+  dispose(): this;
+}
+
+export const radianceCascadeInjectWGSL: string;
+
+export class GPUAnimationPipeline {
+  device: any;
+  maxInstances: number;
+  vertexCount: number;
+  jointCount: number;
+  paletteCount: number;
+  instanceCount: number;
+  currentPositionBuffer: any;
+  previousPositionBuffer: any;
+  normalBuffer: any;
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { maxInstances?: number });
+  setMesh(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; joints: ArrayLike<number>; weights: ArrayLike<number>; morph?: ArrayLike<number>; morphPositions?: ArrayLike<number> }): this;
+  setPalettes(palettes: Array<ArrayLike<number> | { matrices: ArrayLike<number> }>): this;
+  addInstance(values?: { paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }): number;
+  updateInstance(id: number, values?: any): this;
+  encode(encoder: any): this;
+  execute(): this;
+  readPositions(instance?: number, previous?: boolean): Promise<Float32Array>;
+  bindings(): { currentPositions: any; previousPositions: any; normals: any; vertexCount: number; instanceCount: number };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuAnimationSkinningWGSL: string;
+
+export class GPUDrivenVisibilityBuffer {
+  world: GPUDrivenWorldPipeline;
+  device: any;
+  width: number;
+  height: number;
+  visibilityTexture: any;
+  visibilityView: any;
+  depthTexture: any;
+  depthView: any;
+  outputTexture: any;
+  outputView: any;
+  materialBuffer: any;
+  materialCount: number;
+  stats: Record<string, number>;
+  constructor(world: GPUDrivenWorldPipeline, options?: { width?: number; height?: number; colorFormat?: string; outputFormat?: string; depthFormat?: string; reverseDepth?: boolean; materials?: Array<{ baseColor?: ArrayLike<number>; color?: ArrayLike<number>; emissive?: ArrayLike<number>; roughness?: number; opacity?: number }> });
+  resize(width: number, height: number): this;
+  setMaterials(materials: Array<{ baseColor?: ArrayLike<number>; color?: ArrayLike<number>; emissive?: ArrayLike<number>; roughness?: number; opacity?: number }>): this;
+  encodeVisibility(encoder: any, options?: { visibilityView?: any; depthView?: any; loadOp?: string; depthLoadOp?: string }): this;
+  encodeShade(encoder: any): this;
+  execute(camera: any, options?: any): this;
+  bindings(): { visibility: any; depth: any; shaded: any; materials: any; compactVisibility: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuDrivenVisibilityWGSL: string;
+export const gpuDrivenQuantizedVisibilityWGSL: string;
+export const gpuDrivenVisibilityShadeWGSL: string;
+
+export class VirtualTexturePageCodec {
+  maxOutputBytes: number;
+  constructor(options?: { maxOutputBytes?: number });
+  encode(value: ArrayBufferView | ArrayBuffer): Uint8Array;
+  decode(value: ArrayBufferView | ArrayBuffer): Uint8Array;
+}
+
+export class GPUVirtualTextureResidency {
+  device: any;
+  virtualTexture: any;
+  streamer: any;
+  codec: VirtualTexturePageCodec;
+  feedbackBuffer: any;
+  cacheBudgetBytes: number;
+  cacheBytes: number;
+  stats: Record<string, number>;
+  constructor(deviceOrRenderer: any, options?: { virtualTexture?: any; codec?: VirtualTexturePageCodec; provider?: (page: any) => any | Promise<any>; pageSize?: number; tiles?: number; virtualSize?: number; format?: string; layers?: number; type?: string; residentPages?: number; maxInflight?: number; pinLowMips?: number; cacheBudgetBytes?: number; maxOutputBytes?: number });
+  cachePage(page: { mip: number; layer?: number; px: number; py: number }, bytes: ArrayBufferView | ArrayBuffer, options?: { encoded?: boolean; rawBytes?: number; pinned?: boolean }): string;
+  requestPage(mip: number, layer: number, px: number, py: number, priority?: number): boolean;
+  encodeRequests(encoder: any, pageIds: ArrayLike<number>, options?: { clear?: boolean }): this;
+  readFeedback(process?: boolean): Promise<Uint32Array>;
+  update(): Promise<this>;
+  feedbackWGSL(group?: number, binding?: number, name?: string): string;
+  sampleWGSL(options?: { table?: string; atlas?: string; sampler?: string; feedback?: string }): string;
+  bindings(): { pageTable: any; atlas: any; tableSampler: any; atlasSampler: any; feedback: any };
+  report(): any;
+  dispose(): this;
+}
+
+export const gpuVirtualTextureFeedbackWGSL: string;
 
 export class TextureHandleHeap {
   pageSize: number;

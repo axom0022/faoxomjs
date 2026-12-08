@@ -1,6 +1,7 @@
 export * from "./Camera.js";
 
 export * from "./PerspectiveCamera.js";
+export * from "./MultiScreenFrustum.js";
 
 export * from "./OrthographicCamera.js";
 
