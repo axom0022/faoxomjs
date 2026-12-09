@@ -2,6 +2,8 @@ export * from "./SunBeam.js";
 
 export * from "./WebGLRenderer.js";
 
+export * from "./ShaderChunk.js";
+
 export * from "./RenderTarget.js";
 
 export * from "./WebGLRenderTarget.js";

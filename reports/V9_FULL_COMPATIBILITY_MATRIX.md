@@ -16,7 +16,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | Area | Baseline | Acceptance work | Current status |
 |---|---|---|---|
 | FBX skeletons/transforms/footer | Parser, skin weights, skeleton binding exist | Golden binary/ASCII fixtures; pivots, pre/post rotation, geometric transforms, axis/unit conversion, bind matrices, deformation and malformed/truncated footer tests | Implemented; exact reported asset is blocked evidence |
-| Shader customization | ShaderMaterial and node system exist | `onBeforeCompile`, `customProgramCacheKey`, stable shader chunks, cache invalidation, WebGL/WebGPU behavior and migration tests | Gap |
+| Shader customization | ShaderMaterial and node system exist | `onBeforeCompile`, `customProgramCacheKey`, stable shader chunks, cache invalidation, WebGL/WebGPU behavior and migration tests | WebGL hooks/chunks implemented and Chromium-validated; WGSL uses separate WebGPU/node APIs |
 | Instanced/interleaved buffers | `InstancedBufferAtt`, InstancedMesh, renderer paths exist | Canonical classes, interleaved stride/offset uploads, divisors, clone/copy/update ranges, WebGL/WebGPU tests and declarations | In progress |
 | Animation/layers/controls/rendering/post | Broad implementations exist | Canonical aliases and behavioral migration suites; explicit deviations | Implemented; parity uncertified |
 | CSS color ingestion | Explicit `"srgb"` conversion exists | Automatic CSS sRGB to linear working-space conversion, opt-out and regression tests | In progress |

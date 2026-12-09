@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FaoxomJS v9 shader compatibility browser validation</title>
+<canvas id="c" width="32" height="32"></canvas>
+<script type="module">
+import { Material, ShaderMaterial, ShaderChunk, WebGLRenderer } from "../src/index.js";
+
+const results = [];
+const assert = (condition, message) => {
+    if (!condition) throw new Error(message);
+    results.push(message);
+};
+
+try {
+    const canvas = document.getElementById("c");
+    const renderer = new WebGLRenderer({ canvas, append: false });
+    assert(!!renderer.gl, "WebGL context created");
+
+    ShaderChunk.browser_test = "float browserChunkValue = 1.0;";
+    const shaderMaterial = new ShaderMaterial({
+        vertexShader: "#include <browser_test>\nvoid main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0+browserChunkValue*0.0); }",
+        fragmentShader: "void main(){ gl_FragColor=vec4(tint,0.0,0.0,1.0); }",
+        uniforms: { tint: { value: 0.25 } }
+    });
+    shaderMaterial.onBeforeCompile = shader => {
+        shader.fragmentShader = "uniform float tint;\n" + shader.fragmentShader;
+    };
+    shaderMaterial.customProgramCacheKey = () => "browser-shader-v1";
+    const customProgram = renderer.getShaderProgram(shaderMaterial, {});
+    assert(!!customProgram, "ShaderMaterial hook program compiled");
+    assert(!!customProgram.uniforms.tint, "hook uniform location discovered");
+
+    const material = new Material();
+    material.onBeforeCompile = shader => {
+        shader.vertexShader = "uniform float bend;\n" + shader.vertexShader.replace("#include <begin_vertex>", "transformed.y += bend;");
+        shader.uniforms.bend = { value: 0.1 };
+    };
+    material.customProgramCacheKey = () => "browser-built-in-v1";
+    const builtInProgram = renderer.getProgram(material, {});
+    assert(!!builtInProgram, "built-in material hook program compiled");
+    assert(!!builtInProgram.uniforms.bend, "built-in hook uniform location discovered");
+    assert(material._hookUniforms.bend.value === 0.1, "built-in hook uniform value retained");
+
+    delete ShaderChunk.browser_test;
+    window.__faoxomResult = { ok: true, results, webgl2: renderer.isWebGL2 };
+} catch (error) {
+    window.__faoxomResult = { ok: false, results, error: error.stack || String(error) };
+}
+</script>

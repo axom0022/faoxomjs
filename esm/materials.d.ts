@@ -32,6 +32,8 @@ export interface MaterialParameters {
   visible?: boolean;
   wireframe?: boolean;
   wireframeLinewidth?: number;
+  onBeforeCompile?: (shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, any> }, renderer: any, object?: any) => void;
+  customProgramCacheKey?: () => string;
   [key: string]: any;
 }
 
@@ -49,8 +51,10 @@ export class Material {
   wireframe: boolean;
   needsUpdate: boolean;
   isMaterial: boolean;
+  onBeforeCompile(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, any> }, renderer: any, object?: any): void;
+  customProgramCacheKey(): string;
 
-  constructor();
+  constructor(parameters?: MaterialParameters);
   setValues(values?: MaterialParameters): void;
   clone(): this;
   copy(source: Material): this;

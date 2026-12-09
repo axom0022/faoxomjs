@@ -342,6 +342,9 @@ export interface WebGLRendererParameters {
   failIfMajorPerformanceCaveat?: boolean;
 }
 
+export const ShaderChunk: Record<string, string>;
+export function resolveShaderIncludes(source: string, chunks?: Record<string, string>): string;
+
 export class WebGLRenderer {
   domElement: HTMLCanvasElement;
   autoClear: boolean;
