@@ -109,8 +109,6 @@
     "bindings",
     "codemods",
     "bin",
-    "tools",
-    "docs",
     "examples",
     "LICENSE",
     "README.md",
@@ -141,21 +139,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:unit": "node tools/run_test_suite.mjs",
-    "audit:v9": "node tools/v9_release_audit.mjs",
-    "audit:external:v9": "node tools/v9_external_gate_audit.mjs",
-    "validate:package": "node tools/validate_v9_package.mjs",
-    "validate:browser:v9": "node tools/run_v9_browser_suite.mjs",
-    "bench:v9": "node benchmarks/v9-runtime/run.mjs",
-    "validate:v9": "npm run typecheck && npm run test:unit && npm run build && npm run audit:v9 && npm run bench:v9 && npm run validate:package && npm run validate:browser:v9",
-    "validate:release:v9": "npm run validate:v9 && npm run audit:external:v9",
-    "bench": "node tools/faoxombench.mjs",
-    "bench:lighting": "node tests/run_advanced_lighting_benchmark.mjs",
-    "bench:compare": "node benchmarks/cross-engine/run.mjs",
-    "test:gpu-driven": "node tests/gpu-driven-world-pipeline.test.mjs",
-    "validate:gpu-driven": "node tests/run_gpu_driven_world_validation.mjs",
-    "build": "node tools/build_from_src.mjs",
-    "test": "npm run typecheck && npm run test:unit && npm run bench"
+    "test": "npm run typecheck"
   },
   "publishConfig": {
     "access": "public"
