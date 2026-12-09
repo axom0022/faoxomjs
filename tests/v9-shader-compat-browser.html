@@ -3,7 +3,7 @@
 <title>FaoxomJS v9 shader compatibility browser validation</title>
 <canvas id="c" width="32" height="32"></canvas>
 <script type="module">
-import { Geometry, InterleavedBuffer, InterleavedBufferAttribute, Material, Mesh, OrthographicCamera, Scene, ShaderMaterial, ShaderChunk, WebGLRenderer } from "../src/index.js";
+import { Geometry, InterleavedBuffer, InterleavedBufferAttribute, Material, Mesh, MSDFFont, MSDFText, OrthographicCamera, Scene, ShaderMaterial, ShaderChunk, Texture, WebGLRenderer } from "../src/index.js";
 
 const results = [];
 const assert = (condition, message) => {
@@ -61,6 +61,16 @@ try {
     const pixel = new Uint8Array(4);
     renderer.gl.readPixels(16, 16, 1, 1, renderer.gl.RGBA, renderer.gl.UNSIGNED_BYTE, pixel);
     assert(pixel[0] > 200 && pixel[1] < 20 && pixel[2] < 20, "interleaved WebGL stride and offset rendered correctly");
+
+    const atlasCanvas = document.createElement("canvas");
+    atlasCanvas.width = atlasCanvas.height = 8;
+    const atlasContext = atlasCanvas.getContext("2d");
+    atlasContext.fillStyle = "rgb(128,128,128)";
+    atlasContext.fillRect(0, 0, 8, 8);
+    const msdfFont = new MSDFFont({ atlas: { width: 8, height: 8, distanceRange: 4 }, metrics: { lineHeight: 1 }, glyphs: [{ unicode: 65, advance: 1, planeBounds: { left: 0, bottom: 0, right: 1, top: 1 }, atlasBounds: { left: 0, bottom: 0, right: 8, top: 8 } }] }, new Texture(atlasCanvas));
+    const msdfText = new MSDFText("A", { font: msdfFont });
+    const msdfProgram = renderer.getShaderProgram(msdfText.material, msdfText);
+    assert(!!msdfProgram, "MSDF WebGL 2 shader compiled");
 
     delete ShaderChunk.browser_test;
     window.__faoxomResult = { ok: true, results, webgl2: renderer.isWebGL2 };

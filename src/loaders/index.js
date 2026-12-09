@@ -73,6 +73,7 @@ export * from "./Font.js";
 
 export * from "./FontLoader.js";
 
+export * from "./MSDFFont.js";
 export * from "./MSDFText.js";
 
 export * from "./SplatPLYLoader.js";

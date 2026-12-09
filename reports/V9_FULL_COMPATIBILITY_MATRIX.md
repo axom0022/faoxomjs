@@ -32,7 +32,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | Atmosphere | WebGPU compute/render implementation exists | Physical parameter validation, LUT lifecycle, fallback, temporal behavior and visual tests | Implemented; WebGPU-limited |
 | OPENPBR | PhysicalMaterial has related properties | Versioned OpenPBR mapping/conformance, texture channels, energy tests and docs | Gap |
 | Dynamic/static IBL shadows | No identified implementation | Probe visibility/occlusion, dynamic updates, denoising, fallback and visual tests | Gap |
-| SDF/MSDF text | `MSDFText` rasterizes Canvas 2D text | Real atlas/font metrics, SDF/MSDF shader, kerning/layout, Unicode policy and visual tests | Gap; misleading baseline name |
+| SDF/MSDF text | `MSDFText` rasterizes Canvas 2D text | Real atlas/font metrics, SDF/MSDF shader, kerning/layout, Unicode policy and visual tests | Real msdf-atlas-gen metadata, indexed glyph layout, kerning, alignment, and median-distance WebGL 2 shader implemented; complex shaping remains external |
 | Outline renderer | EdgeOutlineGeometry exists | Dedicated renderer/pass, selection masks, occlusion, instancing/skinning and tests | Dedicated cached edge renderer implemented with selection and depth modes; skinned/deformed silhouettes remain |
 | Navmesh/crowds | Navmesh, manager and crowd exist | Robust baking/import, off-mesh links, dynamic obstacles, determinism and tests | Implemented; uncertified |
 | Audio engine | SpatialAudioSystem exists | Public AudioEngine facade, buses, lifecycle, streaming, occlusion, worklet policy and tests | AudioEngine facade, buses, decode/load lifecycle, and spatial-system routing implemented; streaming/worklet policy remains |
