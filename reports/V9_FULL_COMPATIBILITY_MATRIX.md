@@ -35,7 +35,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | SDF/MSDF text | `MSDFText` rasterizes Canvas 2D text | Real atlas/font metrics, SDF/MSDF shader, kerning/layout, Unicode policy and visual tests | Gap; misleading baseline name |
 | Outline renderer | EdgeOutlineGeometry exists | Dedicated renderer/pass, selection masks, occlusion, instancing/skinning and tests | Dedicated cached edge renderer implemented with selection and depth modes; skinned/deformed silhouettes remain |
 | Navmesh/crowds | Navmesh, manager and crowd exist | Robust baking/import, off-mesh links, dynamic obstacles, determinism and tests | Implemented; uncertified |
-| Audio engine | SpatialAudioSystem exists | Public AudioEngine facade, buses, lifecycle, streaming, occlusion, worklet policy and tests | Implemented foundation; incomplete |
+| Audio engine | SpatialAudioSystem exists | Public AudioEngine facade, buses, lifecycle, streaming, occlusion, worklet policy and tests | AudioEngine facade, buses, decode/load lifecycle, and spatial-system routing implemented; streaming/worklet policy remains |
 | Global illumination | Related rendering systems may exist | Define supported GI technique(s), probe/update pipeline, denoising/fallback and visual tests | Qualification required |
 | SPZ | Versions 1–3 loader exists | Corrupt/truncated fixtures, streaming, metadata and explicit v4/Zstandard adapter policy | Implemented v1–3; v4 unsupported |
 | Havok character controller | Local controller exists | Optional runtime adapter, async initialization, shape/body sync, step/slope/jump and lifecycle tests | Gap |

@@ -6,6 +6,8 @@ export * from "./AudioEnvironment.js";
 
 export * from "./SpatialAudioSystem.js";
 
+export * from "./AudioEngine.js";
+
 export * from "./AcousticRayTracer.js";
 
 export * from "./ProceduralFoley.js";

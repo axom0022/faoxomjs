@@ -40,6 +40,30 @@ export class PositionalAudio extends Object3D {
   updateMatrixWorld(force?: boolean): void;
 }
 
+export interface AudioBus { name: string; gain: GainNode; muted: boolean; volume: number; }
+export class AudioEngine {
+  context: BaseAudioContext;
+  output: AudioNode;
+  master: GainNode;
+  buses: Map<string, AudioBus>;
+  buffers: Map<string, AudioBuffer>;
+  spatialSystems: Set<any>;
+  disposed: boolean;
+  constructor(options?: { context?: BaseAudioContext; contextOptions?: AudioContextOptions; output?: AudioNode; volume?: number });
+  createBus(name: string, options?: { volume?: number; output?: AudioNode }): AudioBus;
+  getBus(name: string): AudioBus | null;
+  setBusVolume(name: string, volume: number): this;
+  muteBus(name: string, muted?: boolean): this;
+  removeBus(name: string): boolean;
+  setMasterVolume(volume: number): this;
+  resume(): Promise<this>;
+  suspend(): Promise<this>;
+  decode(data: ArrayBuffer | ArrayBufferView, key?: string): Promise<AudioBuffer>;
+  load(url: string, options?: { signal?: AbortSignal; credentials?: RequestCredentials; key?: string }): Promise<AudioBuffer>;
+  createSpatialSystem(options?: any): any;
+  dispose(): this;
+}
+
 export class AudioEnvironment {
   listener: AudioListener;
   reverbNode: ConvolverNode;
