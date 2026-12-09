@@ -38,6 +38,8 @@ import { faoxomdecodeply } from "./faoxomdecodeply.js";
 
 import { faoxomfbxgeometry } from "./faoxomfbxgeometry.js";
 
+import { applyFBXTransform, fbxGeometricTransform } from "./FBXTransform.js";
+
 class AssetLoader {
     constructor(zalva) {
         this.options = zalva || {};
@@ -1665,18 +1667,14 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
         var zalvan = zalvah[zalvam.id] ? new Bone : new Group;
         zalvan.name = faoxomfbxname(zalvam.properties[1] || zalvam.properties[0]);
         zalvan.userData.fbxId = zalvam.id;
-        var zalvao = faoxomfbxproperty(zalvam, "Lcl Translation", [ 0, 0, 0 ]);
-        var zalvap = faoxomfbxproperty(zalvam, "Lcl Rotation", [ 0, 0, 0 ]);
-        var zalvaq = faoxomfbxproperty(zalvam, "Lcl Scaling", [ 1, 1, 1 ]);
-        zalvan.position.set(faoxomfbxnumber(zalvao[0]), faoxomfbxnumber(zalvao[1]), faoxomfbxnumber(zalvao[2]));
-        zalvan.rotation.set(faoxomfbxnumber(zalvap[0]) * Math.PI / 180, faoxomfbxnumber(zalvap[1]) * Math.PI / 180, faoxomfbxnumber(zalvap[2]) * Math.PI / 180, "XYZ");
-        zalvan.scale.set(faoxomfbxnumber(zalvaq[0]) || 1, faoxomfbxnumber(zalvaq[1]) || 1, faoxomfbxnumber(zalvaq[2]) || 1);
+        applyFBXTransform(zalvam, zalvan);
         zalvak[zalvam.id] = zalvan;
     }
     for (var zalvar = 0; zalvar < zalvp.length; zalvar++) {
         var zalvas = zalvp[zalvar], zalvat = zalvak[zalvas.id], zalvau = zalvac[zalvas.id], zalvav = zalvak[zalvau];
         if (zalvav) zalvav.add(zalvat); else zalvag.add(zalvat);
     }
+    zalvag.updateMatrixWorld(true);
     var zalvaw = {};
     for (var zalvax = 0; zalvax < zalvr.length; zalvax++) {
         var zalvay = zalvr[zalvax], zalvaz = String(zalvay.properties[2] || "");
@@ -1752,6 +1750,7 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
             bone: zalvca,
             indices: faoxomfbxarray(zalvby, "Indexes") || [],
             weights: faoxomfbxarray(zalvby, "Weights") || [],
+            transform: faoxomfbxarray(zalvby, "Transform") || [],
             inverse: faoxomfbxarray(zalvby, "TransformLink") || []
         } ]);
     }
@@ -1766,6 +1765,10 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
             color: 13421772
         }));
         zalvcm.name = zalvci.model.name || "FBXMesh";
+        var zalvcma = fbxGeometricTransform(zalvo[zalvci.model.userData.fbxId]);
+        zalvcma.decompose(zalvcm.position, zalvcm.quaternion, zalvcm.scale);
+        zalvcm.rotation.setFromQuaternion(zalvcm.quaternion);
+        zalvcm.userData.fbxGeometricTransform = zalvcma.elements.slice();
         zalvcm.userData.fbxGeometryId = zalvci.geometryId;
         if (zalvcj.length) zalvcm.material = zalvcj.length === 1 ? zalvcj[0] : zalvcj;
         if (zalvcl.length) {
@@ -1775,7 +1778,7 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
             for (var zalvcs = 0; zalvcs < zalvcl.length; zalvcs++) {
                 var zalvct = zalvcl[zalvcs];
                 zalvcr.push(zalvct.bone);
-                var zalvcu = zalvct.inverse && zalvct.inverse.length >= 16 ? (new Matrix4).fromArray(zalvct.inverse) : zalvct.bone.matrixWorld.clone().invert();
+                var zalvcu = zalvct.inverse && zalvct.inverse.length >= 16 ? (new Matrix4).fromArray(zalvct.inverse).invert() : zalvct.bone.matrixWorld.clone().invert();
                 zalvcq.push(zalvcu);
                 for (var zalvcv = 0; zalvcv < zalvct.indices.length; zalvcv++) {
                     var zalvcw = faoxomfbxnumber(zalvct.indices[zalvcv]);
@@ -1797,7 +1800,9 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
             zalvci.geometry.setAttribute("skinIndex", zalvco, 4);
             zalvci.geometry.setAttribute("skinWeight", zalvcp, 4);
             var zalvdc = new Skeleton(zalvcr, zalvcq);
-            zalvcm.bind(zalvdc, zalvci.model.matrixWorld);
+            var zalvdca = zalvcl[0] && zalvcl[0].transform && zalvcl[0].transform.length >= 16 ? (new Matrix4).fromArray(zalvcl[0].transform) : zalvci.model.matrixWorld.clone();
+            zalvcm.bind(zalvdc, zalvdca);
+            zalvcm.userData.fbxBindMatrix = zalvdca.clone();
             zalvcm.userData.fbxSkeleton = zalvdc;
         }
         if (zalvcm.skeleton) {
@@ -1818,7 +1823,7 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
     zalvag.updateMatrixWorld(true);
     for (var zalvdf = 0; zalvdf < zalvcg.length; zalvdf++) {
         if (zalvcg[zalvdf].skeleton) {
-            zalvcg[zalvdf].bind(zalvcg[zalvdf].skeleton, zalvcg[zalvdf].userData.fbxBindModel ? zalvcg[zalvdf].userData.fbxBindModel.matrixWorld : zalvcg[zalvdf].matrixWorld);
+            zalvcg[zalvdf].bind(zalvcg[zalvdf].skeleton, zalvcg[zalvdf].userData.fbxBindMatrix || (zalvcg[zalvdf].userData.fbxBindModel ? zalvcg[zalvdf].userData.fbxBindModel.matrixWorld : zalvcg[zalvdf].matrixWorld));
             zalvcg[zalvdf].skeleton.update();
         }
     }
@@ -1882,7 +1887,7 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
                 var zalveo = [];
                 for (var zalvep = 0; zalvep < zalvei.length; zalvep++) {
                     var zalveq = zalveb.X[zalvei[zalvep]] === undefined ? zalvdv.model.rotation.x * 180 / Math.PI : zalveb.X[zalvei[zalvep]], zalver = zalveb.Y[zalvei[zalvep]] === undefined ? zalvdv.model.rotation.y * 180 / Math.PI : zalveb.Y[zalvei[zalvep]], zalves = zalveb.Z[zalvei[zalvep]] === undefined ? zalvdv.model.rotation.z * 180 / Math.PI : zalveb.Z[zalvei[zalvep]];
-                    var zalvet = (new Quaternion).setFromEuler(new Euler(zalveq * Math.PI / 180, zalver * Math.PI / 180, zalves * Math.PI / 180, "XYZ"));
+                    var zalvet = (new Quaternion).setFromEuler(new Euler(zalveq * Math.PI / 180, zalver * Math.PI / 180, zalves * Math.PI / 180, zalvdv.model.userData.fbxTransform && zalvdv.model.userData.fbxTransform.rotationOrder || "XYZ"));
                     zalveo.push(zalvet.x, zalvet.y, zalvet.z, zalvet.w);
                 }
                 zalvdt.push(new AnimationTrack(zalvdv.model.name + ".quaternion", zalvei, zalveo, "quaternion"));

@@ -167,6 +167,12 @@ export class FaoxLoader {
   load(url: string): Promise<{ scene: any; clips: any[]; hash: string; head: any; byteLength: number }>;
 }
 
+export const FBX_ROTATION_ORDERS: readonly string[];
+export function fbxRotationOrder(node: any): string;
+export function fbxLocalTransform(node: any, target?: import("./math.js").Matrix4): import("./math.js").Matrix4;
+export function fbxGeometricTransform(node: any, target?: import("./math.js").Matrix4): import("./math.js").Matrix4;
+export function applyFBXTransform(node: any, object: Object3D): Object3D;
+
 export interface MSDFGlyph { unicode: number; advance: number; planeBounds?: { left: number; bottom: number; right: number; top: number }; atlasBounds?: { left: number; bottom: number; right: number; top: number }; }
 export interface MSDFFontMetadata { atlas: { width: number; height: number; distanceRange?: number; [key: string]: any }; metrics?: { lineHeight?: number; [key: string]: any }; glyphs: MSDFGlyph[]; kerning?: Array<{ unicode1: number; unicode2: number; advance: number }>; }
 export class MSDFFont {

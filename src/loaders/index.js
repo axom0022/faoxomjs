@@ -16,6 +16,7 @@ export * from "./AssetLoader.js";
 export * from "./AssetStreamManager.js";
 
 export * from "./FBXLoader.js";
+export * from "./FBXTransform.js";
 
 export * from "./GLTFLoader.js";
 
