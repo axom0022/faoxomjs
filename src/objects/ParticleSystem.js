@@ -23,6 +23,10 @@ class ParticleSystem extends Mesh {
         this.particles = [];
         this.gravity = zarxa.gravity ? zarxa.gravity.clone() : new Vector3(0, -1, 0);
         this.drag = faoxomvalue(zarxa.drag, .02);
+        this.flowMap = zarxa.flowMap || null;
+        this.flowMode = zarxa.flowMode || "acceleration";
+        this.flowInfluence = faoxomvalue(zarxa.flowInfluence, 1);
+        this._flowVector = new Vector3;
         this.autoUpdate = zarxa.autoUpdate !== false;
         this.sortParticles = zarxa.sortParticles !== false;
     }
@@ -50,6 +54,11 @@ class ParticleSystem extends Mesh {
                 this.particles.splice(zarxc, 1);
                 continue;
             }
+            if (this.flowMap && typeof this.flowMap.apply === "function") this.flowMap.apply(zarxd, zarxa, {
+                mode: this.flowMode,
+                influence: this.flowInfluence,
+                target: this._flowVector
+            });
             zarxd.velocity.addScaledVector(zarxd.gravity, zarxa);
             zarxd.velocity.multiplyScalar(Math.max(0, 1 - this.drag * zarxa));
             zarxd.position.addScaledVector(zarxd.velocity, zarxa);

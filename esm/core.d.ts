@@ -202,6 +202,31 @@ export class PerspectiveCamera extends Camera {
   clearViewOffset(): void;
 }
 
+export interface GeodeticPosition { latitude: number; longitude: number; height: number; }
+export const WGS84_A: number;
+export const WGS84_F: number;
+export const WGS84_E2: number;
+export function geodeticToECEF(latitude: number, longitude: number, height?: number, target?: Float64Array): Float64Array;
+export function ecefToGeodetic(x: number, y: number, z: number, target?: Partial<GeodeticPosition>): GeodeticPosition;
+export class GeospatialCamera extends PerspectiveCamera {
+  override type: "GeospatialCamera";
+  readonly isGeospatialCamera: true;
+  ellipsoid: "WGS84";
+  origin: GeodeticPosition;
+  originECEF: Float64Array;
+  ecef: Float64Array;
+  geodetic: GeodeticPosition;
+  constructor(options?: { fov?: number; aspect?: number; near?: number; far?: number; latitude?: number; longitude?: number; height?: number; originLatitude?: number; originLongitude?: number; originHeight?: number });
+  setOrigin(latitude: number, longitude: number, height?: number, preservePosition?: boolean): this;
+  setGeodeticPosition(latitude: number, longitude: number, height?: number): this;
+  setECEFPosition(x: number, y: number, z: number): this;
+  updateLocalPosition(): this;
+  localToECEF(position: Vector3, target?: Float64Array): Float64Array;
+  getGeodeticPosition(target?: Partial<GeodeticPosition>): GeodeticPosition;
+  getECEFPosition(target?: Float64Array): Float64Array;
+  rebaseToCamera(): this;
+}
+
 export interface MultiScreenDisplay { id: string | number; lowerLeft: Vector3; lowerRight: Vector3; upperLeft: Vector3; viewport: { x: number; y: number; width: number; height: number }; camera: PerspectiveCamera; enabled: boolean; metadata: any; bezel: { left: number; right: number; bottom: number; top: number }; projection: any; }
 export class MultiScreenFrustum {
   near: number; far: number; eye: Vector3; displays: Map<string | number, MultiScreenDisplay>; stats: Record<string, number>;
@@ -254,6 +279,23 @@ export class Mesh<TGeometry extends BufferGeometry = BufferGeometry, TMaterial e
   isMesh: boolean;
   constructor(geometry?: TGeometry, material?: TMaterial);
   raycast(raycaster: Raycaster, intersects: any[]): void;
+}
+
+export class ParticleFlowMap {
+  readonly isParticleFlowMap: true;
+  width: number; height: number; channels: number; data: ArrayLike<number>;
+  boundsMin: Vector2; boundsMax: Vector2; strength: number; encoding: string; wrap: string; axis: "xz" | "xy"; verticalChannel: number;
+  constructor(options?: { width?: number; height?: number; channels?: number; data?: ArrayLike<number>; texture?: any; boundsMin?: Vector2 | { x: number; y: number }; boundsMax?: Vector2 | { x: number; y: number }; strength?: number; encoding?: "signed" | "unorm"; wrap?: "clamp" | "repeat"; axis?: "xz" | "xy"; verticalChannel?: number });
+  sample(position: Vector3, target?: Vector3): Vector3;
+  apply(particle: { position: Vector3; velocity: Vector3 }, delta: number, options?: { target?: Vector3; mode?: "acceleration" | "velocity" | "blend"; influence?: number }): any;
+}
+
+export class ParticleSystem extends Mesh {
+  maxParticles: number; particles: any[]; gravity: Vector3; drag: number; flowMap: ParticleFlowMap | null; flowMode: string; flowInfluence: number;
+  constructor(options?: any);
+  spawn(options?: any): any;
+  update(delta: number, camera?: Camera): this;
+  rebuild(): this;
 }
 
 export class InstancedMesh<TGeometry extends BufferGeometry = BufferGeometry, TMaterial extends Material | Material[] = Material> extends Mesh<TGeometry, TMaterial> {

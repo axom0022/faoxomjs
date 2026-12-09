@@ -22,12 +22,12 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | CSS color ingestion | Explicit `"srgb"` conversion exists | Automatic CSS sRGB to linear working-space conversion, opt-out and regression tests | In progress |
 | Clustered lighting | WebGL/WebGPU-oriented implementations exist | Stress/overflow policy, resize/camera changes, limits, fallback and browser tests | Implemented; uncertified |
 | Textured/ordinary area lights | Rect/tube area lights, LTC and emissive texture shader support exist | Texture transforms, energy correctness, shadow interaction, limits and visual tests | Implemented; uncertified |
-| Particle flow maps | No identified implementation | Vector-field texture sampling, integration modes, authoring API, GPU/CPU paths and tests | Gap |
+| Particle flow maps | No identified implementation | Vector-field texture sampling, integration modes, authoring API, GPU/CPU paths and tests | CPU bilinear field sampling and ParticleSystem integration implemented; GPU paths remain |
 | Volumetric lighting | Volumetric pass exists | Temporal stability, shadowing, clustered integration, resize/quality modes and visual tests | Implemented; uncertified |
 | Frame graph | Multiple frame graph implementations exist | Resource lifetime/aliasing, hazards, validation, debugging, async compute policy and tests | Implemented; uncertified |
 | Animation retargeting | Three retargeting implementations exist | Rest-pose mapping, scale/root motion, humanoid presets, additive clips and fixture tests | Implemented; uncertified |
 | Gaussian splats | Renderer exists | Sorting/culling, covariance correctness, streaming, transparency, WebGL/WebGPU limits and visual tests | Implemented; uncertified |
-| Geospatial camera | No canonical camera/provider abstraction identified | WGS84/ECEF/ENU transforms, precision, provider interface, attribution and offline tests | Gap |
+| Geospatial camera | No canonical camera/provider abstraction identified | WGS84/ECEF/ENU transforms, precision, provider interface, attribution and offline tests | Double-precision WGS84/ECEF and local ENU camera implemented; optional imagery/terrain provider adapters remain |
 | Large-world rendering | FloatingOrigin exists | Camera integration, physics/audio/particles rebasing, network serialization and precision tests | Implemented foundation; incomplete |
 | Atmosphere | WebGPU compute/render implementation exists | Physical parameter validation, LUT lifecycle, fallback, temporal behavior and visual tests | Implemented; WebGPU-limited |
 | OPENPBR | PhysicalMaterial has related properties | Versioned OpenPBR mapping/conformance, texture channels, energy tests and docs | Gap |
