@@ -52,6 +52,8 @@ export * from "./PhysicsWorld.js";
 
 export * from "./CharacterController.js";
 
+export * from "./HavokPhysicsAdapter.js";
+
 export * from "./Terrain.js";
 
 export * from "./TerrainManager.js";
