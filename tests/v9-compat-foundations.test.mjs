@@ -4,6 +4,7 @@ import { InterleavedBufferAttribute } from "../src/core/InterleavedBufferAttribu
 import { InstancedBufferGeometry } from "../src/geometries/index.js";
 import { Color, ColorManagement } from "../src/math/index.js";
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
+import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 
 const interleaved = new InterleavedBuffer(new Float32Array([
     1, 2, 3, .1, .2,
@@ -56,6 +57,14 @@ renderer.getBuffer(geometry, "position", position);
 assert.equal(uploads[0], interleaved.array);
 assert.equal(renderer.getAttributeStride(position), 5 * Float32Array.BYTES_PER_ELEMENT);
 assert.equal(renderer.getAttributeOffset(uv), 3 * Float32Array.BYTES_PER_ELEMENT);
+const webgpuRenderer = Object.create(WebGPURenderer.prototype);
+const packedPosition = webgpuRenderer.deinterleaveAttribute(position);
+assert.deepEqual(Array.from(packedPosition.array), [1, 2, 3, 7, 8, 9]);
+assert.equal(webgpuRenderer.deinterleaveAttribute(position), packedPosition);
+position.setXYZ(0, 10, 11, 12);
+const updatedPackedPosition = webgpuRenderer.deinterleaveAttribute(position);
+assert.equal(updatedPackedPosition, packedPosition);
+assert.deepEqual(Array.from(updatedPackedPosition.array), [10, 11, 12, 7, 8, 9]);
 
 ColorManagement.enabled = true;
 const css = new Color("#808080");

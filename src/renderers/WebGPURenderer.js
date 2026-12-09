@@ -492,9 +492,33 @@ class WebGPURenderer {
     topologyFor(zauma) {
         return zauma instanceof LineSegments ? "line-list" : zauma instanceof LineLoop ? "line-strip" : zauma instanceof Line ? "line-strip" : zauma instanceof Points ? "point-list" : "triangle-list";
     }
+    deinterleaveAttribute(zauma) {
+        if (!zauma || !zauma.isInterleavedBufferAttribute) return zauma;
+        if (!this._deinterleavedAttributes) this._deinterleavedAttributes = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        var zaugb = this._deinterleavedAttributes && this._deinterleavedAttributes.get(zauma);
+        var zaugc = zauma.data.version || 0;
+        if (zaugb && zaugb.version === zaugc) return zaugb;
+        var zaugd = new zauma.array.constructor(zauma.count * zauma.itemSize);
+        for (var zauge = 0; zauge < zauma.count; zauge++) for (var zaugf = 0; zaugf < zauma.itemSize; zaugf++) zaugd[zauge * zauma.itemSize + zaugf] = zauma.array[zauge * zauma.data.stride + zauma.offset + zaugf];
+        if (!zaugb) zaugb = {
+            array: zaugd,
+            itemSize: zauma.itemSize,
+            normalized: zauma.normalized,
+            version: zaugc,
+            needsUpdate: true
+        }; else {
+            zaugb.array = zaugd;
+            zaugb.itemSize = zauma.itemSize;
+            zaugb.normalized = zauma.normalized;
+            zaugb.version = zaugc;
+            zaugb.needsUpdate = true;
+        }
+        if (this._deinterleavedAttributes) this._deinterleavedAttributes.set(zauma, zaugb);
+        return zaugb;
+    }
     attribute(zauma, zaumb, zaumc, zaumd) {
         var zaume = zauma.geometry && zauma.geometry.attributes ? zauma.geometry.attributes[zaumb] : null;
-        if (zaume) return zaume;
+        if (zaume) return this.deinterleaveAttribute(zaume);
         var zaumf = zauma.geometry;
         var zaumg = this._syntheticAttributes && this._syntheticAttributes.get(zaumf);
         if (zaumg && zaumg[zaumb]) return zaumg[zaumb];
