@@ -33,7 +33,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | OPENPBR | PhysicalMaterial has related properties | Versioned OpenPBR mapping/conformance, texture channels, energy tests and docs | Gap |
 | Dynamic/static IBL shadows | No identified implementation | Probe visibility/occlusion, dynamic updates, denoising, fallback and visual tests | Gap |
 | SDF/MSDF text | `MSDFText` rasterizes Canvas 2D text | Real atlas/font metrics, SDF/MSDF shader, kerning/layout, Unicode policy and visual tests | Gap; misleading baseline name |
-| Outline renderer | EdgeOutlineGeometry exists | Dedicated renderer/pass, selection masks, occlusion, instancing/skinning and tests | Gap |
+| Outline renderer | EdgeOutlineGeometry exists | Dedicated renderer/pass, selection masks, occlusion, instancing/skinning and tests | Dedicated cached edge renderer implemented with selection and depth modes; skinned/deformed silhouettes remain |
 | Navmesh/crowds | Navmesh, manager and crowd exist | Robust baking/import, off-mesh links, dynamic obstacles, determinism and tests | Implemented; uncertified |
 | Audio engine | SpatialAudioSystem exists | Public AudioEngine facade, buses, lifecycle, streaming, occlusion, worklet policy and tests | Implemented foundation; incomplete |
 | Global illumination | Related rendering systems may exist | Define supported GI technique(s), probe/update pipeline, denoising/fallback and visual tests | Qualification required |

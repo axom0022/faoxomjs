@@ -387,6 +387,22 @@ export interface WebGLRendererParameters {
 export const ShaderChunk: Record<string, string>;
 export function resolveShaderIncludes(source: string, chunks?: Record<string, string>): string;
 
+export class OutlineRenderer {
+  renderer: any;
+  thresholdAngle: number;
+  includeInvisible: boolean;
+  material: Material;
+  scene: Scene;
+  disposed: boolean;
+  stats: { frames: number; objects: number; geometries: number };
+  constructor(renderer: any, options?: { thresholdAngle?: number; includeInvisible?: boolean; material?: Material; color?: number | string | Color; opacity?: number; depthTest?: boolean; linewidth?: number });
+  geometryFor(geometry: BufferGeometry): BufferGeometry | null;
+  collect(objects: Object3D | Object3D[]): Object3D[];
+  render(scene: Scene, camera: Camera, objects?: Object3D | Object3D[]): this;
+  invalidate(geometry: BufferGeometry): this;
+  dispose(): this;
+}
+
 export class WebGLRenderer {
   domElement: HTMLCanvasElement;
   autoClear: boolean;

@@ -4,6 +4,8 @@ export * from "./WebGLRenderer.js";
 
 export * from "./ShaderChunk.js";
 
+export * from "./OutlineRenderer.js";
+
 export * from "./RenderTarget.js";
 
 export * from "./WebGLRenderTarget.js";
