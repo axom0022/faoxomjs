@@ -1,0 +1,55 @@
+# FaoxomJS v9.0.0 Full Compatibility Matrix
+
+Branch: `v9-full-compat-testing`
+
+Version policy: remains `9.0.0`
+
+Acceptance: production behavior, public API, declarations, tests, browser validation, documentation, and explicit limits.
+
+## Status key
+
+- **Implemented**: source exists; not necessarily accepted.
+- **In progress**: compatibility work has started.
+- **Gap**: named system is absent or materially incomplete.
+- **Blocked evidence**: source assets or physical hardware are unavailable.
+
+| Area | Baseline | Acceptance work | Current status |
+|---|---|---|---|
+| FBX skeletons/transforms/footer | Parser, skin weights, skeleton binding exist | Golden binary/ASCII fixtures; pivots, pre/post rotation, geometric transforms, axis/unit conversion, bind matrices, deformation and malformed/truncated footer tests | Implemented; exact reported asset is blocked evidence |
+| Shader customization | ShaderMaterial and node system exist | `onBeforeCompile`, `customProgramCacheKey`, stable shader chunks, cache invalidation, WebGL/WebGPU behavior and migration tests | Gap |
+| Instanced/interleaved buffers | `InstancedBufferAtt`, InstancedMesh, renderer paths exist | Canonical classes, interleaved stride/offset uploads, divisors, clone/copy/update ranges, WebGL/WebGPU tests and declarations | In progress |
+| Animation/layers/controls/rendering/post | Broad implementations exist | Canonical aliases and behavioral migration suites; explicit deviations | Implemented; parity uncertified |
+| CSS color ingestion | Explicit `"srgb"` conversion exists | Automatic CSS sRGB to linear working-space conversion, opt-out and regression tests | In progress |
+| Clustered lighting | WebGL/WebGPU-oriented implementations exist | Stress/overflow policy, resize/camera changes, limits, fallback and browser tests | Implemented; uncertified |
+| Textured/ordinary area lights | Rect/tube area lights, LTC and emissive texture shader support exist | Texture transforms, energy correctness, shadow interaction, limits and visual tests | Implemented; uncertified |
+| Particle flow maps | No identified implementation | Vector-field texture sampling, integration modes, authoring API, GPU/CPU paths and tests | Gap |
+| Volumetric lighting | Volumetric pass exists | Temporal stability, shadowing, clustered integration, resize/quality modes and visual tests | Implemented; uncertified |
+| Frame graph | Multiple frame graph implementations exist | Resource lifetime/aliasing, hazards, validation, debugging, async compute policy and tests | Implemented; uncertified |
+| Animation retargeting | Three retargeting implementations exist | Rest-pose mapping, scale/root motion, humanoid presets, additive clips and fixture tests | Implemented; uncertified |
+| Gaussian splats | Renderer exists | Sorting/culling, covariance correctness, streaming, transparency, WebGL/WebGPU limits and visual tests | Implemented; uncertified |
+| Geospatial camera | No canonical camera/provider abstraction identified | WGS84/ECEF/ENU transforms, precision, provider interface, attribution and offline tests | Gap |
+| Large-world rendering | FloatingOrigin exists | Camera integration, physics/audio/particles rebasing, network serialization and precision tests | Implemented foundation; incomplete |
+| Atmosphere | WebGPU compute/render implementation exists | Physical parameter validation, LUT lifecycle, fallback, temporal behavior and visual tests | Implemented; WebGPU-limited |
+| OPENPBR | PhysicalMaterial has related properties | Versioned OpenPBR mapping/conformance, texture channels, energy tests and docs | Gap |
+| Dynamic/static IBL shadows | No identified implementation | Probe visibility/occlusion, dynamic updates, denoising, fallback and visual tests | Gap |
+| SDF/MSDF text | `MSDFText` rasterizes Canvas 2D text | Real atlas/font metrics, SDF/MSDF shader, kerning/layout, Unicode policy and visual tests | Gap; misleading baseline name |
+| Outline renderer | EdgeOutlineGeometry exists | Dedicated renderer/pass, selection masks, occlusion, instancing/skinning and tests | Gap |
+| Navmesh/crowds | Navmesh, manager and crowd exist | Robust baking/import, off-mesh links, dynamic obstacles, determinism and tests | Implemented; uncertified |
+| Audio engine | SpatialAudioSystem exists | Public AudioEngine facade, buses, lifecycle, streaming, occlusion, worklet policy and tests | Implemented foundation; incomplete |
+| Global illumination | Related rendering systems may exist | Define supported GI technique(s), probe/update pipeline, denoising/fallback and visual tests | Qualification required |
+| SPZ | Versions 1–3 loader exists | Corrupt/truncated fixtures, streaming, metadata and explicit v4/Zstandard adapter policy | Implemented v1–3; v4 unsupported |
+| Havok character controller | Local controller exists | Optional runtime adapter, async initialization, shape/body sync, step/slope/jump and lifecycle tests | Gap |
+| Geometric booleans | CSG exists | Coplanar/degenerate robustness, attributes/groups/materials, tolerance and fuzz tests | Implemented; uncertified |
+| Diffuse transmission | PhysicalMaterial transmission properties exist | Distinguish diffuse/specular transmission, thickness/attenuation correctness and visual tests | Implemented foundation; incomplete |
+| Full physics | Engine-local collision/rigid bodies/controller exist | Capability definition, constraints, CCD, sleeping, filtering, queries, determinism, serialization and optional provider adapters | Implemented foundation; incomplete |
+| WebGPU compute shaders | WebGPUCompute exists | Pipeline/bind group lifecycle, validation, readback, dispatch limits, loss recovery and browser tests | Implemented; uncertified |
+
+## Milestone order
+
+1. Compatibility foundations: canonical buffer APIs, renderer stride/divisor support, shader hooks/chunks, color management.
+2. FBX correctness and fixture suite.
+3. Missing named rendering systems: flow maps, OpenPBR mapping, IBL shadows, SDF/MSDF text, outline renderer.
+4. World/runtime systems: geospatial camera, large-world integration, audio facade, optional Havok adapter, physics contract.
+5. Production certification of existing systems with declarations, browser suites, documentation and limits.
+
+No row is accepted solely because a class or export exists.

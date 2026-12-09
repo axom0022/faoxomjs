@@ -29,6 +29,64 @@ export class InstancedBufferAtt extends BufferAttribute<Float32Array> {
   constructor(array: Float32Array, itemSize: number, normalized?: boolean);
 }
 
+export class InstancedBufferAttribute<TArray extends ArrayLike<number> = ArrayLike<number>> extends BufferAttribute<TArray> {
+  readonly isInstancedBufferAttribute: true;
+  readonly isInstancedBufferAtt: true;
+  meshPerAttribute: number;
+  constructor(array: TArray, itemSize: number, normalized?: boolean, meshPerAttribute?: number);
+  clone(): InstancedBufferAttribute<TArray>;
+}
+
+export class InterleavedBuffer<TArray extends ArrayBufferView = Float32Array> {
+  array: TArray;
+  stride: number;
+  count: number;
+  usage: number;
+  needsUpdate: boolean;
+  version: number;
+  updateRanges: Array<{ start: number; count: number }>;
+  readonly isInterleavedBuffer: true;
+  constructor(array: TArray, stride: number);
+  setUsage(usage: number): this;
+  set(values: ArrayLike<number>, offset?: number): this;
+  addUpdateRange(start: number, count: number): this;
+  clearUpdateRanges(): this;
+  copy(source: InterleavedBuffer<TArray>): this;
+  clone(): InterleavedBuffer<TArray>;
+  onUpload(callback: () => void): this;
+}
+
+export class InstancedInterleavedBuffer<TArray extends ArrayBufferView = Float32Array> extends InterleavedBuffer<TArray> {
+  meshPerAttribute: number;
+  readonly isInstancedInterleavedBuffer: true;
+  constructor(array: TArray, stride: number, meshPerAttribute?: number);
+}
+
+export class InterleavedBufferAttribute<TArray extends ArrayBufferView = Float32Array> {
+  data: InterleavedBuffer<TArray>;
+  itemSize: number;
+  offset: number;
+  normalized: boolean;
+  readonly isInterleavedBufferAttribute: true;
+  readonly array: TArray;
+  readonly count: number;
+  needsUpdate: boolean;
+  readonly version: number;
+  constructor(data: InterleavedBuffer<TArray>, itemSize: number, offset: number, normalized?: boolean);
+  getX(index: number): number;
+  getY(index: number): number;
+  getZ(index: number): number;
+  getW(index: number): number;
+  setX(index: number, x: number): this;
+  setY(index: number, y: number): this;
+  setZ(index: number, z: number): this;
+  setW(index: number, w: number): this;
+  setXY(index: number, x: number, y: number): this;
+  setXYZ(index: number, x: number, y: number, z: number): this;
+  setXYZW(index: number, x: number, y: number, z: number, w: number): this;
+  clone(data?: InterleavedBuffer<TArray>): InterleavedBufferAttribute<TArray>;
+}
+
 export class EventDispatcher {
   addEventListener(type: string, listener: (event: any) => void): void;
   hasEventListener(type: string, listener: (event: any) => void): boolean;

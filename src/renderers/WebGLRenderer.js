@@ -567,7 +567,7 @@ class WebGLRenderer {
             }
             zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauge, zaugb, zaugd));
             zaugc.enableVertexAttribArray(zauga);
-            zaugc.vertexAttribPointer(zauga, zaugd.itemSize, this.getAttributeType(zaugd), !!zaugd.normalized, 0, 0);
+            zaugc.vertexAttribPointer(zauga, zaugd.itemSize, this.getAttributeType(zaugd), !!zaugd.normalized, this.getAttributeStride(zaugd), this.getAttributeOffset(zaugd));
         }.bind(this);
         zaugh(0, "position", zaugg.position);
         zaugh(1, "normal", zaugg.normal);
@@ -746,9 +746,21 @@ class WebGLRenderer {
         this.programCache[zauge] = zaugj;
         return zaugj;
     }
+    getAttributeData(zauga) {
+        return zauga && zauga.isInterleavedBufferAttribute ? zauga.data : zauga;
+    }
+    getAttributeStride(zauga) {
+        if (!zauga || !zauga.isInterleavedBufferAttribute) return 0;
+        return zauga.data.stride * zauga.data.array.BYTES_PER_ELEMENT;
+    }
+    getAttributeOffset(zauga) {
+        if (!zauga || !zauga.isInterleavedBufferAttribute) return 0;
+        return zauga.offset * zauga.data.array.BYTES_PER_ELEMENT;
+    }
     getBuffer(zauga, zaugb, zaugc) {
         var zaugd = this.gl;
         if (!zaugd) return null;
+        var zaugh = this.getAttributeData(zaugc);
         var zauge = this.bufferCache ? this.bufferCache.get(zauga) : null;
         if (!zauge) {
             zauge = {
@@ -756,14 +768,14 @@ class WebGLRenderer {
             };
             if (this.bufferCache) this.bufferCache.set(zauga, zauge);
         }
-        var zaugf = zaugc.version || 0;
-        if (zauge[zaugb] && !zaugc.needsUpdate && zauge.versions[zaugb] === zaugf) return zauge[zaugb];
+        var zaugf = zaugh.version || 0;
+        if (zauge[zaugb] && !zaugh.needsUpdate && zauge.versions[zaugb] === zaugf) return zauge[zaugb];
         var zaugg = zauge[zaugb] || zaugd.createBuffer();
         zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugg);
-        if (zauge[zaugb] && zaugd.bufferSubData) zaugd.bufferSubData(zaugd.ARRAY_BUFFER, 0, zaugc.array); else zaugd.bufferData(zaugd.ARRAY_BUFFER, zaugc.array, zaugd.DYNAMIC_DRAW || zaugd.STATIC_DRAW);
+        if (zauge[zaugb] && zaugd.bufferSubData) zaugd.bufferSubData(zaugd.ARRAY_BUFFER, 0, zaugh.array); else zaugd.bufferData(zaugd.ARRAY_BUFFER, zaugh.array, zaugd.DYNAMIC_DRAW || zaugd.STATIC_DRAW);
         zauge[zaugb] = zaugg;
         zauge.versions[zaugb] = zaugf;
-        zaugc.needsUpdate = false;
+        zaugh.needsUpdate = false;
         return zaugg;
     }
     getIndexBuffer(zauga, zaugb) {
@@ -1166,7 +1178,7 @@ class WebGLRenderer {
             var zaugc = zauga.geometry.attributes.position;
             zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "position", zaugc));
             zaugd.enableVertexAttribArray(0);
-            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, zaugf.getAttributeStride(zaugc), zaugf.getAttributeOffset(zaugc));
             if (zauge.useInstancing) zaugd.uniform1i(zauge.useInstancing, 0);
             for (var zaugg = 0; zaugg < 4; zaugg++) {
                 zaugd.disableVertexAttribArray(1 + zaugg);
@@ -1277,7 +1289,7 @@ class WebGLRenderer {
         this.currentProgram = zaugd;
         zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauga.geometry, "position", zauge));
         zaugc.enableVertexAttribArray(0);
-        zaugc.vertexAttribPointer(0, zauge.itemSize, this.getAttributeType(zauge), !!zauge.normalized, 0, 0);
+        zaugc.vertexAttribPointer(0, zauge.itemSize, this.getAttributeType(zauge), !!zauge.normalized, this.getAttributeStride(zauge), this.getAttributeOffset(zauge));
         if (zaugd.modelMatrix) zaugc.uniformMatrix4fv(zaugd.modelMatrix, false, zauga.matrixWorld.elements);
         if (zaugd.viewMatrix) zaugc.uniformMatrix4fv(zaugd.viewMatrix, false, zaugb.matrixWorldInverse.elements);
         if (zaugd.projectionMatrix) zaugc.uniformMatrix4fv(zaugd.projectionMatrix, false, zaugb.projectionMatrix.elements);
@@ -1470,7 +1482,7 @@ class WebGLRenderer {
         if (zaugk.geometry !== zauge) {
             zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauge, "position", zaugg));
             zaugc.enableVertexAttribArray(0);
-            zaugc.vertexAttribPointer(0, zaugg.itemSize, this.getAttributeType(zaugg), !!zaugg.normalized, 0, 0);
+            zaugc.vertexAttribPointer(0, zaugg.itemSize, this.getAttributeType(zaugg), !!zaugg.normalized, this.getAttributeStride(zaugg), this.getAttributeOffset(zaugg));
             zaugk.geometry = zauge;
         }
         if (zaugh && zaugi) {
@@ -1650,7 +1662,7 @@ class WebGLRenderer {
             }
             zaugf.bindBuffer(zaugf.ARRAY_BUFFER, this.getBuffer(zaugh, zaugb, zaugc));
             zaugf.enableVertexAttribArray(zauga);
-            zaugf.vertexAttribPointer(zauga, zaugc.itemSize, this.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugf.vertexAttribPointer(zauga, zaugc.itemSize, this.getAttributeType(zaugc), !!zaugc.normalized, this.getAttributeStride(zaugc), this.getAttributeOffset(zaugc));
         }.bind(this);
         zaugw(0, "position", zaugp);
         zaugw(1, "normal", zaugq);
@@ -2099,7 +2111,7 @@ class WebGLRenderer {
                 var zaugb = zauga.geometry.attributes.position;
                 zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugm.getBuffer(zauga.geometry, "position", zaugb));
                 zaugc.enableVertexAttribArray(0);
-                zaugc.vertexAttribPointer(0, zaugb.itemSize, zaugm.getAttributeType(zaugb), !!zaugb.normalized, 0, 0);
+                zaugc.vertexAttribPointer(0, zaugb.itemSize, zaugm.getAttributeType(zaugb), !!zaugb.normalized, zaugm.getAttributeStride(zaugb), zaugm.getAttributeOffset(zaugb));
                 if (zauge.modelMatrix) zaugc.uniformMatrix4fv(zauge.modelMatrix, false, zauga.matrixWorld.elements);
                 if (zauge.viewMatrix) zaugc.uniformMatrix4fv(zauge.viewMatrix, false, zaugo.elements);
                 if (zauge.projectionMatrix) zaugc.uniformMatrix4fv(zauge.projectionMatrix, false, zaugi.elements);
@@ -2157,11 +2169,11 @@ class WebGLRenderer {
             var zaugg = zauga.geometry.attributes.normal;
             zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "position", zaugc));
             zaugd.enableVertexAttribArray(0);
-            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, zaugf.getAttributeStride(zaugc), zaugf.getAttributeOffset(zaugc));
             if (zaugg) {
                 zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "normal", zaugg));
                 zaugd.enableVertexAttribArray(1);
-                zaugd.vertexAttribPointer(1, zaugg.itemSize, zaugf.getAttributeType(zaugg), !!zaugg.normalized, 0, 0);
+                zaugd.vertexAttribPointer(1, zaugg.itemSize, zaugf.getAttributeType(zaugg), !!zaugg.normalized, zaugf.getAttributeStride(zaugg), zaugf.getAttributeOffset(zaugg));
             } else {
                 zaugd.disableVertexAttribArray(1);
                 zaugd.vertexAttrib3f(1, 0, 1, 0);

@@ -8,6 +8,8 @@ import { faoxomsrgbtolinear } from "./faoxomsrgbtolinear.js";
 
 import { faoxomvalue } from "./faoxomvalue.js";
 
+import { ColorManagement } from "./ColorManagement.js";
+
 class Color {
     constructor(zaoaa, zaoab, zaoac) {
         this.r = 1;
@@ -24,13 +26,18 @@ class Color {
         this.b = faoxomvalue(zaoac, 1);
         return this;
     }
-    setRGB(zaoaa, zaoab, zaoac) {
-        return this.set(zaoaa, zaoab, zaoac);
+    setRGB(zaoaa, zaoab, zaoac, zaoad) {
+        this.r = faoxomvalue(zaoaa, 1);
+        this.g = faoxomvalue(zaoab, 1);
+        this.b = faoxomvalue(zaoac, 1);
+        if (zaoad === "srgb" && ColorManagement.enabled) this.convertSRGBToLinear();
+        return this;
     }
-    setHex(zaoaa) {
+    setHex(zaoaa, zaoab) {
         this.r = (zaoaa >> 16 & 255) / 255;
         this.g = (zaoaa >> 8 & 255) / 255;
         this.b = (zaoaa & 255) / 255;
+        if (ColorManagement.enabled && (zaoab === undefined || zaoab === "srgb")) this.convertSRGBToLinear();
         return this;
     }
     clone() {
@@ -112,7 +119,8 @@ Color.prototype.setStyle = function(zaoaa, zaoab) {
     if (typeof zaoaa !== "string") return this;
     var zaoac = this;
     var zaoad = function(zaoaa, zaoad, zaoae) {
-        if (zaoab === "srgb") {
+        var zaoaf = zaoab === undefined ? ColorManagement.defaultInputColorSpace : zaoab;
+        if (ColorManagement.enabled && zaoaf === "srgb") {
             zaoac.r = faoxomsrgbtolinear(zaoaa);
             zaoac.g = faoxomsrgbtolinear(zaoad);
             zaoac.b = faoxomsrgbtolinear(zaoae);
@@ -238,6 +246,20 @@ Color.prototype.setHSL = function(zaoaa, zaoab, zaoac) {
     this.r = zaoaf(zaoaa + 1 / 3);
     this.g = zaoaf(zaoaa);
     this.b = zaoaf(zaoaa - 1 / 3);
+    return this;
+};
+
+Color.prototype.convertSRGBToLinear = function() {
+    this.r = faoxomsrgbtolinear(this.r);
+    this.g = faoxomsrgbtolinear(this.g);
+    this.b = faoxomsrgbtolinear(this.b);
+    return this;
+};
+
+Color.prototype.copySRGBToLinear = function(zaoaa) {
+    this.r = faoxomsrgbtolinear(zaoaa.r);
+    this.g = faoxomsrgbtolinear(zaoaa.g);
+    this.b = faoxomsrgbtolinear(zaoaa.b);
     return this;
 };
 
