@@ -1614,7 +1614,7 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
     while (zalvi.offset < zalvg.byteLength) {
         if (zalvg.byteLength - zalvi.offset < 13) break;
         var zalvk = faoxomfbxparsenode(zalvg, zalvi, zalva, zalvh, zalvg.byteLength);
-        if (zalvk) zalvj.push(zalvk); else if (zalvi.offset >= zalvg.byteLength) break;
+        if (zalvk) zalvj.push(zalvk); else break;
     }
     var zalvl = {
         name: "Root",
