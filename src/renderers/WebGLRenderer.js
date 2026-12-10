@@ -596,9 +596,28 @@ class WebGLRenderer {
         zaugh(1, "normal", zaugg.normal);
         zaugh(2, "uv", zaugg.uv);
         zaugh(3, "color", zaugg.color || zaugg.colors);
-        var zaugi = zauga instanceof InstancedMesh && zauga.count > 0;
+        var zaugha = [];
+        for (var zaughb in zaugg) {
+            if (zaughb === "position" || zaughb === "normal" || zaughb === "uv" || zaughb === "color" || zaughb === "colors" || zaughb === "instanceColor") continue;
+            var zaughc = zaugc.getAttribLocation(zaugf, zaughb);
+            if (zaughc < 0) continue;
+            var zaughd = zaugg[zaughb];
+            zaugh(zaughc, zaughb, zaughd);
+            var zaughe = zaughd.isInstancedBufferAttribute || zaughd.isInterleavedBufferAttribute && zaughd.data && zaughd.data.isInstancedInterleavedBuffer;
+            this.setInstanceDivisor(zaughc, zaughe ? zaughd.meshPerAttribute || zaughd.data.meshPerAttribute || 1 : 0);
+            zaugha.push({ location: zaughc, instanced: zaughe });
+        }
+        var zaughf = Infinity;
+        for (var zaughg in zaugg) {
+            var zaughh = zaugg[zaughg];
+            var zaughi = zaughh.isInstancedBufferAttribute || zaughh.isInterleavedBufferAttribute && zaughh.data && zaughh.data.isInstancedInterleavedBuffer;
+            if (zaughi) zaughf = Math.min(zaughf, zaughh.count * (zaughh.meshPerAttribute || zaughh.data.meshPerAttribute || 1));
+        }
+        var zaughj = zauga instanceof InstancedMesh ? zauga.count : zauge.isInstancedBufferGeometry ? zauge.instanceCount : zaughf;
+        if (!isFinite(zaughj)) zaughj = zaughf;
+        var zaugi = zaughj > 0 && (zauga instanceof InstancedMesh || zauge.isInstancedBufferGeometry || isFinite(zaughf));
         var zaugj = zaugi ? this.getInstanceExtension() : null;
-        if (zaugi) {
+        if (zauga instanceof InstancedMesh && zaugi) {
             var zaugk = this.instanceBufferCache ? this.instanceBufferCache.get(zauga) : null;
             if (!zaugk) {
                 zaugk = {};
@@ -640,11 +659,13 @@ class WebGLRenderer {
             }
         } else {
             for (var zaugs = 6; zaugs < 10; zaugs++) {
-                zaugc.disableVertexAttribArray(zaugs);
-                this.setInstanceDivisor(zaugs, 0);
+                var zaugsa = false;
+                for (var zaugsb = 0; zaugsb < zaugha.length; zaugsb++) if (zaugha[zaugsb].location === zaugs) zaugsa = true;
+                if (!zaugsa) { zaugc.disableVertexAttribArray(zaugs); this.setInstanceDivisor(zaugs, 0); }
             }
-            zaugc.disableVertexAttribArray(10);
-            this.setInstanceDivisor(10, 0);
+            var zaugsc = false;
+            for (var zaugsd = 0; zaugsd < zaugha.length; zaugsd++) if (zaugha[zaugsd].location === 10) zaugsc = true;
+            if (!zaugsc) { zaugc.disableVertexAttribArray(10); this.setInstanceDivisor(10, 0); }
         }
         var zaugt = zauga.matrixWorld;
         var zaugu = zaugb.matrixWorldInverse;
@@ -707,21 +728,21 @@ class WebGLRenderer {
             var zaugao = zaugam ? 4 : 2;
             zaugc.bindBuffer(zaugc.ELEMENT_ARRAY_BUFFER, this.getIndexBuffer(zauge, zaugaf));
             if (zaugi && zaugj) {
-                if (zaugj.drawElementsInstanced) zaugj.drawElementsInstanced(zaugai, zaugal, zaugan, zaugah * zaugao, zauga.count); else if (zaugj.drawElementsInstancedANGLE) zaugj.drawElementsInstancedANGLE(zaugai, zaugal, zaugan, zaugah * zaugao, zauga.count);
+                if (zaugj.drawElementsInstanced) zaugj.drawElementsInstanced(zaugai, zaugal, zaugan, zaugah * zaugao, zaughj); else if (zaugj.drawElementsInstancedANGLE) zaugj.drawElementsInstancedANGLE(zaugai, zaugal, zaugan, zaugah * zaugao, zaughj);
             } else {
                 zaugc.drawElements(zaugai, zaugal, zaugan, zaugah * zaugao);
             }
-            this.info.render.triangles += Math.floor(zaugal / 3) * (zaugi ? zauga.count : 1);
+            this.info.render.triangles += Math.floor(zaugal / 3) * (zaugi ? zaughj : 1);
         } else {
             var zaugap = zaugg.position;
             var zaugaq = zaugap ? zaugap.count !== undefined ? zaugap.count : zaugap.array ? zaugap.array.length / (zaugap.itemSize || 3) : 0 : 0;
             var zaugar = Math.min(zaugaq - zaugah, zaugag.count !== undefined ? zaugag.count : Infinity);
             if (zaugi && zaugj) {
-                if (zaugj.drawArraysInstanced) zaugj.drawArraysInstanced(zaugai, zaugah, zaugar, zauga.count); else if (zaugj.drawArraysInstancedANGLE) zaugj.drawArraysInstancedANGLE(zaugai, zaugah, zaugar, zauga.count);
+                if (zaugj.drawArraysInstanced) zaugj.drawArraysInstanced(zaugai, zaugah, zaugar, zaughj); else if (zaugj.drawArraysInstancedANGLE) zaugj.drawArraysInstancedANGLE(zaugai, zaugah, zaugar, zaughj);
             } else {
                 zaugc.drawArrays(zaugai, zaugah, zaugar);
             }
-            this.info.render.triangles += Math.floor(zaugar / 3) * (zaugi ? zauga.count : 1);
+            this.info.render.triangles += Math.floor(zaugar / 3) * (zaugi ? zaughj : 1);
         }
         this.info.render.calls++;
     }

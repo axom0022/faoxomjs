@@ -3,7 +3,7 @@
 <title>FaoxomJS v9 shader compatibility browser validation</title>
 <canvas id="c" width="32" height="32"></canvas>
 <script type="module">
-import { Geometry, InterleavedBuffer, InterleavedBufferAttribute, Material, Mesh, MSDFFont, MSDFText, OrthographicCamera, Scene, ShaderMaterial, ShaderChunk, Texture, WebGLRenderer } from "../src/index.js";
+import { Geometry, InstancedBufferAttribute, InstancedBufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Material, Mesh, MSDFFont, MSDFText, OrthographicCamera, Scene, ShaderMaterial, ShaderChunk, Texture, WebGLRenderer } from "../src/index.js";
 
 const results = [];
 const assert = (condition, message) => {
@@ -61,6 +61,22 @@ try {
     const pixel = new Uint8Array(4);
     renderer.gl.readPixels(16, 16, 1, 1, renderer.gl.RGBA, renderer.gl.UNSIGNED_BYTE, pixel);
     assert(pixel[0] > 200 && pixel[1] < 20 && pixel[2] < 20, "interleaved WebGL stride and offset rendered correctly");
+
+    const instancedGeometry = new InstancedBufferGeometry();
+    instancedGeometry.setAttribute("position", new InterleavedBufferAttribute(new InterleavedBuffer(new Float32Array([-.22, -.22, 0, .22, -.22, 0, 0, .22, 0]), 3), 3, 0));
+    instancedGeometry.setAttribute("instanceOffset", new InstancedBufferAttribute(new Float32Array([-.5, 0, .5, 0]), 2));
+    instancedGeometry.instanceCount = 2;
+    const instancedMaterial = new ShaderMaterial({
+        vertexShader: "attribute vec2 instanceOffset; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position+vec3(instanceOffset,0.0),1.0); }",
+        fragmentShader: "void main(){ gl_FragColor=vec4(0.0,1.0,0.0,1.0); }"
+    });
+    const instancedScene = new Scene();
+    instancedScene.add(new Mesh(instancedGeometry, instancedMaterial));
+    renderer.render(instancedScene, camera);
+    const leftPixel = new Uint8Array(4), rightPixel = new Uint8Array(4);
+    renderer.gl.readPixels(8, 16, 1, 1, renderer.gl.RGBA, renderer.gl.UNSIGNED_BYTE, leftPixel);
+    renderer.gl.readPixels(24, 16, 1, 1, renderer.gl.RGBA, renderer.gl.UNSIGNED_BYTE, rightPixel);
+    assert(leftPixel[1] > 200 && rightPixel[1] > 200, "generic custom instanced attributes and divisors rendered correctly");
 
     const atlasCanvas = document.createElement("canvas");
     atlasCanvas.width = atlasCanvas.height = 8;
