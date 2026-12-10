@@ -246,7 +246,7 @@ export class VirtualShadowMap {
   clipMatrices: any[];
   resident: Map<number, any>;
   stats: any;
-  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean });
+  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean; pagePool?: VirtualShadowPhysicalPagePool });
   configure(camera: any, light?: any): VirtualShadowMap;
   encodeFeedback(encoder: any, cameraDepthView: any, camera: any, light?: any, options?: { width?: number; height?: number; viewportWidth?: number; viewportHeight?: number; feedbackStride?: number; reverseDepth?: boolean; neighborPages?: boolean }): VirtualShadowMap;
   feedback(cameraDepthView: any, camera: any, light?: any, options?: any): VirtualShadowMap;
@@ -259,6 +259,8 @@ export class VirtualShadowMap {
   addCaster(object: any): VirtualShadowMap;
   addFXOMCaster(fxom: any): VirtualShadowMap;
   removeCaster(object: any): VirtualShadowMap;
+  addCasterExtension(extension: { encode(pass: any, context: any): any; dispose?(): any }, owned?: boolean): VirtualShadowMap;
+  removeCasterExtension(extension: any): boolean;
   bindings(): { pageTable: any; physicalPages: any; sampler: any; clipMatrices: any[] };
   sampleWGSL(name?: string): string;
   report(): any;
@@ -970,3 +972,14 @@ export class VirtualShadowPhysicalPagePool {
   report(): any;
   dispose(): VirtualShadowPhysicalPagePool;
 }
+
+export class VirtualShadowAlphaCasterPipeline {
+  constructor(deviceOrRenderer: any, options?: { alphaTest?: number; stochastic?: boolean });
+  add(object: any, options?: { alphaView?: any; sampler?: any; alphaTest?: number; opacity?: number; stochastic?: boolean; seed?: number }): VirtualShadowAlphaCasterPipeline;
+  remove(object: any): boolean;
+  encode(pass: any, context?: { pageUniform?: any; projection?: any; page?: any; frame?: number; map?: VirtualShadowMap }): VirtualShadowAlphaCasterPipeline;
+  report(): any;
+  dispose(): VirtualShadowAlphaCasterPipeline;
+}
+export function alphaCoverage(alpha: number, opacity?: number, threshold?: number, stochastic?: boolean, x?: number, y?: number, seed?: number): boolean;
+export const virtualShadowAlphaCasterWGSL: string;

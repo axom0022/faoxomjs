@@ -188,3 +188,5 @@ export * from "./DirectionalRadianceCache.js";
 export * from "./VirtualShadowLightManager.js";
 
 export * from "./VirtualShadowPhysicalPagePool.js";
+
+export * from "./VirtualShadowAlphaCasterPipeline.js";

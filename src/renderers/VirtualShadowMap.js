@@ -109,6 +109,7 @@ class VirtualShadowMap {
         this.frame = 0;
         this.casters = [];
         this.fxomCasters = [];
+        this.casterExtensions = [];
         this.feedbackPipeline = null;
         this.feedbackBindGroup = null;
         this.feedbackDepthView = null;
@@ -279,6 +280,8 @@ class VirtualShadowMap {
     addCaster(object) { if (this.casters.indexOf(object) < 0) this.casters.push(object); return this; }
     addFXOMCaster(fxom) { if (this.fxomCasters.indexOf(fxom) < 0) this.fxomCasters.push(fxom); return this; }
     removeCaster(object) { var index = this.casters.indexOf(object); if (index >= 0) this.casters.splice(index, 1); index = this.fxomCasters.indexOf(object); if (index >= 0) this.fxomCasters.splice(index, 1); return this; }
+    addCasterExtension(extension, owned) { if (!extension || typeof extension.encode !== "function") throw new TypeError("Virtual shadow caster extension requires encode()"); if (!this.casterExtensions.some(function(entry) { return entry.extension === extension; })) this.casterExtensions.push({ extension: extension, owned: owned === true }); return this; }
+    removeCasterExtension(extension) { var index = this.casterExtensions.findIndex(function(entry) { return entry.extension === extension; }); if (index < 0) return false; this.casterExtensions.splice(index, 1); return true; }
     uploadCaster(caster) {
         var geometry = caster.geometry || caster; if (!geometry || !geometry.attributes || !geometry.attributes.position) return null;
         var version = geometry.version || 0;
@@ -326,6 +329,7 @@ class VirtualShadowMap {
                 var fxomPageBind = this.device.createBindGroup({ layout: this.fxomPipeline.getBindGroupLayout(0), entries: [ { binding: 0, resource: { buffer: this.pageUniforms[index] } } ] });
                 pass.setPipeline(this.fxomPipeline); pass.setBindGroup(0, fxomPageBind); pass.setBindGroup(1, fxom.__vsmBind); pass.draw(selectedRecord.indexCount, fxom.instances.length, selectedRecord.indexOffset, 0); this.stats.casterDraws++;
             }
+            for (var extensionIndex = 0; extensionIndex < this.casterExtensions.length; extensionIndex++) this.casterExtensions[extensionIndex].extension.encode(pass, { pageUniform: this.pageUniforms[index], projection: projection, page: page, frame: this.frame, map: this });
             pass.end(); page.dirty = false; page.lastUsed = this.frame; this.stats.rendered++;
         }
         this.device.queue.submit([ encoder.finish() ]); this.flushPageTable(); return this;
@@ -341,6 +345,7 @@ class VirtualShadowMap {
         for (var caster = 0; caster < this.casters.length; caster++) if (this.casters[caster].__vsm) { this.casters[caster].__vsm.position.destroy(); if (this.casters[caster].__vsm.index) this.casters[caster].__vsm.index.destroy(); this.casters[caster].__vsm = null; }
         for (var fxom = 0; fxom < this.fxomCasters.length; fxom++) { if (this.fxomCasters[fxom].__vsmInstances) this.fxomCasters[fxom].__vsmInstances.destroy(); this.fxomCasters[fxom].__vsmInstances = null; this.fxomCasters[fxom].__vsmBind = null; }
         this.casters.length = 0; this.fxomCasters.length = 0;
+        for (var extension = 0; extension < this.casterExtensions.length; extension++) if (this.casterExtensions[extension].owned && this.casterExtensions[extension].extension.dispose) this.casterExtensions[extension].extension.dispose(); this.casterExtensions.length = 0;
         var buffers = [ "feedbackUniform", "requestBuffer", "weightBuffer", "feedbackReadback", "modelBuffer" ]; for (var index = 0; index < buffers.length; index++) if (this[buffers[index]]) this[buffers[index]].destroy();
         for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.pagePool) this.pagePool.releaseOwner(this); else if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
         this.physicalTexture = this.pageTableTexture = this.feedbackPipeline = this.casterPipeline = this.fxomPipeline = null; this.resident.clear(); return this;
