@@ -180,3 +180,5 @@ export * from "./AdvancedLightingFrameGraph.js";
 export * from "./AutonomousRendering.js";
 
 export * from "./AdaptiveCinematicPipeline.js";
+
+export * from "./BrowserPathTracingProvider.js";
