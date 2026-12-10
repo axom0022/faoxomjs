@@ -31,6 +31,7 @@ class IBLShadowSystem {
         this.bias = options.bias === undefined ? 1e-3 : Math.max(0, options.bias);
         this.dynamicUpdateBudget = Math.max(1, Math.floor(options.dynamicUpdateBudget || 4));
         this.softness = Math.max(0, options.softness || 0);
+        this.temporalBlend = options.temporalBlend === undefined ? 1 : Math.max(0, Math.min(1, options.temporalBlend));
         this.directions = fibonacciDirections(this.directionCount);
         this.probes = [];
         this.staticOccluders = [];
@@ -44,7 +45,7 @@ class IBLShadowSystem {
     removeProbe(probe) { const index = this.probes.indexOf(probe); if (index >= 0) this.probes.splice(index, 1); return this; }
     setStaticOccluders(objects = []) { this.staticOccluders = Array.from(objects); for (const probe of this.probes) probe.dirty = true; return this; }
     setDynamicOccluders(objects = []) { this.dynamicOccluders = Array.from(objects); return this; }
-    _trace(probe, occluders, output) {
+    _trace(probe, occluders, output, blend = 1) {
         const origin = probe.position;
         for (let i = 0; i < this.directionCount; i++) {
             const direction = this.directions[i];
@@ -53,9 +54,11 @@ class IBLShadowSystem {
             this.raycaster.set(origin, direction);
             const hits = this.raycaster.intersectObjects(occluders, true, []);
             const hit = hits.find(item => item.distance >= this.bias && item.distance <= this.maxDistance);
-            if (!hit) output[i] = 1;
-            else if (this.softness <= 0) output[i] = 0;
-            else output[i] = Math.max(0, Math.min(1, hit.distance / this.softness));
+            let visibility;
+            if (!hit) visibility = 1;
+            else if (this.softness <= 0) visibility = 0;
+            else visibility = Math.max(0, Math.min(1, hit.distance / this.softness));
+            output[i] += (visibility - output[i]) * blend;
             this.stats.rays++;
         }
     }
@@ -78,11 +81,53 @@ class IBLShadowSystem {
         for (let i = 0; i < count; i++) {
             const probe = this.probes[this.dynamicCursor % this.probes.length];
             this.dynamicCursor = (this.dynamicCursor + 1) % this.probes.length;
-            this._trace(probe, this.dynamicOccluders, probe.dynamicVisibility);
+            this._trace(probe, this.dynamicOccluders, probe.dynamicVisibility, this.temporalBlend);
             this._combine(probe);
         }
         this.stats.dynamicUpdates += count;
         return count;
+    }
+    async updateDynamicGPU(rayQuery, budget = this.dynamicUpdateBudget) {
+        if (!rayQuery || typeof rayQuery.trace !== "function") throw new TypeError("updateDynamicGPU requires a ray-query provider with trace()");
+        if (!this.probes.length) return 0;
+        const count = Math.min(this.probes.length, Math.max(0, Math.floor(budget)));
+        const origins = new Float32Array(count * this.directionCount * 3);
+        const directions = new Float32Array(origins.length);
+        const selected = [];
+        for (let probeIndex = 0; probeIndex < count; probeIndex++) {
+            const probe = this.probes[this.dynamicCursor % this.probes.length];
+            this.dynamicCursor = (this.dynamicCursor + 1) % this.probes.length;
+            selected.push(probe);
+            for (let directionIndex = 0; directionIndex < this.directionCount; directionIndex++) {
+                const offset = (probeIndex * this.directionCount + directionIndex) * 3;
+                origins[offset] = probe.position.x; origins[offset + 1] = probe.position.y; origins[offset + 2] = probe.position.z;
+                const direction = this.directions[directionIndex];
+                directions[offset] = direction.x; directions[offset + 1] = direction.y; directions[offset + 2] = direction.z;
+            }
+        }
+        const distances = await rayQuery.trace(origins, directions, count * this.directionCount, { near: this.bias, far: this.maxDistance });
+        if (!distances || distances.length < count * this.directionCount) throw new Error("ray-query provider returned too few distances");
+        for (let probeIndex = 0; probeIndex < count; probeIndex++) {
+            const probe = selected[probeIndex];
+            for (let directionIndex = 0; directionIndex < this.directionCount; directionIndex++) {
+                const distance = Number(distances[probeIndex * this.directionCount + directionIndex]);
+                const visibility = !Number.isFinite(distance) || distance < 0 || distance > this.maxDistance ? 1 : this.softness <= 0 ? 0 : Math.max(0, Math.min(1, distance / this.softness));
+                probe.dynamicVisibility[directionIndex] += (visibility - probe.dynamicVisibility[directionIndex]) * this.temporalBlend;
+            }
+            this._combine(probe);
+        }
+        this.stats.rays += count * this.directionCount;
+        this.stats.dynamicUpdates += count;
+        return count;
+    }
+    samplePosition(position, normal, options = {}) {
+        if (!this.probes.length) return 1;
+        const probeCount = Math.max(1, Math.min(this.probes.length, Math.floor(options.probeCount || 4)));
+        const nearest = this.probes.map(probe => ({ probe, distanceSq: probe.position.distanceToSquared(position) })).sort((a, b) => a.distanceSq - b.distanceSq).slice(0, probeCount);
+        if (nearest[0].distanceSq <= 1e-12) return this.sample(nearest[0].probe, normal, options);
+        let value = 0, weight = 0;
+        for (const item of nearest) { const itemWeight = 1 / Math.max(1e-12, item.distanceSq); value += this.sample(item.probe, normal, options) * itemWeight; weight += itemWeight; }
+        return value / weight;
     }
     sample(probe, normal, options = {}) {
         if (!probe || probe.visibility.length !== this.directionCount) throw new TypeError("sample requires a probe owned by this IBLShadowSystem");

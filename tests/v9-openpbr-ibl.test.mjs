@@ -52,6 +52,14 @@ assert.equal(system.updateDynamic(), 1);
 assert.equal(system.sample(probe, new Vector3(1, 0, 0), { minimum: .1 }), .1);
 system.applyToMaterial(probe, new Vector3(1, 0, 0), material, { minimum: .2 });
 assert.equal(material.iblShadowVisibility, .2);
+const secondProbe = system.addProbe(new Vector3(10, 0, 0));
+secondProbe.visibility.fill(1);
+assert.ok(system.samplePosition(new Vector3(9, 0, 0), new Vector3(0, 1, 0)) > .9);
+const gpuSystem = new IBLShadowSystem({ directionCount: 6, maxDistance: 10, temporalBlend: .5 });
+const gpuProbe = gpuSystem.addProbe(new Vector3(2, 3, 4));
+await gpuSystem.updateDynamicGPU({ async trace(origins, directions, count, limits) { assert.equal(origins.length, count * 3); assert.equal(directions.length, count * 3); assert.equal(limits.far, 10); return new Float32Array(count).fill(2); } });
+assert.equal(gpuProbe.dynamicVisibility[0], .5);
+gpuSystem.dispose();
 system.dispose();
 assert.equal(system.probes.length, 0);
 
