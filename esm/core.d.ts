@@ -584,7 +584,12 @@ export class FloatingOrigin {
   origin: { x: number; y: number; z: number };
   rebaseCount: number;
   onRebase: ((shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void) | null;
-  constructor(options?: { threshold?: number; onRebase?: (shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void });
+  systems: Set<any>;
+  constructor(options?: { threshold?: number; systems?: Iterable<any>; onRebase?: (shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void });
+  registerSystem(system: any): this;
+  unregisterSystem(system: any): this;
+  worldToLocal(position: Vector3 | { x: number; y: number; z: number }, target?: Vector3): Vector3;
+  localToWorld(position: Vector3 | { x: number; y: number; z: number }, target?: Vector3): Vector3;
   rebase(scene: any, camera: any, shift: { x: number; y: number; z: number }, physicsWorld?: any): FloatingOrigin;
   update(scene: any, camera: any, physicsWorld?: any): boolean;
   cameraWorldPosition(camera: any, target?: any): any;

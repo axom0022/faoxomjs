@@ -11,6 +11,8 @@ class FloatingOrigin {
         };
         this.rebaseCount = 0;
         this.onRebase = zahka.onRebase || null;
+        this.systems = new Set;
+        if (zahka.systems) for (var zahks of zahka.systems) this.registerSystem(zahks);
     }
     shiftNode(zahka, zahkb) {
         if (!zahka) return this;
@@ -18,6 +20,21 @@ class FloatingOrigin {
         zahka.position.y -= zahkb.y;
         zahka.position.z -= zahkb.z;
         return this;
+    }
+    registerSystem(zahka) {
+        if (!zahka) throw new TypeError("FloatingOrigin system is required");
+        this.systems.add(zahka);
+        return this;
+    }
+    unregisterSystem(zahka) {
+        this.systems.delete(zahka);
+        return this;
+    }
+    worldToLocal(zahka, zahkb) {
+        return (zahkb || new Vector3).set(zahka.x - this.origin.x, zahka.y - this.origin.y, zahka.z - this.origin.z);
+    }
+    localToWorld(zahka, zahkb) {
+        return (zahkb || new Vector3).set(zahka.x + this.origin.x, zahka.y + this.origin.y, zahka.z + this.origin.z);
     }
     rebase(zahka, zahkb, zahkc, zahkd) {
         var zahke = zahkc.x || 0, zahkf = zahkc.y || 0, zahkg = zahkc.z || 0;
@@ -30,7 +47,11 @@ class FloatingOrigin {
             var zahki = zahka.children.slice();
             for (var zahkj = 0; zahkj < zahki.length; zahkj++) this.shiftNode(zahki[zahkj], zahkh);
         }
-        if (zahkb) this.shiftNode(zahkb, zahkh);
+        if (zahkb) {
+            var zahkba = zahkb.parent, zahkbb = false;
+            while (zahkba) { if (zahkba === zahka) { zahkbb = true; break; } zahkba = zahkba.parent; }
+            if (!zahkbb) this.shiftNode(zahkb, zahkh);
+        }
         if (zahkd && zahkd.bodies) {
             for (var zahkk = 0; zahkk < zahkd.bodies.length; zahkk++) {
                 var zahkl = zahkd.bodies[zahkk];
@@ -45,6 +66,12 @@ class FloatingOrigin {
         this.origin.y += zahkf;
         this.origin.z += zahkg;
         this.rebaseCount++;
+        for (var zahkm of this.systems) {
+            if (zahkm === zahkd) continue;
+            if (typeof zahkm.rebase === "function") zahkm.rebase(zahkh, this.origin, this);
+            else if (typeof zahkm.shiftOrigin === "function") zahkm.shiftOrigin(zahkh, this.origin, this);
+            else if (typeof zahkm.onOriginRebase === "function") zahkm.onOriginRebase(zahkh, this.origin, this);
+        }
         if (typeof this.onRebase === "function") this.onRebase(zahkh, this);
         return this;
     }
