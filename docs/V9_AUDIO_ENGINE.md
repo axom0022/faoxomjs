@@ -12,6 +12,8 @@ await audio.resume();
 const spatial = audio.createSpatialSystem({ bus: "sfx" });
 ```
 
-`dispose()` disconnects owned buses and spatial systems. It does not close an injected context because that context may be shared by the application.
+`createStream()` routes an `HTMLMediaElement` through a named bus without decoding the entire resource. The returned handle supports play, pause, seek, and deterministic disconnection. Browser autoplay, CORS, codecs, buffering, and seeking remain media-element policies.
 
-Streaming media-element sources, AudioWorklet loading, and codec-specific adaptive streaming remain application/provider responsibilities.
+`loadWorklet()` registers an AudioWorklet module. `createWorklet()` creates and routes a processor node; non-browser and test environments can inject `workletNodeFactory`.
+
+`dispose()` disconnects owned buses, spatial systems, streams, and worklets. It does not close an injected context because that context may be shared by the application. Codec-specific adaptive-streaming manifests and DRM remain application/provider responsibilities.

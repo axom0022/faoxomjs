@@ -12,6 +12,10 @@ class AudioEngine {
         this.buses = new Map();
         this.spatialSystems = new Set();
         this.buffers = new Map();
+        this.streams = new Set();
+        this.worklets = new Set();
+        this.mediaElementFactory = options.mediaElementFactory || (typeof Audio !== "undefined" ? source => new Audio(source) : null);
+        this.workletNodeFactory = options.workletNodeFactory || (typeof AudioWorkletNode !== "undefined" ? (context, name, nodeOptions) => new AudioWorkletNode(context, name, nodeOptions) : null);
         this.disposed = false;
         this.createBus("music");
         this.createBus("sfx");
@@ -67,6 +71,51 @@ class AudioEngine {
         if (!response.ok) throw new Error("Audio request failed with status " + response.status);
         return this.decode(await response.arrayBuffer(), options.key === undefined ? url : options.key);
     }
+    createStream(source, options = {}) {
+        this.assertAlive();
+        if (typeof this.context.createMediaElementSource !== "function") throw new Error("Audio context does not support media-element streaming");
+        const element = typeof source === "string" ? this.mediaElementFactory && this.mediaElementFactory(source) : source;
+        if (!element) throw new Error("Audio streaming requires an HTMLMediaElement or mediaElementFactory");
+        if (typeof source === "string" && !element.src) element.src = source;
+        if (options.crossOrigin !== undefined) element.crossOrigin = options.crossOrigin;
+        element.loop = options.loop === true;
+        element.preload = options.preload || "metadata";
+        const bus = options.bus ? this.getBus(options.bus) : null;
+        if (options.bus && !bus) throw new Error("Unknown audio bus: " + options.bus);
+        const node = this.context.createMediaElementSource(element);
+        node.connect(bus ? bus.gain : this.master);
+        const stream = {
+            element, node, disposed: false,
+            play: async () => { this.assertAlive(); if (element.play) await element.play(); return stream; },
+            pause: () => { if (element.pause) element.pause(); return stream; },
+            seek: time => { element.currentTime = Math.max(0, Number(time) || 0); return stream; },
+            dispose: () => { if (stream.disposed) return stream; if (element.pause) element.pause(); try { node.disconnect(); } catch {} this.streams.delete(stream); stream.disposed = true; return stream; }
+        };
+        this.streams.add(stream);
+        return stream;
+    }
+    async loadWorklet(url, options = {}) {
+        this.assertAlive();
+        if (!this.context.audioWorklet || typeof this.context.audioWorklet.addModule !== "function") throw new Error("AudioWorklet is unavailable in this context");
+        await this.context.audioWorklet.addModule(url, options);
+        return this;
+    }
+    createWorklet(name, options = {}) {
+        this.assertAlive();
+        if (!this.workletNodeFactory) throw new Error("AudioWorkletNode is unavailable; inject workletNodeFactory for this platform");
+        const bus = options.bus ? this.getBus(options.bus) : null;
+        if (options.bus && !bus) throw new Error("Unknown audio bus: " + options.bus);
+        const node = this.workletNodeFactory(this.context, name, options.nodeOptions || {});
+        node.connect(options.output || (bus ? bus.gain : this.master));
+        this.worklets.add(node);
+        return node;
+    }
+    removeWorklet(node) {
+        if (!this.worklets.has(node)) return false;
+        try { node.disconnect(); } catch {}
+        this.worklets.delete(node);
+        return true;
+    }
     createSpatialSystem(options = {}) {
         this.assertAlive();
         const bus = options.bus ? this.getBus(options.bus) : null;
@@ -79,6 +128,8 @@ class AudioEngine {
         if (this.disposed) return this;
         for (const system of this.spatialSystems) if (system.dispose) system.dispose();
         this.spatialSystems.clear();
+        for (const stream of Array.from(this.streams)) stream.dispose();
+        for (const worklet of Array.from(this.worklets)) this.removeWorklet(worklet);
         for (const bus of this.buses.values()) try { bus.gain.disconnect(); } catch {}
         this.buses.clear();
         this.buffers.clear();
