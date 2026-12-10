@@ -16,6 +16,8 @@ const material = new OpenPBRMaterial({
     coat_weight: .5,
     fuzz_weight: .25,
     transmission_weight: .3,
+    diffuse_transmission_weight: .2,
+    diffuse_transmission_color: [0.5, 0.6, 0.7],
     transmission_depth: 2,
     subsurface_weight: .1,
     subsurface_radius: [1, 2, 3],
@@ -29,6 +31,8 @@ assert.equal(OPENPBR_VERSION, "1.0");
 assert.equal(material.metalness, .7);
 assert.equal(material.clearcoat, .5);
 assert.equal(material.sheen, .25);
+assert.equal(material.diffuseTransmission, .2);
+assert.deepEqual(material.toOpenPBR().diffuse_transmission_color, [0.5, 0.6, 0.7]);
 assert.equal(material.iridescenceThicknessRange[0], 450);
 assert.equal(material.diffuseMap, baseTexture);
 assert.equal(material.toOpenPBR().extras.source, "fixture");

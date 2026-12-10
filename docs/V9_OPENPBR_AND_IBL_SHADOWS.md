@@ -4,7 +4,7 @@
 
 `OpenPBRMaterial` accepts the OpenPBR 1.0 parameter vocabulary and maps supported lobes to `PhysicalMaterial`: base, metalness, diffuse/specular roughness, IOR, coat, fuzz, transmission, subsurface, thin film, and emission. `setOpenPBRTexture()` maps common texture channels to renderer-visible material maps while preserving every supplied channel in `openPBRTextures`. `toOpenPBR()` provides a serializable round trip.
 
-Only version `1.0` is accepted. Unknown extension data can be preserved under `extras`. The current renderer approximates OpenPBR through its physical-material lobes; coat color/darkening, colored transmission and scatter anisotropy are retained as public parameters but are not yet exact reference-shader conformance.
+Only version `1.0` is accepted. Unknown extension data can be preserved under `extras`. Coat color and darkening now participate in direct-light coat attenuation and coat specular color. Diffuse-transmission weight/color map to the dedicated back-hemisphere lobe, while specular transmission remains separate. Colored volume transmission and scatter anisotropy are retained as public parameters; exact image conformance still requires official reference scenes and tolerances.
 
 ## IBLShadowSystem
 

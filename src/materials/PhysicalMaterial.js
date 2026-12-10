@@ -8,6 +8,8 @@ class PhysicalMaterial extends StandardMaterial {
         this.type = "PhysicalMaterial";
         this.clearcoat = 0;
         this.clearcoatRoughness = 0;
+        this.coatColor = new Color(16777215);
+        this.coatDarkening = 1;
         this.clearcoatNormalMap = null;
         this.clearcoatNormalScale = new Vector2(1, 1);
         this.sheen = 0;
@@ -42,6 +44,8 @@ class PhysicalMaterial extends StandardMaterial {
     }
     clone() {
         var zansa = super.clone();
+        zansa.coatColor.copy(this.coatColor);
+        zansa.coatDarkening = this.coatDarkening;
         zansa.diffuseTransmission = this.diffuseTransmission;
         zansa.diffuseTransmissionColor.copy(this.diffuseTransmissionColor);
         zansa.diffuseTransmissionMap = this.diffuseTransmissionMap;

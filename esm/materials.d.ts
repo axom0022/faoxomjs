@@ -107,6 +107,8 @@ export class StandardMaterial extends Material {
 export class PhysicalMaterial extends StandardMaterial {
   clearcoat: number;
   clearcoatRoughness: number;
+  coatColor: Color;
+  coatDarkening: number;
   clearcoatNormalScale: Vector2;
   clearcoatNormalMap: any;
   ior: number;
@@ -159,6 +161,8 @@ export interface OpenPBRParameters extends MaterialParameters {
   fuzz_color?: Color | number | string | ArrayLike<number>;
   fuzz_roughness?: number;
   transmission_weight?: number;
+  diffuse_transmission_weight?: number;
+  diffuse_transmission_color?: Color | number | string | ArrayLike<number>;
   transmission_color?: Color | number | string | ArrayLike<number>;
   transmission_depth?: number;
   transmission_scatter?: Color | number | string | ArrayLike<number>;
