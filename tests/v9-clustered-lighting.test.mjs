@@ -1,0 +1,27 @@
+import assert from "node:assert/strict";
+import { PerspectiveCamera } from "../src/camera/PerspectiveCamera.js";
+import { LightClusterGrid } from "../src/lights/LightClusterGrid.js";
+import { PointLight } from "../src/lights/PointLight.js";
+
+const camera = new PerspectiveCamera(60, 1, .1, 100);
+camera.updateMatrixWorld(true);
+camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+const grid = new LightClusterGrid({ xClusters: 2, yClusters: 2, zClusters: 2, maxLightsPerCluster: 1, maxLights: 2, near: .1, far: 100 });
+const lights = [new PointLight(0xffffff, 1, 100), new PointLight(0xff0000, 1, 100), new PointLight(0x00ff00, 1, 100)];
+for (const light of lights) light.position.set(0, 0, -2);
+grid.update(camera, lights);
+assert.equal(grid.stats.inputLights, 3);
+assert.equal(grid.stats.activeLights, 2);
+assert.equal(grid.stats.truncatedLights, 1);
+assert.ok(grid.stats.overflowClusters > 0);
+assert.ok(grid.stats.droppedAssignments > 0);
+assert.ok(grid.lightGrid.every((value, index) => index % 2 === 0 || value <= 1));
+grid.resize(4, 3, 5, 7);
+assert.equal(grid.totalClusters, 60);
+assert.equal(grid.lightIndices.length, 420);
+grid.setDepthRange(.5, 500);
+assert.equal(grid.near, .5);
+assert.throws(() => grid.setDepthRange(1, 1), /near < far/);
+const coordinate = grid.getClusterCoordinate(1920, 1080, 10, 1920, 1080);
+assert.ok(coordinate.index >= 0 && coordinate.index < grid.totalClusters);
+console.log("v9 clustered lighting: ok");
