@@ -227,6 +227,20 @@ export class GeospatialCamera extends PerspectiveCamera {
   rebaseToCamera(): this;
 }
 
+export interface GeospatialTile { x: number; y: number; zoom: number; key: string; }
+export function normalizeTile(x: number, y: number, zoom: number): GeospatialTile;
+export class MemoryTileCache<T = any> { maxEntries: number; entries: Map<string, T>; constructor(maxEntries?: number); get(key: string): Promise<T | undefined>; set(key: string, value: T): Promise<void>; delete(key: string): Promise<boolean>; clear(): Promise<void>; }
+export class GeospatialProviderAdapter<T = any> {
+  id: string; type: "imagery" | "terrain"; attribution: string; minZoom: number; maxZoom: number; tileSize: number; cache: any; stats: { requests: number; cacheHits: number; deduplicated: number; failures: number };
+  constructor(options: { id?: string; type?: "imagery" | "terrain"; attribution?: string; minZoom?: number; maxZoom?: number; tileSize?: number; maxCacheEntries?: number; cache?: any | false; fetchTile: (tile: GeospatialTile, options: any) => T | Promise<T>; decodeTile?: (value: any, tile: GeospatialTile, options: any) => T | Promise<T> });
+  tileKey(x: number, y: number, zoom: number): string;
+  requestTile(x: number, y: number, zoom: number, options?: { signal?: AbortSignal; refresh?: boolean; cache?: boolean; [key: string]: any }): Promise<T>;
+  invalidateTile(x: number, y: number, zoom: number): Promise<this>;
+  clearCache(): Promise<this>;
+  getAttribution(): string;
+}
+export class GeospatialProviderCollection { providers: Map<string, GeospatialProviderAdapter>; register(provider: GeospatialProviderAdapter): this; unregister(id: string): boolean; get(id: string): GeospatialProviderAdapter | null; providersByType(type: "imagery" | "terrain"): GeospatialProviderAdapter[]; attributions(): string[]; request(id: string, x: number, y: number, zoom: number, options?: any): Promise<any>; }
+
 export interface MultiScreenDisplay { id: string | number; lowerLeft: Vector3; lowerRight: Vector3; upperLeft: Vector3; viewport: { x: number; y: number; width: number; height: number }; camera: PerspectiveCamera; enabled: boolean; metadata: any; bezel: { left: number; right: number; bottom: number; top: number }; projection: any; }
 export class MultiScreenFrustum {
   near: number; far: number; eye: Vector3; displays: Map<string | number, MultiScreenDisplay>; stats: Record<string, number>;

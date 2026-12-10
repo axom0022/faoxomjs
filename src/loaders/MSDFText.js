@@ -67,20 +67,36 @@ class MSDFText extends Mesh {
         this.letterSpacing = options.letterSpacing || 0;
         this.align = options.align || "left";
         this.flipY = options.flipY !== false;
+        this.shaper = options.shaper || null;
+        this.direction = options.direction || "auto";
+        this.language = options.language || "und";
+        this.script = options.script || "auto";
+        this.features = options.features || {};
         this.layout = null;
         this.updateGeometry();
     }
     measureLines() {
         const lines = this.text.split("\n");
-        return lines.map(line => {
-            const codes = Array.from(line, character => character.codePointAt(0));
-            let width = 0;
-            for (let index = 0; index < codes.length; index++) {
-                const glyph = this.font.glyph(codes[index]);
-                if (glyph) width += (Number(glyph.advance) || 0) * this.fontSize;
-                if (index + 1 < codes.length) width += (this.font.kerning(codes[index], codes[index + 1]) * this.fontSize) + this.letterSpacing;
+        return lines.map((line, lineIndex) => {
+            let items;
+            if (this.shaper) {
+                if (typeof this.shaper.shape !== "function") throw new TypeError("MSDFText shaper requires shape(text, options)");
+                items = this.shaper.shape(line, { font: this.font, direction: this.direction, language: this.language, script: this.script, features: this.features, lineIndex });
+                if (items && typeof items.then === "function") throw new TypeError("MSDFText shaper must be synchronous; shape asynchronously before constructing text");
+                if (!Array.isArray(items)) throw new TypeError("MSDFText shaper must return an array of positioned glyphs");
+                items = items.map((item, index) => {
+                    const code = Number(item.codePoint ?? item.unicode);
+                    const glyph = item.glyph || (item.glyphId !== undefined ? this.font.glyphById(item.glyphId) : this.font.glyph(code));
+                    return { code, glyph, glyphId: item.glyphId, cluster: item.cluster ?? index, advance: Number(item.advance ?? item.xAdvance ?? glyph?.advance ?? 0), xOffset: Number(item.xOffset || 0), yOffset: Number(item.yOffset || 0) };
+                });
+            } else {
+                const codes = Array.from(line, character => character.codePointAt(0));
+                items = codes.map((code, index) => { const glyph = this.font.glyph(code); return { code, glyph, cluster: index, advance: Number(glyph?.advance) || 0, xOffset: 0, yOffset: 0 }; });
+                for (let index = 0; index + 1 < items.length; index++) items[index].advance += this.font.kerning(items[index].code, items[index + 1].code);
             }
-            return { codes, width };
+            let width = 0;
+            for (let index = 0; index < items.length; index++) width += items[index].advance * this.fontSize + (index + 1 < items.length ? this.letterSpacing : 0);
+            return { items, codes: items.map(item => item.code), width };
         });
     }
     updateGeometry() {
@@ -93,17 +109,17 @@ class MSDFText extends Mesh {
             const line = lines[lineIndex];
             let x = this.align === "center" ? -line.width * .5 : this.align === "right" ? -line.width : 0;
             const baseline = -lineIndex * this.lineHeight;
-            for (let index = 0; index < line.codes.length; index++) {
-                const code = line.codes[index];
-                const glyph = this.font.glyph(code);
-                if (!glyph) continue;
+            for (let index = 0; index < line.items.length; index++) {
+                const item = line.items[index];
+                const glyph = item.glyph;
+                if (!glyph) { x += item.advance * this.fontSize + (index + 1 < line.items.length ? this.letterSpacing : 0); continue; }
                 const plane = glyph.planeBounds;
                 const atlas = glyph.atlasBounds;
                 if (plane && atlas) {
-                    const left = x + plane.left * this.fontSize;
-                    const right = x + plane.right * this.fontSize;
-                    const bottom = baseline + plane.bottom * this.fontSize;
-                    const top = baseline + plane.top * this.fontSize;
+                    const left = x + (plane.left + item.xOffset) * this.fontSize;
+                    const right = x + (plane.right + item.xOffset) * this.fontSize;
+                    const bottom = baseline + (plane.bottom + item.yOffset) * this.fontSize;
+                    const top = baseline + (plane.top + item.yOffset) * this.fontSize;
                     const u0 = atlas.left / atlasWidth, u1 = atlas.right / atlasWidth;
                     const rawV0 = atlas.bottom / atlasHeight, rawV1 = atlas.top / atlasHeight;
                     const v0 = this.flipY ? 1 - rawV0 : rawV0;
@@ -114,8 +130,8 @@ class MSDFText extends Mesh {
                     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
                     glyphCount++;
                 }
-                x += (Number(glyph.advance) || 0) * this.fontSize;
-                if (index + 1 < line.codes.length) x += this.font.kerning(code, line.codes[index + 1]) * this.fontSize + this.letterSpacing;
+                x += item.advance * this.fontSize;
+                if (index + 1 < line.items.length) x += this.letterSpacing;
             }
         }
         this.geometry.setAttribute("position", new Float32Array(positions), 3);
@@ -126,6 +142,7 @@ class MSDFText extends Mesh {
         return this;
     }
     setText(text) { this.text = String(text); return this.updateGeometry(); }
+    setShaper(shaper, options = {}) { this.shaper = shaper || null; if (options.direction) this.direction = options.direction; if (options.language) this.language = options.language; if (options.script) this.script = options.script; if (options.features) this.features = options.features; return this.updateGeometry(); }
     setColor(color) { this.material.uniforms.color.value.set(color); return this; }
     setOpacity(opacity) { this.material.uniforms.opacity.value = opacity; return this; }
 }
