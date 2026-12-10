@@ -918,3 +918,11 @@ export class BrowserPathTracingProvider {
   renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
   report(): any;
 }
+
+export class SpectralPathTracingProvider extends BrowserPathTracingProvider {
+  minimumWavelength: number; maximumWavelength: number; wavelengthSamples: number; wavelengths: Float32Array;
+  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any; minimumWavelength?: number; maximumWavelength?: number; wavelengthSamples?: number });
+  setScene(scene?: any): SpectralPathTracingProvider;
+  renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  report(): any;
+}
