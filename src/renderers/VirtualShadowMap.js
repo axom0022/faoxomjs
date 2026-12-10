@@ -149,8 +149,26 @@ class VirtualShadowMap {
         return new Vector3(-.5, -1, -.3).normalize();
     }
     configure(camera, light) {
-        var direction = this.resolveLightDirection(light), center = camera && camera.position ? camera.position.clone() : new Vector3, up = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
+        if (light && Array.isArray(light.shadowMatrices) && light.shadowMatrices.length) {
+            this.clipMatrices = light.shadowMatrices.slice(0, this.clipLevels).map(function(matrix) { return matrix.clone ? matrix.clone() : (new Matrix4).fromArray(matrix); });
+            while (this.clipMatrices.length < this.clipLevels) this.clipMatrices.push(this.clipMatrices[this.clipMatrices.length - 1].clone());
+            return this;
+        }
+        var direction = this.resolveLightDirection(light), type = String(light && light.type || "").toLowerCase(), perspective = type.indexOf("spot") >= 0 || light && light.shadowPerspective === true;
         this.clipMatrices.length = 0;
+        if (perspective) {
+            var position = light && light.position ? (light.position.clone ? light.position.clone() : new Vector3(light.position[0], light.position[1], light.position[2])) : new Vector3;
+            var target = light && light.target && light.target.position ? light.target.position : position.clone().add(direction);
+            var spotUp = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0), spotView = (new Matrix4).lookAt(position, target, spotUp).invert();
+            var fieldOfView = light && light.angle !== undefined ? Math.min(179, Math.max(1, light.angle * 360 / Math.PI)) : light && light.shadowFov || 90;
+            for (var spotLevel = 0; spotLevel < this.clipLevels; spotLevel++) {
+                var near = Math.max(.001, light && light.shadowNear || .05), far = Math.max(near + .001, Math.min(this.depthRange, (light && (light.distance || light.shadowFar)) || this.depthRange) * Math.pow(2, spotLevel));
+                var spotProjection = (new Matrix4).makePerspective(fieldOfView, 1, near, far);
+                this.clipMatrices.push((new Matrix4).multiplyMatrices(spotProjection, spotView));
+            }
+            return this;
+        }
+        var center = camera && camera.position ? camera.position.clone() : new Vector3, up = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
         for (var level = 0; level < this.clipLevels; level++) {
             var extent = this.baseExtent * Math.pow(2, level), eye = center.clone().addScaledVector(direction, -this.depthRange * .5);
             var view = (new Matrix4).lookAt(eye, center, up).invert();

@@ -184,3 +184,5 @@ export * from "./AdaptiveCinematicPipeline.js";
 export * from "./BrowserPathTracingProvider.js";
 
 export * from "./DirectionalRadianceCache.js";
+
+export * from "./VirtualShadowLightManager.js";

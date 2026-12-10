@@ -86,7 +86,8 @@ class AdaptiveCinematicPipeline {
       shadows.encodeFeedback(encoder, frame.depthView, frame.camera, frame.light, frame.viewport || frame);
       this.stats.shadowUpdates++;
     }
-    if (frame.consumeShadowFeedback && typeof shadows.readFeedback === "function") {
+    if (frame.consumeShadowFeedback && typeof shadows.processFeedback === "function") await shadows.processFeedback({ maxPages: frame.maxShadowPages });
+    else if (frame.consumeShadowFeedback && typeof shadows.readFeedback === "function") {
       const requests = await shadows.readFeedback(), pages = shadows.schedule(requests, frame.maxShadowPages);
       if (pages.length && typeof shadows.renderPages === "function") shadows.renderPages(pages);
     }

@@ -942,3 +942,18 @@ export class DirectionalRadianceCache {
   report(): any;
   dispose(): DirectionalRadianceCache;
 }
+
+export class VirtualShadowLightManager {
+  constructor(deviceOrRenderer?: any, options?: { mapFactory?: (light: any, view: any, options: any) => any; mapOptions?: any; maxPagesPerFrame?: number; maxLights?: number; areaSamples?: number });
+  register(id: string, light: any, options?: any): any;
+  unregister(id: string): boolean;
+  setEnabled(id: string, enabled?: boolean): VirtualShadowLightManager;
+  updateMovement(): VirtualShadowLightManager;
+  encodeFeedback(encoder: any, depthView: any, camera: any, options?: any): VirtualShadowLightManager;
+  processFeedback(options?: { maxPages?: number }): Promise<any[]>;
+  invalidate(bounds?: any, id?: string | null): number;
+  bindings(id: string): any[] | null;
+  report(): any;
+  dispose(): VirtualShadowLightManager;
+}
+export const POINT_DIRECTIONS: number[][];
