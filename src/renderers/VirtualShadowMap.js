@@ -88,10 +88,12 @@ class VirtualShadowMap {
         options = options || {};
         this.device = device && device.device ? device.device : device;
         if (!this.device) throw new Error("VirtualShadowMap requires a WebGPU device or renderer");
-        this.pageSize = Math.max(32, options.pageSize || 128);
+        this.pagePool = options.pagePool || null;
+        this.pageSize = this.pagePool ? this.pagePool.pageSize : Math.max(32, options.pageSize || 128);
+        if (this.pagePool && options.pageSize && options.pageSize !== this.pagePool.pageSize) throw new Error("VirtualShadowMap page size must match the shared page pool");
         this.pagesPerSide = Math.max(4, options.pagesPerSide || 64);
         this.clipLevels = Math.max(1, Math.min(8, options.clipLevels || 4));
-        this.physicalPages = Math.max(1, Math.min(options.physicalPages || 128, this.device.limits && this.device.limits.maxTextureArrayLayers || 256));
+        this.physicalPages = this.pagePool ? this.pagePool.physicalPages : Math.max(1, Math.min(options.physicalPages || 128, this.device.limits && this.device.limits.maxTextureArrayLayers || 256));
         this.baseExtent = options.baseExtent || 32;
         this.depthRange = options.depthRange || 512;
         this.maxPagesPerFrame = options.maxPagesPerFrame || 16;
@@ -126,11 +128,11 @@ class VirtualShadowMap {
     }
     createResources() {
         var device = this.device;
-        this.physicalTexture = device.createTexture({ size: [ this.pageSize, this.pageSize, this.physicalPages ], dimension: "2d", format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-        this.physicalView = this.physicalTexture.createView({ dimension: "2d-array" });
+        this.physicalTexture = this.pagePool ? this.pagePool.texture : device.createTexture({ size: [ this.pageSize, this.pageSize, this.physicalPages ], dimension: "2d", format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+        this.physicalView = this.pagePool ? this.pagePool.view : this.physicalTexture.createView({ dimension: "2d-array" });
         this.pageTableTexture = device.createTexture({ size: [ this.pagesPerSide, this.pagesPerSide, this.clipLevels ], dimension: "2d", format: "r32uint", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
         this.pageTableView = this.pageTableTexture.createView({ dimension: "2d-array" });
-        this.comparisonSampler = device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
+        this.comparisonSampler = this.pagePool ? this.pagePool.sampler : device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
         this.feedbackUniform = device.createBuffer({ size: 640, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         this.requestBuffer = device.createBuffer({ size: this.totalVirtualPages * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
         this.weightBuffer = device.createBuffer({ size: this.totalVirtualPages * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
@@ -218,15 +220,20 @@ class VirtualShadowMap {
     allocate(page) {
         var existing = this.resident.get(page.id);
         if (existing) { existing.lastUsed = this.frame; existing.weight = page.weight; this.stats.cacheHits++; return existing; }
-        var tile = this.freeTiles.length ? this.freeTiles.pop() : -1;
-        if (tile < 0) {
-            var candidates = Array.from(this.resident.values()).filter(function(entry) { return !entry.pinned; });
-            candidates.sort(function(a, b) { return a.lastUsed - b.lastUsed || a.weight - b.weight || a.id - b.id; });
-            if (!candidates.length) return null;
-            var victim = candidates[0]; tile = victim.tile; this.resident.delete(victim.id); this.tableData[victim.id] = 0; this.stats.evicted++;
+        var tile = -1;
+        if (this.pagePool) { var lease = this.pagePool.allocate(this, page); if (!lease) return null; tile = lease.tile; }
+        else {
+            tile = this.freeTiles.length ? this.freeTiles.pop() : -1;
+            if (tile < 0) {
+                var candidates = Array.from(this.resident.values()).filter(function(entry) { return !entry.pinned; });
+                candidates.sort(function(a, b) { return a.lastUsed - b.lastUsed || a.weight - b.weight || a.id - b.id; });
+                if (!candidates.length) return null;
+                var victim = candidates[0]; tile = victim.tile; this.resident.delete(victim.id); this.tableData[victim.id] = 0; this.stats.evicted++;
+            }
         }
         var entry = Object.assign({}, page, { tile: tile, lastUsed: this.frame, dirty: true, pinned: page.pinned === true }); this.resident.set(page.id, entry); this.tileOwners[tile] = page.id; this.tableData[page.id] = tile + 1; this.stats.allocated++; return entry;
     }
+    onPagePoolEvict(pageId, tile) { var entry = this.resident.get(pageId); if (!entry || entry.tile !== tile) return false; this.resident.delete(pageId); this.tableData[pageId] = 0; this.tileOwners[tile] = -1; this.stats.evicted++; this.flushPageTable(); return true; }
     schedule(requests, maxPages) {
         maxPages = maxPages === undefined ? this.maxPagesPerFrame : Math.max(0, maxPages); var pages = [];
         for (var index = 0; index < requests.length; index++) {
@@ -259,7 +266,7 @@ class VirtualShadowMap {
         });
         this.stats.dirtyPages += count; return count;
     }
-    pin(level, x, y, pinned) { var entry = this.resident.get(this.pageId(level, x, y)); if (!entry) return false; entry.pinned = pinned !== false; return true; }
+    pin(level, x, y, pinned) { var id = this.pageId(level, x, y), entry = this.resident.get(id); if (!entry) return false; entry.pinned = pinned !== false; if (this.pagePool) this.pagePool.pin(this, id, entry.pinned); return true; }
     flushPageTable() {
         var rowBytes = this.pagesPerSide * 4, padded = Math.ceil(rowBytes / 256) * 256;
         for (var level = 0; level < this.clipLevels; level++) {
@@ -304,7 +311,7 @@ class VirtualShadowMap {
         var count = Math.min(pages.length, this.pageUniforms.length), encoder = this.device.createCommandEncoder({ label: "virtual shadow page rendering" });
         for (var index = 0; index < count; index++) {
             var page = pages[index], projection = this.pageProjection(page), matrixData = new Float32Array(16); matrixData.set(projection.elements); this.device.queue.writeBuffer(this.pageUniforms[index], 0, matrixData);
-            var layerView = this.physicalTexture.createView({ dimension: "2d", baseArrayLayer: page.tile, arrayLayerCount: 1 });
+            var layerView = this.pagePool ? this.pagePool.layer(page.tile) : this.physicalTexture.createView({ dimension: "2d", baseArrayLayer: page.tile, arrayLayerCount: 1 });
             var pass = encoder.beginRenderPass({ label: "virtual shadow page", colorAttachments: [], depthStencilAttachment: { view: layerView, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
             if (this.casters.length) { pass.setPipeline(this.casterPipeline); pass.setBindGroup(0, this.pageBinds[index]); pass.setBindGroup(1, this.modelBind); for (var casterIndex = 0; casterIndex < this.casters.length; casterIndex++) { var record = this.uploadCaster(this.casters[casterIndex]); if (!record) continue; pass.setVertexBuffer(0, record.position); if (record.index) { pass.setIndexBuffer(record.index, "uint32"); pass.drawIndexed(record.count, 1, 0, 0, casterIndex); } else pass.draw(record.count, 1, 0, casterIndex); this.stats.casterDraws++; } }
             for (var fxomIndex = 0; fxomIndex < this.fxomCasters.length; fxomIndex++) {
@@ -329,13 +336,13 @@ class VirtualShadowMap {
         name = name || "virtualShadow";
         return `fn ${name}(world: vec3<f32>, bias: f32) -> f32 { for (var level = 0u; level < ${this.clipLevels}u; level++) { let h = shadowClip[level] * vec4<f32>(world, 1.0); let p = h.xyz / h.w; if (all(abs(p.xy) <= vec2<f32>(1.0))) { let uv = p.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5); let side = ${this.pagesPerSide}u; let page = min(vec2<u32>(uv * f32(side)), vec2<u32>(side - 1u)); let entry = textureLoad(shadowPageTable, vec2<i32>(page), i32(level), 0).r; if (entry != 0u) { let local = fract(uv * f32(side)); return textureSampleCompareLevel(shadowPhysical, shadowSampler, local, i32(entry - 1u), p.z * 0.5 + 0.5 - bias); } } } return 1.0; }`;
     }
-    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, residentPages: this.resident.size, freePages: this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
+    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, sharedPagePool: !!this.pagePool, residentPages: this.resident.size, freePages: this.pagePool ? this.pagePool.report().free : this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
     dispose() {
         for (var caster = 0; caster < this.casters.length; caster++) if (this.casters[caster].__vsm) { this.casters[caster].__vsm.position.destroy(); if (this.casters[caster].__vsm.index) this.casters[caster].__vsm.index.destroy(); this.casters[caster].__vsm = null; }
         for (var fxom = 0; fxom < this.fxomCasters.length; fxom++) { if (this.fxomCasters[fxom].__vsmInstances) this.fxomCasters[fxom].__vsmInstances.destroy(); this.fxomCasters[fxom].__vsmInstances = null; this.fxomCasters[fxom].__vsmBind = null; }
         this.casters.length = 0; this.fxomCasters.length = 0;
         var buffers = [ "feedbackUniform", "requestBuffer", "weightBuffer", "feedbackReadback", "modelBuffer" ]; for (var index = 0; index < buffers.length; index++) if (this[buffers[index]]) this[buffers[index]].destroy();
-        for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
+        for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.pagePool) this.pagePool.releaseOwner(this); else if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
         this.physicalTexture = this.pageTableTexture = this.feedbackPipeline = this.casterPipeline = this.fxomPipeline = null; this.resident.clear(); return this;
     }
 }

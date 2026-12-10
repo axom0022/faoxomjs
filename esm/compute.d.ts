@@ -957,3 +957,16 @@ export class VirtualShadowLightManager {
   dispose(): VirtualShadowLightManager;
 }
 export const POINT_DIRECTIONS: number[][];
+
+export class VirtualShadowPhysicalPagePool {
+  pageSize: number; physicalPages: number; texture: any; view: any; sampler: any;
+  constructor(deviceOrRenderer: any, options?: { pageSize?: number; physicalPages?: number });
+  allocate(owner: any, page: { id: number; weight?: number; pinned?: boolean }): any;
+  touch(owner: any, pageId: number, values?: { weight?: number; pinned?: boolean }): boolean;
+  release(owner: any, pageId: number): boolean;
+  releaseOwner(owner: any): number;
+  pin(owner: any, pageId: number, pinned?: boolean): boolean;
+  layer(tile: number): any;
+  report(): any;
+  dispose(): VirtualShadowPhysicalPagePool;
+}

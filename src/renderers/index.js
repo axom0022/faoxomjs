@@ -186,3 +186,5 @@ export * from "./BrowserPathTracingProvider.js";
 export * from "./DirectionalRadianceCache.js";
 
 export * from "./VirtualShadowLightManager.js";
+
+export * from "./VirtualShadowPhysicalPagePool.js";
