@@ -6,6 +6,8 @@ export * from "./ShaderChunk.js";
 
 export * from "./OutlineRenderer.js";
 
+export * from "./IBLShadowSystem.js";
+
 export * from "./RenderTarget.js";
 
 export * from "./WebGLRenderTarget.js";

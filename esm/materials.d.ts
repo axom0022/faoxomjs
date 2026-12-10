@@ -134,6 +134,55 @@ export class PhysicalMaterial extends StandardMaterial {
   constructor(parameters?: MaterialParameters);
 }
 
+export interface OpenPBRParameters extends MaterialParameters {
+  version?: "1.0";
+  openPBRVersion?: "1.0";
+  base_color?: Color | number | string | ArrayLike<number>;
+  base_weight?: number;
+  base_metalness?: number;
+  base_diffuse_roughness?: number;
+  specular_weight?: number;
+  specular_color?: Color | number | string | ArrayLike<number>;
+  specular_roughness?: number;
+  specular_ior?: number;
+  coat_weight?: number;
+  coat_color?: Color | number | string | ArrayLike<number>;
+  coat_roughness?: number;
+  coat_ior?: number;
+  coat_darkening?: number;
+  fuzz_weight?: number;
+  fuzz_color?: Color | number | string | ArrayLike<number>;
+  fuzz_roughness?: number;
+  transmission_weight?: number;
+  transmission_color?: Color | number | string | ArrayLike<number>;
+  transmission_depth?: number;
+  transmission_scatter?: Color | number | string | ArrayLike<number>;
+  transmission_scatter_anisotropy?: number;
+  subsurface_weight?: number;
+  subsurface_color?: Color | number | string | ArrayLike<number>;
+  subsurface_radius?: Vector3 | ArrayLike<number>;
+  subsurface_radius_scale?: number;
+  subsurface_scatter_anisotropy?: number;
+  thin_film_weight?: number;
+  thin_film_thickness?: number;
+  thin_film_ior?: number;
+  emission_color?: Color | number | string | ArrayLike<number>;
+  emission_luminance?: number;
+  textures?: Record<string, any>;
+  extras?: Record<string, any>;
+}
+export const OPENPBR_VERSION: "1.0";
+export class OpenPBRMaterial extends PhysicalMaterial {
+  isOpenPBRMaterial: true;
+  openPBRVersion: "1.0";
+  openPBRTextures: Record<string, any>;
+  openPBRExtras: Record<string, any>;
+  constructor(parameters?: OpenPBRParameters);
+  setOpenPBR(parameters?: OpenPBRParameters): this;
+  setOpenPBRTexture(channel: string, texture: any): this;
+  toOpenPBR(): Record<string, any>;
+}
+
 export class PhongMaterial extends Material {
   color: Color;
   specular: Color;

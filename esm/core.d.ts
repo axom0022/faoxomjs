@@ -387,6 +387,34 @@ export interface WebGLRendererParameters {
 export const ShaderChunk: Record<string, string>;
 export function resolveShaderIncludes(source: string, chunks?: Record<string, string>): string;
 
+export class IBLShadowProbe {
+  position: Vector3;
+  staticVisibility: Float32Array;
+  dynamicVisibility: Float32Array;
+  visibility: Float32Array;
+  version: number;
+  dirty: boolean;
+}
+export class IBLShadowSystem {
+  readonly directionCount: number;
+  maxDistance: number;
+  bias: number;
+  dynamicUpdateBudget: number;
+  softness: number;
+  probes: IBLShadowProbe[];
+  stats: { rays: number; staticBakes: number; dynamicUpdates: number };
+  constructor(options?: { directionCount?: number; maxDistance?: number; bias?: number; dynamicUpdateBudget?: number; softness?: number });
+  addProbe(position: Vector3): IBLShadowProbe;
+  removeProbe(probe: IBLShadowProbe): this;
+  setStaticOccluders(objects?: Object3D[]): this;
+  setDynamicOccluders(objects?: Object3D[]): this;
+  bakeStatic(): this;
+  updateDynamic(budget?: number): number;
+  sample(probe: IBLShadowProbe, normal: Vector3, options?: { strength?: number; minimum?: number }): number;
+  invalidateStatic(probe?: IBLShadowProbe | null): this;
+  dispose(): this;
+}
+
 export class OutlineRenderer {
   renderer: any;
   thresholdAngle: number;
