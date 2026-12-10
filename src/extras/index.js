@@ -244,3 +244,5 @@ export * from "./OriginHierarchy.js";
 export * from "./CompressedGeometryPage.js";
 
 export * from "./VirtualGeometrySystem.js";
+
+export * from "./WorldSimulation.js";
