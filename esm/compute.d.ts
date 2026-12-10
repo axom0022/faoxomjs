@@ -926,3 +926,19 @@ export class SpectralPathTracingProvider extends BrowserPathTracingProvider {
   renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
   report(): any;
 }
+
+export class DirectionalRadianceCache {
+  resolution: number; cascadeCount: number; center: number[];
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; temporalBlend?: number; propagationDecay?: number; leakThreshold?: number; maxRadiance?: number; barrierProvider?: (start: number[], end: number[], cascade: number, cache: DirectionalRadianceCache) => boolean; uploadProvider?: (payload: any[], cache: DirectionalRadianceCache) => any });
+  configure(center: any): DirectionalRadianceCache;
+  inject(sample: { position: any; direction?: any; normal?: any; radiance?: any; color?: any; weight?: number; distance?: number; cascade?: number }): boolean;
+  resolve(): DirectionalRadianceCache;
+  propagate(iterations?: number): DirectionalRadianceCache;
+  invalidate(bounds: { min: any; max: any; padding?: number }): number;
+  sample(position: any, normal?: any): number[];
+  upload(): any;
+  snapshot(): any;
+  restore(state: any): DirectionalRadianceCache;
+  report(): any;
+  dispose(): DirectionalRadianceCache;
+}

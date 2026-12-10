@@ -108,7 +108,14 @@ class AdaptiveCinematicPipeline {
     }
     const geometry = this.updateVirtualGeometry(frame), encoder = frame.encoder || this.device && this.device.createCommandEncoder ? this.device.createCommandEncoder({ label: `Faoxom ${plan.path} frame` }) : null;
     await this.updateVirtualShadows(frame, encoder);
-    if (this.radianceCache && frame.radiance !== false && encoder && typeof this.radianceCache.encode === "function") { if (frame.camera && frame.camera.position && typeof this.radianceCache.configure === "function") this.radianceCache.configure(frame.camera.position); this.radianceCache.encode(encoder); this.stats.radianceUpdates++; }
+    if (this.radianceCache && frame.radiance !== false) {
+      if (frame.camera && frame.camera.position && typeof this.radianceCache.configure === "function") this.radianceCache.configure(frame.camera.position);
+      if (frame.radianceInvalidation && typeof this.radianceCache.invalidate === "function") this.radianceCache.invalidate(frame.radianceInvalidation);
+      if (frame.radianceSamples && typeof this.radianceCache.inject === "function") for (const sample of frame.radianceSamples) this.radianceCache.inject(sample);
+      if (encoder && typeof this.radianceCache.encode === "function") this.radianceCache.encode(encoder);
+      else if (typeof this.radianceCache.resolve === "function") { this.radianceCache.resolve(); if (typeof this.radianceCache.propagate === "function") this.radianceCache.propagate(frame.radiancePropagation===undefined?1:frame.radiancePropagation); if (typeof this.radianceCache.upload === "function") this.radianceCache.upload(); }
+      this.stats.radianceUpdates++;
+    }
     const context = { ...frame, renderer: this.renderer, device: this.device, encoder, plan, prepared: this.active.prepared, geometry, virtualShadows: this.virtualShadows, radianceCache: this.radianceCache };
     let output;
     if (typeof this.active.adapter.encode === "function") output = await this.active.adapter.encode(context);
