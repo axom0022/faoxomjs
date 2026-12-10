@@ -10,7 +10,7 @@ Only version `1.0` is accepted. Unknown extension data can be preserved under `e
 
 `IBLShadowSystem` stores deterministic Fibonacci-sphere visibility samples per probe. Static occluders can be baked and dynamic occluders updated under a per-frame probe budget. Static and dynamic visibility use the conservative minimum, and cosine-weighted sampling returns a scalar environment-light visibility value for a surface normal.
 
-This CPU implementation works with objects that implement the FaoxomJS raycast contract. It is deterministic and backend-independent, but cost is proportional to probes × directions × raycast scene cost. It does not denoise, filter between probes, or upload visibility to renderer shaders automatically. Applications should use spatial acceleration and modest update budgets. GPU ray-query integration and physical-hardware performance evidence remain future work.
+This CPU implementation works with objects that implement the FaoxomJS raycast contract. `applyToMaterial()` writes cosine-weighted probe visibility to the physical shader's `iblShadowVisibility` uniform, where it attenuates environment illumination without suppressing direct lights. Cost is proportional to probes × directions × raycast scene cost. It does not yet denoise or interpolate between probes. Applications should use spatial acceleration and modest update budgets. GPU ray-query generation and physical-hardware performance evidence remain future work.
 
 ## CSS colors
 

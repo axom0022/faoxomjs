@@ -98,6 +98,11 @@ class IBLShadowSystem {
         const minimum = options.minimum === undefined ? 0 : Math.max(0, Math.min(1, options.minimum));
         return Math.max(minimum, 1 - (1 - visibility) * strength);
     }
+    applyToMaterial(probe, normal, material, options = {}) {
+        if (!material) throw new TypeError("applyToMaterial requires a material");
+        material.iblShadowVisibility = this.sample(probe, normal, options);
+        return material;
+    }
     invalidateStatic(probe = null) { if (probe) probe.dirty = true; else for (const item of this.probes) item.dirty = true; return this; }
     dispose() { this.probes.length = 0; this.staticOccluders.length = 0; this.dynamicOccluders.length = 0; return this; }
 }

@@ -1,4 +1,4 @@
-import { WebGPURenderer, Camera, Scene } from "./core.js";
+import { WebGPURenderer, Camera, Scene, ParticleFlowMap } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
 export class FrameProfiler {
@@ -113,12 +113,17 @@ export class GPUWorldClipmap {
 }
 
 export class GPUParticleComputeSystem {
-  device: any;
-  particleCount: number;
-  particleBuffer: any;
-  computePass: GPUComputePass;
-  constructor(renderer: WebGPURenderer, particleCount?: number);
-  update(dt: number): void;
+  device: any; maxParticles: number; particleCount: number; particleBuffer: any; paramsBuffer: any; pipeline: any; bindGroup: any; computeShader: string;
+  flowMap: ParticleFlowMap | null; flowMode: "acceleration" | "velocity" | "blend"; flowTexture: any; flowParamsBuffer: any;
+  constructor(device: any, maxParticles?: number);
+  setFlowMap(flowMap: ParticleFlowMap | null, options?: { mode?: "acceleration" | "velocity" | "blend" }): this;
+  init(): this;
+  seed(count?: number, particles?: any[]): this;
+  update(dt: number, options?: { gravity?: number; respawnLife?: number }): this;
+  readParticles(): Promise<ArrayBuffer>;
+  getPositions(): Promise<Float32Array>;
+  applyToAttribute(attribute: any): Promise<any>;
+  dispose(): this;
 }
 
 export class GPUDrivenPipeline {

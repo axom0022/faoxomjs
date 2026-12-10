@@ -425,6 +425,7 @@ export class IBLShadowSystem {
   bakeStatic(): this;
   updateDynamic(budget?: number): number;
   sample(probe: IBLShadowProbe, normal: Vector3, options?: { strength?: number; minimum?: number }): number;
+  applyToMaterial(probe: IBLShadowProbe, normal: Vector3, material: any, options?: { strength?: number; minimum?: number }): any;
   invalidateStatic(probe?: IBLShadowProbe | null): this;
   dispose(): this;
 }

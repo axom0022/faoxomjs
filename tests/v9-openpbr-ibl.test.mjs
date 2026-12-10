@@ -50,6 +50,8 @@ assert.equal(system.sample(probe, new Vector3(0, 1, 0)), 1);
 system.setDynamicOccluders([blocker]);
 assert.equal(system.updateDynamic(), 1);
 assert.equal(system.sample(probe, new Vector3(1, 0, 0), { minimum: .1 }), .1);
+system.applyToMaterial(probe, new Vector3(1, 0, 0), material, { minimum: .2 });
+assert.equal(material.iblShadowVisibility, .2);
 system.dispose();
 assert.equal(system.probes.length, 0);
 

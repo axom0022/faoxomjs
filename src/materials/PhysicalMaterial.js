@@ -14,6 +14,9 @@ class PhysicalMaterial extends StandardMaterial {
         this.sheenColor = new Color(16777215);
         this.sheenRoughness = .5;
         this.transmission = 0;
+        this.diffuseTransmission = 0;
+        this.diffuseTransmissionColor = new Color(16777215);
+        this.diffuseTransmissionMap = null;
         this.thickness = 0;
         this.attenuationColor = new Color(16777215);
         this.attenuationDistance = Infinity;
@@ -29,12 +32,28 @@ class PhysicalMaterial extends StandardMaterial {
         this.subsurfaceRadius = new Vector3(1, .2, .1);
         this.retroreflectivity = 0;
         this.roughDiffuse = 0;
+        this.iblShadowVisibility = 1;
         if (zansa) {
             for (var zansb in zansa) {
                 var zansc = this[zansb], zansd = zansa[zansb];
                 if (zansc instanceof Color && typeof zansd !== "undefined" && zansd !== null) zansc.set(zansd); else this[zansb] = zansd;
             }
         }
+    }
+    clone() {
+        var zansa = super.clone();
+        zansa.diffuseTransmission = this.diffuseTransmission;
+        zansa.diffuseTransmissionColor.copy(this.diffuseTransmissionColor);
+        zansa.diffuseTransmissionMap = this.diffuseTransmissionMap;
+        zansa.iblShadowVisibility = this.iblShadowVisibility;
+        return zansa;
+    }
+    evalDiffuseTransmission(zansa, zansb, zansc) {
+        if (!zansa || !zansb) return 0;
+        var zansd = Math.max(0, -zansa.clone().normalize().dot(zansb.clone().normalize()));
+        var zanse = Math.max(0, zansc === undefined ? this.thickness : zansc);
+        var zansf = this.attenuationDistance > 0 && isFinite(this.attenuationDistance) ? Math.exp(-zanse / this.attenuationDistance) : 1;
+        return Math.max(0, Math.min(1, this.diffuseTransmission)) * zansd * zansf / Math.PI;
     }
     evalRetroReflect(zansa, zansb, zansc, zansd) {
         if (!zansa || !zansb || !zansc) return 0;

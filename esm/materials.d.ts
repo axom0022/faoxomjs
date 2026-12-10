@@ -116,6 +116,10 @@ export class PhysicalMaterial extends StandardMaterial {
   sheenColor: Color;
   transmission: number;
   transmissionMap: any;
+  diffuseTransmission: number;
+  diffuseTransmissionColor: Color;
+  diffuseTransmissionMap: any;
+  iblShadowVisibility: number;
   thickness: number;
   thicknessMap: any;
   attenuationDistance: number;
@@ -132,6 +136,7 @@ export class PhysicalMaterial extends StandardMaterial {
   subsurfaceColor: Color;
   isMeshPhysicalMaterial: boolean;
   constructor(parameters?: MaterialParameters);
+  evalDiffuseTransmission(normal: Vector3, lightDirection: Vector3, thickness?: number): number;
 }
 
 export interface OpenPBRParameters extends MaterialParameters {
