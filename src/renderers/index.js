@@ -176,3 +176,5 @@ export * from "./RayQueryLightingBridge.js";
 export * from "./AdvancedLightingQualityController.js";
 
 export * from "./AdvancedLightingFrameGraph.js";
+
+export * from "./AutonomousRendering.js";

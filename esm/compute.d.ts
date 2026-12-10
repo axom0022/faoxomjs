@@ -837,3 +837,62 @@ export class CausalFrameGraph extends FrameGraph {
   decisionLog(clear?: boolean): any[];
   report(): any;
 }
+
+export type RenderPathName = "forward" | "forwardPlus" | "deferred" | "visibility" | "hybrid" | string;
+export class AutomaticRenderPathCompiler {
+  constructor(options?: { paths?: Record<string, any>; preferred?: RenderPathName; memoryBudgetMB?: number; hysteresis?: number });
+  compile(scene?: any, capabilities?: { backend?: string; features?: string[] | Set<string>; memoryBudgetMB?: number; maxColorAttachments?: number }, goals?: any): Readonly<{ key: string; path: RenderPathName; score: number; memoryMB: number; profile: any; backend: string; candidates: any[]; features: any; reason: string }>;
+  invalidate(): AutomaticRenderPathCompiler;
+  report(): any;
+}
+export class AutomaticMaterialDistiller {
+  constructor(options?: { maxTextures?: number; errorThreshold?: number });
+  addStrategy(strategy: { match(material: any, context: any): boolean; distill(material: any, context: any, result: any): any }): AutomaticMaterialDistiller;
+  distill(material?: any, context?: any): Readonly<any>;
+  invalidate(material?: any): AutomaticMaterialDistiller;
+  report(): any;
+}
+export class ShaderHotSwapManager {
+  constructor(options?: { retireFrames?: number });
+  register(name: string, current: any, compile: (source: any, metadata: any) => any | Promise<any>, dispose?: (value: any) => void): ShaderHotSwapManager;
+  request(name: string, source: any, metadata?: any): Promise<{ ok: boolean; pending?: boolean; superseded?: boolean; error?: any; version: number }>;
+  beginFrame(): ShaderHotSwapManager;
+  current(name: string): any;
+  report(): any;
+  dispose(): ShaderHotSwapManager;
+}
+export class SpectralRenderingMode {
+  minimum: number; maximum: number; samples: number; wavelengths: Float32Array;
+  constructor(options?: { minimum?: number; maximum?: number; samples?: number });
+  rgbToSpectrum(rgb: number[] | { r: number; g: number; b: number }): Float32Array;
+  blackbody(kelvin: number): Float32Array;
+  multiply(a: ArrayLike<number>, b: ArrayLike<number>): Float32Array;
+  spectrumToXYZ(spectrum: ArrayLike<number>): { x: number; y: number; z: number };
+  spectrumToRGB(spectrum: ArrayLike<number>): { r: number; g: number; b: number };
+  report(): any;
+}
+export class DifferentiableRenderer {
+  constructor(provider: { render(parameters: any, context?: any): any | Promise<any>; loss?(image: any, target: any, context?: any): number | Promise<number>; gradient?(parameters: any, target: any, context?: any): any | Promise<any> }, options?: { epsilon?: number; method?: "central" | "forward" });
+  loss(parameters: any, target: ArrayLike<number>, context?: any): Promise<number>;
+  gradient(parameters: Record<string, number>, target: ArrayLike<number>, context?: any): Promise<Record<string, number>>;
+  optimize(initial: Record<string, number>, target: ArrayLike<number>, options?: any): Promise<{ parameters: Record<string, number>; history: any[]; loss: number }>;
+  report(): any;
+}
+export class BrowserPathTracedPhotoMode {
+  constructor(provider: { renderSample(scene: any, camera: any, options: any): ArrayLike<number> | Promise<ArrayLike<number>>; reset?(): void }, options?: { maxSamples?: number; timeBudgetMs?: number });
+  start(scene: any, camera: any, options?: any): BrowserPathTracedPhotoMode;
+  reset(signature?: any): BrowserPathTracedPhotoMode;
+  step(options?: any): Promise<BrowserPathTracedPhotoMode>;
+  invalidate(signature: any): BrowserPathTracedPhotoMode;
+  cancel(): BrowserPathTracedPhotoMode;
+  result(): Float32Array | null;
+  report(): any;
+}
+export class SmartQualityGovernor {
+  constructor(options?: { targetFrameMs?: number; targetFps?: number; alpha?: number; degradeFrames?: number; upgradeFrames?: number });
+  register(name: string, target: any, levels: any[], apply?: (target: any, level: any, reason: string, governor: SmartQualityGovernor) => void): SmartQualityGovernor;
+  sample(metrics?: { frameMs?: number; gpuMs?: number; memoryPressure?: number }): SmartQualityGovernor;
+  adjust(direction: number, reason: string): SmartQualityGovernor;
+  set(name: string, index: number, reason?: string): SmartQualityGovernor;
+  report(): any;
+}
