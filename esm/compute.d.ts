@@ -896,3 +896,14 @@ export class SmartQualityGovernor {
   set(name: string, index: number, reason?: string): SmartQualityGovernor;
   report(): any;
 }
+
+export class AdaptiveCinematicPipeline {
+  constructor(renderer?: any, options?: { device?: any; compiler?: AutomaticRenderPathCompiler; quality?: SmartQualityGovernor; hotSwap?: ShaderHotSwapManager; flightRecorder?: any; virtualGeometry?: any; virtualShadows?: any; radianceCache?: any; photoMode?: BrowserPathTracedPhotoMode; paths?: Record<string, any>; retireFrames?: number; compilerOptions?: any; qualityOptions?: any; hotSwapOptions?: any });
+  registerPath(name: string, adapter: { prepare?(plan: any, context: any): any | Promise<any>; encode?(context: any): any | Promise<any>; render?(context: any): any | Promise<any>; release?(prepared: any, plan: any, pipeline: AdaptiveCinematicPipeline): void }): AdaptiveCinematicPipeline;
+  unregisterPath(name: string): boolean;
+  configure(scene?: any, capabilities?: any, goals?: any): Promise<any>;
+  beginFrame(): any;
+  render(frame?: any): Promise<any>;
+  report(): any;
+  dispose(): AdaptiveCinematicPipeline;
+}
