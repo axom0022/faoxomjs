@@ -43,6 +43,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | Diffuse transmission | PhysicalMaterial transmission properties exist | Distinguish diffuse/specular transmission, thickness/attenuation correctness and visual tests | Implemented foundation; incomplete |
 | Full physics | CPU rigid bodies, contacts, constraints, CCD, sleeping, queries and provider adapter | Added bidirectional group/mask filtering, sensors, filtered raycasts, rollback snapshot tests and explicit determinism/CCD limits | Built-in contract implemented; exact convex CCD and cross-runtime bitwise determinism remain limited |
 | WebGPU compute shaders | WebGPUCompute exists | Pipeline/bind group lifecycle, validation, readback, dispatch limits, loss recovery and browser tests | Implemented; uncertified |
+| Competitive performance | Runtime budgets, culling, batching, caches and GPU-driven paths exist | Feature-preserving fast paths plus reproducible same-process Three.js/Babylon.js comparisons and regression gates | CPU transform/creation suite implemented; current sandbox aggregate lead exceeds 1.25× against both; GPU/hardware superiority remains uncertified |
 
 ## Milestone order
 
