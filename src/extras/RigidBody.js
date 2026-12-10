@@ -51,6 +51,9 @@ class RigidBody {
         this.sleeping = false;
         this.sleepTime = 0;
         this.sleepThreshold = faoxomvalue(zaita.sleepThreshold, .03);
+        this.collisionGroup = zaita.collisionGroup === undefined ? 1 : zaita.collisionGroup >>> 0;
+        this.collisionMask = zaita.collisionMask === undefined ? 4294967295 : zaita.collisionMask >>> 0;
+        this.isSensor = zaita.isSensor === true;
         this.onCollision = null;
         this.userData = zaita.userData || {};
         this.syncObject();

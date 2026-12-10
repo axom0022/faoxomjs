@@ -41,7 +41,7 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | Havok character controller | Local controller plus optional injected-provider adapter | Async initialization, bounded fixed steps, movement/jump/object sync, teleport and lifecycle contract tests; licensed runtime/hardware validation remains external | Partial: bridge facade and deterministic contract tests implemented |
 | Geometric booleans | CSG exists | Coplanar/degenerate robustness, attributes/groups/materials, tolerance and fuzz tests | Implemented; uncertified |
 | Diffuse transmission | PhysicalMaterial transmission properties exist | Distinguish diffuse/specular transmission, thickness/attenuation correctness and visual tests | Implemented foundation; incomplete |
-| Full physics | Engine-local collision/rigid bodies/controller exist | Capability definition, constraints, CCD, sleeping, filtering, queries, determinism, serialization and optional provider adapters | Implemented foundation; incomplete |
+| Full physics | CPU rigid bodies, contacts, constraints, CCD, sleeping, queries and provider adapter | Added bidirectional group/mask filtering, sensors, filtered raycasts, rollback snapshot tests and explicit determinism/CCD limits | Built-in contract implemented; exact convex CCD and cross-runtime bitwise determinism remain limited |
 | WebGPU compute shaders | WebGPUCompute exists | Pipeline/bind group lifecycle, validation, readback, dispatch limits, loss recovery and browser tests | Implemented; uncertified |
 
 ## Milestone order
