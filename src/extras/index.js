@@ -248,3 +248,5 @@ export * from "./VirtualGeometrySystem.js";
 export * from "./WorldSimulation.js";
 
 export * from "./NetworkedWorld.js";
+
+export * from "./RuntimeDelivery.js";
