@@ -1069,7 +1069,7 @@ export const webgpuSpectralPathTracingWGSL: string;
 export function buildLinearBVH(triangles: any[], leafSize?: number): { triangles: any[]; nodes: any[] };
 export class WebGPUSpectralPathTracingProvider {
   readonly device: any; width: number; height: number; maxBounces: number;
-  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number });
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number; textureSize?: number });
   resize(width: number, height: number): WebGPUSpectralPathTracingProvider;
   setScene(scene?: { materials?: any[]; spheres?: any[]; triangles?: any[]; environment?: any }): WebGPUSpectralPathTracingProvider;
   setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number }): WebGPUSpectralPathTracingProvider;

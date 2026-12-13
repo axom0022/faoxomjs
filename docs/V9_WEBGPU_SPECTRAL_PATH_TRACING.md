@@ -16,11 +16,14 @@ Each invocation launches one path per pixel with deterministic hashed sampling. 
 - next-event light sampling with shadow rays;
 - power-heuristic MIS between light and BSDF sampling;
 - environment lighting;
+- sRGB base-color texture arrays with filtered, repeating UV sampling;
+- triangle barycentric UV interpolation and spherical UV generation;
+- deterministic CPU resampling for mixed texture dimensions;
 - Russian-roulette termination;
 - analytic RGB-to-spectrum basis evaluation;
 - CIE-style observer evaluation and XYZ-to-linear-RGB reconstruction.
 
-Materials, spheres, triangles, BVH nodes, and emissive area-light records are packed into storage buffers. Camera and scene counts use a uniform buffer. Results are written to an `rgba32float` storage buffer that can remain on the GPU through `bindings()` or be copied to a map-readable buffer by `renderSample()` for compatibility with the progressive photo-mode interface.
+Materials, spheres, triangles, BVH nodes, and emissive area-light records are packed into storage buffers. Material base-color maps are deduplicated, bounded by `textureSize`, resampled into a common `rgba8unorm-srgb` 2D-array layout, uploaded with 256-byte row alignment, and sampled with linear repeat filtering. Camera and scene counts use a uniform buffer. Results are written to an `rgba32float` storage buffer that can remain on the GPU through `bindings()` or be copied to a map-readable buffer by `renderSample()` for compatibility with the progressive photo-mode interface.
 
 The provider handles resize-driven resource replacement, deterministic sample indices, explicit command encoding, direct submission/readback, diagnostics, and resource disposal.
 
