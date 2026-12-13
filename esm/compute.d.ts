@@ -1054,3 +1054,13 @@ export class VirtualShadowTransmittanceAtlas {
   report(): any;
   dispose(): VirtualShadowTransmittanceAtlas;
 }
+
+export function hashWords(words: ArrayLike<number>, seed?: number): number;
+export class VirtualGeometryStressCertification {
+  constructor(options?: { gridSize?: number; tileSize?: number; trianglesPerTile?: number; levels?: number; width?: number; height?: number; pixelError?: number; drawBudget?: number; triangleBudget?: number; memoryBudget?: number; loadsPerFrame?: number; pageBytes?: number; fov?: number });
+  reset(): VirtualGeometryStressCertification;
+  step(camera: { position: number[]; target?: number[] }): any;
+  camera(frame: number, total: number): { position: number[]; target: number[] };
+  run(options?: { reset?: boolean; frames?: number; minimumCoverage?: number; cameraProvider?: (frame: number, total: number, certification: VirtualGeometryStressCertification) => any }): { passed: boolean; violations: string[]; visualHash: number; frames: any[]; report: any; certification: string };
+  report(): any;
+}
