@@ -6,7 +6,7 @@
 
 Each invocation launches one path per pixel with deterministic hashed sampling. The WGSL kernel supports:
 
-- sphere and triangle intersections;
+- sphere intersections and packed median-split triangle BVH traversal;
 - diffuse cosine sampling;
 - rough metallic reflection;
 - dielectric reflection and refraction;
@@ -23,7 +23,7 @@ The provider handles resize-driven resource replacement, deterministic sample in
 
 ## Acceleration boundary
 
-The GPU backend parallelizes path transport across pixels. Its bundled kernel currently performs bounded linear sphere and triangle traversal; large triangle worlds should supply virtual-geometry/ray-provider acceleration rather than treating this fallback kernel as a hardware ray-query implementation. Browser WebGPU still has no standardized hardware ray-query API.
+The GPU backend parallelizes path transport across pixels. Triangles are reordered into a median-split BVH with packed bounds, leaf ranges, and a bounded 64-entry WGSL traversal stack; spheres remain a compact linear list. Very large or rapidly changing worlds should still supply virtual-geometry/ray-provider acceleration rather than treating this fallback kernel as a hardware ray-query implementation. Browser WebGPU still has no standardized hardware ray-query API.
 
 ## Certification boundary
 

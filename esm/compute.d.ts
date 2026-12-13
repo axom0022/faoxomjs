@@ -1066,6 +1066,7 @@ export class VirtualGeometryStressCertification {
 }
 
 export const webgpuSpectralPathTracingWGSL: string;
+export function buildLinearBVH(triangles: any[], leafSize?: number): { triangles: any[]; nodes: any[] };
 export class WebGPUSpectralPathTracingProvider {
   readonly device: any; width: number; height: number; maxBounces: number;
   constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number });
