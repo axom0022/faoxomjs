@@ -1105,3 +1105,17 @@ export class GPUJacobianGradientReducer {
   report(): any;
   dispose(): void;
 }
+
+export class VirtualGeometryPathTracingAdapter {
+  constructor(deviceOrRenderer: any, source: { snapshot(options?: any): any | Promise<any>; requestPages?(page: any, context?: any): any | Promise<any> }, options?: { providerOptions?: any; providerFactory?: (device: any, options: any) => any; retireFrames?: number });
+  capture(options?: any): Promise<any>;
+  prepare(options?: { camera?: any; waitForPages?: boolean; providerOptions?: any }): Promise<{ mode: "refit" | "rebuild"; key: string } | null>;
+  commit(): any;
+  update(options?: any): Promise<any>;
+  provider(): any;
+  encode(encoder: any, options?: any): any;
+  renderSample(scene: any, camera: any, options?: any): Promise<Float32Array>;
+  bindings(): any;
+  report(): any;
+  dispose(): void;
+}

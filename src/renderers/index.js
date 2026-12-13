@@ -204,3 +204,5 @@ export * from "./VirtualGeometryStressCertification.js";
 export * from "./WebGPUSpectralPathTracingProvider.js";
 
 export * from "./AnalyticDifferentiableRendering.js";
+
+export * from "./VirtualGeometryPathTracingAdapter.js";
