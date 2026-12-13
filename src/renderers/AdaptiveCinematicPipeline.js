@@ -13,6 +13,7 @@ class AdaptiveCinematicPipeline {
     this.virtualGeometry = options.virtualGeometry || null;
     this.virtualShadows = options.virtualShadows || null;
     this.radianceCache = options.radianceCache || null;
+    this.glossyRadianceCache = options.glossyRadianceCache || null;
     this.photoMode = options.photoMode || null;
     this.paths = new Map;
     this.active = null;
@@ -22,7 +23,7 @@ class AdaptiveCinematicPipeline {
     this.frame = 0;
     this.retireFrames = Math.max(1, options.retireFrames || 3);
     this.disposed = false;
-    this.stats = { configurations: 0, prepared: 0, committed: 0, superseded: 0, failed: 0, frames: 0, submissions: 0, geometryUpdates: 0, shadowUpdates: 0, radianceUpdates: 0, pathFrames: 0, photoFrames: 0 };
+    this.stats = { configurations: 0, prepared: 0, committed: 0, superseded: 0, failed: 0, frames: 0, submissions: 0, geometryUpdates: 0, shadowUpdates: 0, radianceUpdates: 0, glossyRadianceUpdates: 0, pathFrames: 0, photoFrames: 0 };
     for (const [name, adapter] of Object.entries(options.paths || {})) this.registerPath(name, adapter);
   }
   assertAlive() { if (this.disposed) throw new Error("AdaptiveCinematicPipeline has been disposed"); }
@@ -119,7 +120,16 @@ class AdaptiveCinematicPipeline {
       else if (typeof this.radianceCache.resolve === "function") { this.radianceCache.resolve(); if (typeof this.radianceCache.propagate === "function") this.radianceCache.propagate(frame.radiancePropagation===undefined?1:frame.radiancePropagation); if (typeof this.radianceCache.upload === "function") this.radianceCache.upload(); }
       this.stats.radianceUpdates++;
     }
-    const context = { ...frame, renderer: this.renderer, device: this.device, encoder, plan, prepared: this.active.prepared, geometry, virtualShadows: this.virtualShadows, radianceCache: this.radianceCache };
+    if (this.glossyRadianceCache && frame.glossyRadiance !== false) {
+      const glossy = this.glossyRadianceCache;
+      if (frame.camera && frame.camera.position && typeof glossy.configure === "function") glossy.configure(frame.camera.position);
+      if (frame.radianceInvalidation && typeof glossy.invalidate === "function") glossy.invalidate(frame.radianceInvalidation);
+      if (frame.glossyRadianceSamples && typeof glossy.inject === "function") for (const sample of frame.glossyRadianceSamples) glossy.inject(sample);
+      if (frame.glossyRadianceRayProvider && typeof glossy.updateFromRays === "function") await glossy.updateFromRays(frame.glossyRadianceRayProvider, frame.glossyRadianceRayOptions || {});
+      else if (typeof glossy.upload === "function") glossy.upload();
+      this.stats.glossyRadianceUpdates++;
+    }
+    const context = { ...frame, renderer: this.renderer, device: this.device, encoder, plan, prepared: this.active.prepared, geometry, virtualShadows: this.virtualShadows, radianceCache: this.radianceCache, glossyRadianceCache: this.glossyRadianceCache };
     let output;
     if (typeof this.active.adapter.encode === "function") output = await this.active.adapter.encode(context);
     else output = await this.active.adapter.render(context);
@@ -136,7 +146,7 @@ class AdaptiveCinematicPipeline {
     if (output && output.diagnostics) this.flightRecorder.event("render-path-diagnostics", output.diagnostics);
   }
   report() {
-    return { frame: this.frame, active: this.active ? { name: this.active.name, plan: this.active.plan, generation: this.active.generation } : null, pending: this.pending ? { name: this.pending.name, state: this.pending.state, generation: this.pending.generation } : null, retired: this.retired.length, compiler: this.compiler.report(), quality: this.quality.report(), hotSwap: this.hotSwap.report(), virtualGeometry: this.virtualGeometry && this.virtualGeometry.report ? this.virtualGeometry.report() : null, virtualShadows: this.virtualShadows && this.virtualShadows.report ? this.virtualShadows.report() : null, radianceCache: this.radianceCache && this.radianceCache.report ? this.radianceCache.report() : null, photoMode: this.photoMode && this.photoMode.report ? this.photoMode.report() : null, stats: { ...this.stats } };
+    return { frame: this.frame, active: this.active ? { name: this.active.name, plan: this.active.plan, generation: this.active.generation } : null, pending: this.pending ? { name: this.pending.name, state: this.pending.state, generation: this.pending.generation } : null, retired: this.retired.length, compiler: this.compiler.report(), quality: this.quality.report(), hotSwap: this.hotSwap.report(), virtualGeometry: this.virtualGeometry && this.virtualGeometry.report ? this.virtualGeometry.report() : null, virtualShadows: this.virtualShadows && this.virtualShadows.report ? this.virtualShadows.report() : null, radianceCache: this.radianceCache && this.radianceCache.report ? this.radianceCache.report() : null, glossyRadianceCache: this.glossyRadianceCache && this.glossyRadianceCache.report ? this.glossyRadianceCache.report() : null, photoMode: this.photoMode && this.photoMode.report ? this.photoMode.report() : null, stats: { ...this.stats } };
   }
   dispose() {
     if (this.disposed) return this; this.disposed = true; this.generation++;

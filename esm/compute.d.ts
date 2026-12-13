@@ -900,7 +900,7 @@ export class SmartQualityGovernor {
 }
 
 export class AdaptiveCinematicPipeline {
-  constructor(renderer?: any, options?: { device?: any; compiler?: AutomaticRenderPathCompiler; quality?: SmartQualityGovernor; hotSwap?: ShaderHotSwapManager; flightRecorder?: any; virtualGeometry?: any; virtualShadows?: any; radianceCache?: any; photoMode?: BrowserPathTracedPhotoMode; paths?: Record<string, any>; retireFrames?: number; compilerOptions?: any; qualityOptions?: any; hotSwapOptions?: any });
+  constructor(renderer?: any, options?: { device?: any; compiler?: AutomaticRenderPathCompiler; quality?: SmartQualityGovernor; hotSwap?: ShaderHotSwapManager; flightRecorder?: any; virtualGeometry?: any; virtualShadows?: any; radianceCache?: any; glossyRadianceCache?: any; photoMode?: BrowserPathTracedPhotoMode; paths?: Record<string, any>; retireFrames?: number; compilerOptions?: any; qualityOptions?: any; hotSwapOptions?: any });
   registerPath(name: string, adapter: { prepare?(plan: any, context: any): any | Promise<any>; encode?(context: any): any | Promise<any>; render?(context: any): any | Promise<any>; release?(prepared: any, plan: any, pipeline: AdaptiveCinematicPipeline): void }): AdaptiveCinematicPipeline;
   unregisterPath(name: string): boolean;
   configure(scene?: any, capabilities?: any, goals?: any): Promise<any>;
@@ -1015,3 +1015,25 @@ export class GPUDirectionalRadianceCache {
   dispose(): GPUDirectionalRadianceCache;
 }
 export const gpuDirectionalRadiancePropagationWGSL: string;
+
+export const glossyRadianceEvaluationWGSL: string;
+export class GlossyDirectionalRadianceCache {
+  readonly resolution: number; readonly cascadeCount: number; readonly lobeCount: number; readonly cascades: any[];
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
+  configure(center: any): GlossyDirectionalRadianceCache;
+  position(cascade: number, x: number, y: number, z: number): number[];
+  inject(sample: { position: any; direction: any; radiance?: any; color?: any; cascade?: number; weight?: number; sharpness?: number; distance?: number; mergeThreshold?: number }): boolean;
+  sample(position: any, reflectionDirection: any, roughness?: number): number[];
+  updateFromRays(provider: any, options?: any): Promise<any[]>;
+  invalidate(bounds: { min: any; max: any }): number;
+  upload(): any;
+  snapshot(): any;
+  restore(state: any): GlossyDirectionalRadianceCache;
+  report(): any;
+  dispose(): GlossyDirectionalRadianceCache;
+}
+export class GlossyProbeRayGenerator {
+  constructor(options?: { raysPerProbe?: number; maxDistance?: number; seed?: number });
+  generate(cache: GlossyDirectionalRadianceCache, provider: any, options?: { probeStride?: number; cascades?: number[]; maxDistance?: number; environment?: (direction: number[]) => any; environmentColor?: number[]; sharpness?: number }): Promise<any[]>;
+  report(): any;
+}

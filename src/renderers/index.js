@@ -194,3 +194,5 @@ export * from "./VirtualShadowAlphaCasterPipeline.js";
 export * from "./PointVirtualShadowSeamFilter.js";
 
 export * from "./GPUDirectionalRadianceCache.js";
+
+export * from "./GlossyDirectionalRadianceCache.js";
