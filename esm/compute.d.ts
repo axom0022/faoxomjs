@@ -955,6 +955,7 @@ export class VirtualShadowLightManager {
   processFeedback(options?: { maxPages?: number }): Promise<any[]>;
   invalidate(bounds?: any, id?: string | null): number;
   bindings(id: string): any[] | null;
+  pointViews(id: string): any[] | null;
   report(): any;
   dispose(): VirtualShadowLightManager;
 }
@@ -983,3 +984,13 @@ export class VirtualShadowAlphaCasterPipeline {
 }
 export function alphaCoverage(alpha: number, opacity?: number, threshold?: number, stochastic?: boolean, x?: number, y?: number, seed?: number): boolean;
 export const virtualShadowAlphaCasterWGSL: string;
+
+export class PointVirtualShadowSeamFilter {
+  constructor(options?: { seamWidth?: number; bias?: number; group?: number; firstBinding?: number });
+  faceWeights(direction: any, seamWidth?: number): number[];
+  sampleCPU(worldPosition: any, lightPosition: any, samplers: Array<(position: any, face: number) => number>, seamWidth?: number): number;
+  bindings(views: any[]): { pageTables: any[]; physicalPages: any; sampler: any; clipMatrices: any[]; pagesPerSide: number };
+  sampleWGSL(name?: string): string;
+  uniformData(position: any, matrices: any[], pagesPerSide: number, seamWidth?: number): ArrayBuffer;
+  report(): any;
+}

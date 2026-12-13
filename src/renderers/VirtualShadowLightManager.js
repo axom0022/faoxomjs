@@ -19,6 +19,7 @@ class VirtualShadowLightManager {
   count(map){let count=0;for(const values of map.values())count+=values.length;return count;}
   invalidate(bounds,id=null){let count=0;for(const record of this.lights.values()){if(id!==null&&record.id!==String(id))continue;for(const view of record.views)if(view.map.invalidate)count+=view.map.invalidate(bounds)||0;}this.stats.invalidations++;return count;}
   bindings(id){const record=this.lights.get(String(id));if(!record)return null;return record.views.map(view=>view.map.bindings?view.map.bindings():null);}
+  pointViews(id){const record=this.lights.get(String(id));if(!record)return null;if(!record.type.includes("point")||record.views.length!==6)throw new Error(`Virtual shadow light is not a six-face point light: ${id}`);return record.views.slice();}
   report(){return{frame:this.frame,maxPagesPerFrame:this.maxPagesPerFrame,lights:[...this.lights.values()].map(record=>({id:record.id,type:record.type,enabled:record.enabled,priority:record.priority,views:record.views.length,reports:record.views.map(view=>view.map.report?view.map.report():null)})),stats:{...this.stats},limitations:{areaLights:"Area-light shadows use configurable sampled perspective views.",pointLights:"Point lights use six perspective virtual-shadow views.",translucency:"Alpha-tested or translucent caster shading remains a caster-pipeline integration."}};}
   dispose(){for(const id of [...this.lights.keys()])this.unregister(id);return this;}
 }
