@@ -1066,13 +1066,15 @@ export class VirtualGeometryStressCertification {
 }
 
 export const webgpuSpectralPathTracingWGSL: string;
-export function buildLinearBVH(triangles: any[], leafSize?: number): { triangles: any[]; nodes: any[] };
+export function buildLinearBVH(triangles: any[], leafSize?: number): { triangles: any[]; nodes: any[]; order: number[] };
+export function refitLinearBVH(hierarchy: { triangles: any[]; nodes: any[]; order: number[] }, triangles: any[]): { triangles: any[]; nodes: any[]; order: number[] };
 export class WebGPUSpectralPathTracingProvider {
   readonly device: any; width: number; height: number; maxBounces: number;
   constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number; textureSize?: number });
   resize(width: number, height: number): WebGPUSpectralPathTracingProvider;
   setScene(scene?: { materials?: any[]; spheres?: any[]; triangles?: any[]; environment?: any }): WebGPUSpectralPathTracingProvider;
   setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number }): WebGPUSpectralPathTracingProvider;
+  refitTriangles(triangles: any[]): WebGPUSpectralPathTracingProvider;
   encode(encoder: any, options?: { sample?: number }): WebGPUSpectralPathTracingProvider;
   renderSample(scene?: any, camera?: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
   bindings(): { output: any; width: number; height: number; format: "rgba32float" };

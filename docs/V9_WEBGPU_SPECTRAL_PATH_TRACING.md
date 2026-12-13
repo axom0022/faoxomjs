@@ -30,7 +30,9 @@ The provider handles resize-driven resource replacement, deterministic sample in
 
 ## Acceleration boundary
 
-The GPU backend parallelizes path transport across pixels. Triangles are reordered into a median-split BVH with packed bounds, leaf ranges, and a bounded 64-entry WGSL traversal stack; spheres remain a compact linear list. Very large or rapidly changing worlds should still supply virtual-geometry/ray-provider acceleration rather than treating this fallback kernel as a hardware ray-query implementation. Browser WebGPU still has no standardized hardware ray-query API.
+The GPU backend parallelizes path transport across pixels. Triangles are reordered into a median-split BVH with packed bounds, leaf ranges, and a bounded 64-entry WGSL traversal stack; spheres remain a compact linear list. Dynamic scenes with unchanged triangle topology can call `refitTriangles()`. The provider preserves deterministic BVH leaf ordering, recomputes leaf and internal bounds bottom-up, refreshes triangle/UV records and emissive-light areas, and uploads only triangle, BVH, and light buffers without rebuilding material textures. Triangle-count or emissive-topology changes intentionally require `setScene()`.
+
+Very large worlds should still supply virtual-geometry/ray-provider acceleration rather than treating this fallback kernel as a hardware ray-query implementation. Browser WebGPU still has no standardized hardware ray-query API.
 
 ## Certification boundary
 
