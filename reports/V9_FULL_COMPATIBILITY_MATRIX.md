@@ -76,12 +76,11 @@ Acceptance: production behavior, public API, declarations, tests, browser valida
 | Runtime mod sandbox | Permission policies, commands and same-realm capabilities exist | Dedicated module Worker and sandboxed opaque-origin iframe hosts, cryptographic channels, structured-clone RPC, grants, quotas, packet bounds, timeouts and forced termination | Hostile-code isolation providers implemented and fake-endpoint tested; CSP, signatures, browser security and process-level memory limits remain deployment concerns |
 | Competitive performance | Runtime budgets, culling, batching, caches and GPU-driven paths exist | Feature-preserving fast paths plus reproducible same-process Three.js/Babylon.js comparisons and regression gates | CPU transform/creation suite implemented; current sandbox aggregate lead exceeds 1.25× against both; GPU/hardware superiority remains uncertified |
 
-## Milestone order
+## Remaining certification order
 
-1. Compatibility foundations: canonical buffer APIs, renderer stride/divisor support, shader hooks/chunks, color management.
-2. FBX correctness and fixture suite.
-3. Missing named rendering systems: flow maps, OpenPBR mapping, IBL shadows, SDF/MSDF text, outline renderer.
-4. World/runtime systems: geospatial camera, large-world integration, audio facade, optional Havok adapter, physics contract.
-5. Production certification of existing systems with declarations, browser suites, documentation and limits.
+1. Content-dependent parity: FBX axis/unit golden fixtures, exact deformation assets, OpenPBR reference images and deformed-outline silhouettes.
+2. Path-tracing depth: direct-light/MIS sampling, texture filtering and large dynamic-scene acceleration integration.
+3. Specialized provider evidence: licensed Havok runtime, HarfBuzz shaping and deployment-owned services.
+4. Physical-device certification: WebGPU shader execution, GPU timing/memory, shaded visual references, mobile/XR and multi-vendor coverage.
 
-No row is accepted solely because a class or export exists.
+No row is accepted solely because a class or export exists. Physical or third-party evidence is never inferred from deterministic CPU or fake-device contracts.
