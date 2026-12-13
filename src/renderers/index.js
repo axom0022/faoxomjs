@@ -200,3 +200,5 @@ export * from "./GlossyDirectionalRadianceCache.js";
 export * from "./VirtualShadowTransmittanceAtlas.js";
 
 export * from "./VirtualGeometryStressCertification.js";
+
+export * from "./WebGPUSpectralPathTracingProvider.js";

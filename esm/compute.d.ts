@@ -1064,3 +1064,17 @@ export class VirtualGeometryStressCertification {
   run(options?: { reset?: boolean; frames?: number; minimumCoverage?: number; cameraProvider?: (frame: number, total: number, certification: VirtualGeometryStressCertification) => any }): { passed: boolean; violations: string[]; visualHash: number; frames: any[]; report: any; certification: string };
   report(): any;
 }
+
+export const webgpuSpectralPathTracingWGSL: string;
+export class WebGPUSpectralPathTracingProvider {
+  readonly device: any; width: number; height: number; maxBounces: number;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number });
+  resize(width: number, height: number): WebGPUSpectralPathTracingProvider;
+  setScene(scene?: { materials?: any[]; spheres?: any[]; triangles?: any[]; environment?: any }): WebGPUSpectralPathTracingProvider;
+  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number }): WebGPUSpectralPathTracingProvider;
+  encode(encoder: any, options?: { sample?: number }): WebGPUSpectralPathTracingProvider;
+  renderSample(scene?: any, camera?: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  bindings(): { output: any; width: number; height: number; format: "rgba32float" };
+  report(): any;
+  dispose(): WebGPUSpectralPathTracingProvider;
+}

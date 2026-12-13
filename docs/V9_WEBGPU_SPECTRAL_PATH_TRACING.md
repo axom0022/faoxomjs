@@ -1,0 +1,30 @@
+# FaoxomJS v9 WebGPU spectral path tracing
+
+`WebGPUSpectralPathTracingProvider` is a compute-backed hero-wavelength path tracer and a drop-in asynchronous provider for browser photo-mode accumulation.
+
+## Transport
+
+Each invocation launches one path per pixel with deterministic hashed sampling. The WGSL kernel supports:
+
+- sphere and triangle intersections;
+- diffuse cosine sampling;
+- rough metallic reflection;
+- dielectric reflection and refraction;
+- wavelength-dependent dispersive IOR;
+- emissive materials;
+- environment lighting;
+- Russian-roulette termination;
+- analytic RGB-to-spectrum basis evaluation;
+- CIE-style observer evaluation and XYZ-to-linear-RGB reconstruction.
+
+Materials, spheres, and triangles are packed into storage buffers. Camera and scene counts use a uniform buffer. Results are written to an `rgba32float` storage buffer that can remain on the GPU through `bindings()` or be copied to a map-readable buffer by `renderSample()` for compatibility with the progressive photo-mode interface.
+
+The provider handles resize-driven resource replacement, deterministic sample indices, explicit command encoding, direct submission/readback, diagnostics, and resource disposal.
+
+## Acceleration boundary
+
+The GPU backend parallelizes path transport across pixels. Its bundled kernel currently performs bounded linear sphere and triangle traversal; large triangle worlds should supply virtual-geometry/ray-provider acceleration rather than treating this fallback kernel as a hardware ray-query implementation. Browser WebGPU still has no standardized hardware ray-query API.
+
+## Certification boundary
+
+Focused contracts validate resource packing, compute dispatch, resize, readback, WGSL spectral/intersection features, bindings, and cleanup against a deterministic fake WebGPU device. No physical WebGPU adapter is available, so shader-driver execution, visual output, GPU timing, and hardware throughput remain uncertified and must not be inferred from CPU benchmarks.
