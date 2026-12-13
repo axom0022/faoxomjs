@@ -52,6 +52,8 @@ export * from "./PhysicsWorld.js";
 
 export * from "./CharacterController.js";
 
+export * from "./HavokPhysicsAdapter.js";
+
 export * from "./Terrain.js";
 
 export * from "./TerrainManager.js";
@@ -242,3 +244,13 @@ export * from "./OriginHierarchy.js";
 export * from "./CompressedGeometryPage.js";
 
 export * from "./VirtualGeometrySystem.js";
+
+export * from "./WorldSimulation.js";
+
+export * from "./NetworkedWorld.js";
+
+export * from "./RuntimeDelivery.js";
+
+export * from "./SecureMultiplayerTransport.js";
+
+export * from "./IsolatedModSandbox.js";

@@ -145,72 +145,45 @@ class FrameGraph {
             for (var zasqf = 0; zasqf < zasqe.writes.length; zasqf++) zasqa[this.resourceIndex[zasqe.writes[zasqf]]].writers.push(zasqe.index);
             for (var zasqg = 0; zasqg < zasqe.reads.length; zasqg++) zasqa[this.resourceIndex[zasqe.reads[zasqg]]].readers.push(zasqe.index);
         }
+        var zasqAllEdges = [];
+        for (var zasqResourceIndex = 0; zasqResourceIndex < zasqa.length; zasqResourceIndex++) {
+            var zasqResource = zasqa[zasqResourceIndex];
+            var zasqLastWriter = -1;
+            var zasqReaders = [];
+            for (var zasqPassIndex = 0; zasqPassIndex < zasqb.length; zasqPassIndex++) {
+                var zasqPass = zasqb[zasqPassIndex];
+                var zasqReads = zasqPass.reads.indexOf(zasqResource.name) >= 0;
+                var zasqWrites = zasqPass.writes.indexOf(zasqResource.name) >= 0;
+                if (zasqReads && zasqLastWriter >= 0 && zasqLastWriter !== zasqPass.index) zasqAllEdges.push({ from: zasqLastWriter, to: zasqPass.index, resource: zasqResource.name, kind: "RAW" });
+                if (zasqReads && zasqReaders.indexOf(zasqPass.index) < 0) zasqReaders.push(zasqPass.index);
+                if (zasqWrites) {
+                    if (zasqLastWriter >= 0 && zasqLastWriter !== zasqPass.index) zasqAllEdges.push({ from: zasqLastWriter, to: zasqPass.index, resource: zasqResource.name, kind: "WAW" });
+                    for (var zasqReaderIndex = 0; zasqReaderIndex < zasqReaders.length; zasqReaderIndex++) if (zasqReaders[zasqReaderIndex] !== zasqPass.index) zasqAllEdges.push({ from: zasqReaders[zasqReaderIndex], to: zasqPass.index, resource: zasqResource.name, kind: "WAR" });
+                    zasqLastWriter = zasqPass.index;
+                    zasqReaders = [];
+                }
+            }
+        }
         var zasqh = [];
-        for (var zasqi = 0; zasqi < zasqb.length; zasqi++) zasqh.push(true);
-        var zasqj = true;
-        while (zasqj) {
-            zasqj = false;
-            var zasqk = {};
-            var zasql = {};
-            for (var zasqm = 0; zasqm < zasqa.length; zasqm++) {
-                zasqk[zasqa[zasqm].name] = -1;
-                zasql[zasqa[zasqm].name] = false;
-            }
-            for (var zasqn = 0; zasqn < zasqb.length; zasqn++) {
-                var zasqo = zasqb[zasqn];
-                if (!zasqh[zasqo.index]) continue;
-                for (var zasqf = 0; zasqf < zasqo.writes.length; zasqf++) if (zasqo.index > zasqk[zasqo.writes[zasqf]]) zasqk[zasqo.writes[zasqf]] = zasqo.index;
-                for (var zasqg = 0; zasqg < zasqo.reads.length; zasqg++) zasql[zasqo.reads[zasqg]] = true;
-            }
-            for (var zasqp = 0; zasqp < zasqb.length; zasqp++) {
-                var zasqq = zasqb[zasqp];
-                if (!zasqh[zasqq.index] || zasqq.sideEffect) continue;
-                var zasqr = false;
-                for (var zasqs = 0; zasqs < zasqq.writes.length; zasqs++) {
-                    var zasqt = zasqq.writes[zasqs];
-                    if (zasqa[this.resourceIndex[zasqt]].imported) {
-                        zasqr = true;
-                        break;
-                    }
-                    if (zasqk[zasqt] === zasqq.index && zasql[zasqt]) {
-                        zasqr = true;
-                        break;
-                    }
-                }
-                if (!zasqr) {
-                    zasqh[zasqq.index] = false;
-                    zasqj = true;
-                }
+        var zasqRootStack = [];
+        for (var zasqPassRoot = 0; zasqPassRoot < zasqb.length; zasqPassRoot++) {
+            var zasqRoot = zasqb[zasqPassRoot];
+            var zasqIsRoot = zasqRoot.sideEffect;
+            for (var zasqRootWrite = 0; !zasqIsRoot && zasqRootWrite < zasqRoot.writes.length; zasqRootWrite++) if (zasqa[this.resourceIndex[zasqRoot.writes[zasqRootWrite]]].imported) zasqIsRoot = true;
+            zasqh[zasqRoot.index] = zasqIsRoot;
+            if (zasqIsRoot) zasqRootStack.push(zasqRoot.index);
+        }
+        while (zasqRootStack.length) {
+            var zasqNeeded = zasqRootStack.pop();
+            for (var zasqIncomingIndex = 0; zasqIncomingIndex < zasqAllEdges.length; zasqIncomingIndex++) {
+                var zasqIncoming = zasqAllEdges[zasqIncomingIndex];
+                if (zasqIncoming.to === zasqNeeded && !zasqh[zasqIncoming.from]) { zasqh[zasqIncoming.from] = true; zasqRootStack.push(zasqIncoming.from); }
             }
         }
         var zasqu = [];
-        for (var zasqv = 0; zasqv < zasqb.length; zasqv++) if (!zasqh[zasqb[zasqv].index]) zasqu.push(zasqb[zasqv].name);
+        for (var zasqCulledIndex = 0; zasqCulledIndex < zasqb.length; zasqCulledIndex++) if (!zasqh[zasqb[zasqCulledIndex].index]) zasqu.push(zasqb[zasqCulledIndex].name);
         var zasqw = [];
-        for (var zasqx = 0; zasqx < zasqa.length; zasqx++) {
-            var zasqy = zasqa[zasqx];
-            var zasqz = [], zasqaa = [];
-            for (var zasqab = 0; zasqab < zasqy.writers.length; zasqab++) if (zasqh[zasqy.writers[zasqab]]) zasqz.push(zasqy.writers[zasqab]);
-            for (var zasqac = 0; zasqac < zasqy.readers.length; zasqac++) if (zasqh[zasqy.readers[zasqac]]) zasqaa.push(zasqy.readers[zasqac]);
-            for (var zasqad = 0; zasqad < zasqz.length; zasqad++) {
-                for (var zasqae = 0; zasqae < zasqaa.length; zasqae++) {
-                    if (zasqz[zasqad] === zasqaa[zasqae]) continue;
-                    zasqw.push({
-                        from: zasqz[zasqad],
-                        to: zasqaa[zasqae],
-                        resource: zasqy.name,
-                        kind: "RAW"
-                    });
-                }
-                for (var zasqaf = zasqad + 1; zasqaf < zasqz.length; zasqaf++) {
-                    zasqw.push({
-                        from: zasqz[zasqad],
-                        to: zasqz[zasqaf],
-                        resource: zasqy.name,
-                        kind: "WAW"
-                    });
-                }
-            }
-        }
+        for (var zasqEdgeIndex = 0; zasqEdgeIndex < zasqAllEdges.length; zasqEdgeIndex++) if (zasqh[zasqAllEdges[zasqEdgeIndex].from] && zasqh[zasqAllEdges[zasqEdgeIndex].to]) zasqw.push(zasqAllEdges[zasqEdgeIndex]);
         var zasqag = {};
         for (var zasqah = 0; zasqah < zasqb.length; zasqah++) if (zasqh[zasqb[zasqah].index]) zasqag[zasqb[zasqah].index] = 0;
         for (var zasqai = 0; zasqai < zasqw.length; zasqai++) zasqag[zasqw[zasqai].to]++;
@@ -354,7 +327,7 @@ class FrameGraph {
             zasqc.gpu = this.device.createTexture({
                 size: [ zasqb.desc.width, zasqb.desc.height, 1 ],
                 format: zasqb.desc.format,
-                usage: zasqb.desc.usage === null ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING : zasqb.desc.usage,
+                usage: zasqb.desc.usage === null ? ((globalThis.GPUTextureUsage || { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 }).RENDER_ATTACHMENT | (globalThis.GPUTextureUsage || { TEXTURE_BINDING: 4, RENDER_ATTACHMENT: 16 }).TEXTURE_BINDING) : zasqb.desc.usage,
                 mipLevelCount: zasqb.desc.mipLevelCount,
                 sampleCount: zasqb.desc.sampleCount
             });
@@ -370,7 +343,7 @@ class FrameGraph {
         if (!zasqc.gpu) {
             zasqc.gpu = this.device.createBuffer({
                 size: zasqb.desc.size,
-                usage: zasqb.desc.usage === null ? GPUBufferUsage.STORAGE_BINDING | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC : zasqb.desc.usage
+                usage: zasqb.desc.usage === null ? ((globalThis.GPUBufferUsage || { COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 }).STORAGE | (globalThis.GPUBufferUsage || { COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 }).COPY_DST | (globalThis.GPUBufferUsage || { COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 }).COPY_SRC) : zasqb.desc.usage
             });
             this.stats.buffersCreated++;
         } else this.stats.slotReused++;

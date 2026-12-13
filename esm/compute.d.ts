@@ -1,4 +1,4 @@
-import { WebGPURenderer, Camera, Scene } from "./core.js";
+import { WebGPURenderer, Camera, Scene, ParticleFlowMap } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
 export class FrameProfiler {
@@ -113,12 +113,17 @@ export class GPUWorldClipmap {
 }
 
 export class GPUParticleComputeSystem {
-  device: any;
-  particleCount: number;
-  particleBuffer: any;
-  computePass: GPUComputePass;
-  constructor(renderer: WebGPURenderer, particleCount?: number);
-  update(dt: number): void;
+  device: any; maxParticles: number; particleCount: number; particleBuffer: any; paramsBuffer: any; pipeline: any; bindGroup: any; computeShader: string;
+  flowMap: ParticleFlowMap | null; flowMode: "acceleration" | "velocity" | "blend"; flowTexture: any; flowParamsBuffer: any;
+  constructor(device: any, maxParticles?: number);
+  setFlowMap(flowMap: ParticleFlowMap | null, options?: { mode?: "acceleration" | "velocity" | "blend" }): this;
+  init(): this;
+  seed(count?: number, particles?: any[]): this;
+  update(dt: number, options?: { gravity?: number; respawnLife?: number }): this;
+  readParticles(): Promise<ArrayBuffer>;
+  getPositions(): Promise<Float32Array>;
+  applyToAttribute(attribute: any): Promise<any>;
+  dispose(): this;
 }
 
 export class GPUDrivenPipeline {
@@ -241,7 +246,7 @@ export class VirtualShadowMap {
   clipMatrices: any[];
   resident: Map<number, any>;
   stats: any;
-  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean });
+  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean; pagePool?: VirtualShadowPhysicalPagePool; transmittanceAtlas?: VirtualShadowTransmittanceAtlas; ownsTransmittanceAtlas?: boolean });
   configure(camera: any, light?: any): VirtualShadowMap;
   encodeFeedback(encoder: any, cameraDepthView: any, camera: any, light?: any, options?: { width?: number; height?: number; viewportWidth?: number; viewportHeight?: number; feedbackStride?: number; reverseDepth?: boolean; neighborPages?: boolean }): VirtualShadowMap;
   feedback(cameraDepthView: any, camera: any, light?: any, options?: any): VirtualShadowMap;
@@ -254,7 +259,9 @@ export class VirtualShadowMap {
   addCaster(object: any): VirtualShadowMap;
   addFXOMCaster(fxom: any): VirtualShadowMap;
   removeCaster(object: any): VirtualShadowMap;
-  bindings(): { pageTable: any; physicalPages: any; sampler: any; clipMatrices: any[] };
+  addCasterExtension(extension: { encode(pass: any, context: any): any; dispose?(): any }, owned?: boolean): VirtualShadowMap;
+  removeCasterExtension(extension: any): boolean;
+  bindings(): { pageTable: any; physicalPages: any; sampler: any; clipMatrices: any[]; transmittance: any };
   sampleWGSL(name?: string): string;
   report(): any;
   dispose(): VirtualShadowMap;
@@ -831,4 +838,284 @@ export class CausalFrameGraph extends FrameGraph {
   explainResource(name: string): any;
   decisionLog(clear?: boolean): any[];
   report(): any;
+}
+
+export type RenderPathName = "forward" | "forwardPlus" | "deferred" | "visibility" | "hybrid" | string;
+export class AutomaticRenderPathCompiler {
+  constructor(options?: { paths?: Record<string, any>; preferred?: RenderPathName; memoryBudgetMB?: number; hysteresis?: number });
+  compile(scene?: any, capabilities?: { backend?: string; features?: string[] | Set<string>; memoryBudgetMB?: number; maxColorAttachments?: number }, goals?: any): Readonly<{ key: string; path: RenderPathName; score: number; memoryMB: number; profile: any; backend: string; candidates: any[]; features: any; reason: string }>;
+  invalidate(): AutomaticRenderPathCompiler;
+  report(): any;
+}
+export class AutomaticMaterialDistiller {
+  constructor(options?: { maxTextures?: number; errorThreshold?: number });
+  addStrategy(strategy: { match(material: any, context: any): boolean; distill(material: any, context: any, result: any): any }): AutomaticMaterialDistiller;
+  distill(material?: any, context?: any): Readonly<any>;
+  invalidate(material?: any): AutomaticMaterialDistiller;
+  report(): any;
+}
+export class ShaderHotSwapManager {
+  constructor(options?: { retireFrames?: number });
+  register(name: string, current: any, compile: (source: any, metadata: any) => any | Promise<any>, dispose?: (value: any) => void): ShaderHotSwapManager;
+  request(name: string, source: any, metadata?: any): Promise<{ ok: boolean; pending?: boolean; superseded?: boolean; error?: any; version: number }>;
+  beginFrame(): ShaderHotSwapManager;
+  current(name: string): any;
+  report(): any;
+  dispose(): ShaderHotSwapManager;
+}
+export class SpectralRenderingMode {
+  minimum: number; maximum: number; samples: number; wavelengths: Float32Array;
+  constructor(options?: { minimum?: number; maximum?: number; samples?: number });
+  rgbToSpectrum(rgb: number[] | { r: number; g: number; b: number }): Float32Array;
+  blackbody(kelvin: number): Float32Array;
+  multiply(a: ArrayLike<number>, b: ArrayLike<number>): Float32Array;
+  spectrumToXYZ(spectrum: ArrayLike<number>): { x: number; y: number; z: number };
+  spectrumToRGB(spectrum: ArrayLike<number>): { r: number; g: number; b: number };
+  report(): any;
+}
+export class DifferentiableRenderer {
+  constructor(provider: { render(parameters: any, context?: any): any | Promise<any>; loss?(image: any, target: any, context?: any): number | Promise<number>; gradient?(parameters: any, target: any, context?: any): any | Promise<any> }, options?: { epsilon?: number; method?: "central" | "forward" });
+  loss(parameters: any, target: ArrayLike<number>, context?: any): Promise<number>;
+  gradient(parameters: Record<string, number>, target: ArrayLike<number>, context?: any): Promise<Record<string, number>>;
+  optimize(initial: Record<string, number>, target: ArrayLike<number>, options?: any): Promise<{ parameters: Record<string, number>; history: any[]; loss: number }>;
+  report(): any;
+}
+export class BrowserPathTracedPhotoMode {
+  constructor(provider: { renderSample(scene: any, camera: any, options: any): ArrayLike<number> | Promise<ArrayLike<number>>; reset?(): void }, options?: { maxSamples?: number; timeBudgetMs?: number });
+  start(scene: any, camera: any, options?: any): BrowserPathTracedPhotoMode;
+  reset(signature?: any): BrowserPathTracedPhotoMode;
+  step(options?: any): Promise<BrowserPathTracedPhotoMode>;
+  invalidate(signature: any): BrowserPathTracedPhotoMode;
+  cancel(): BrowserPathTracedPhotoMode;
+  result(): Float32Array | null;
+  report(): any;
+}
+export class SmartQualityGovernor {
+  constructor(options?: { targetFrameMs?: number; targetFps?: number; alpha?: number; degradeFrames?: number; upgradeFrames?: number });
+  register(name: string, target: any, levels: any[], apply?: (target: any, level: any, reason: string, governor: SmartQualityGovernor) => void): SmartQualityGovernor;
+  sample(metrics?: { frameMs?: number; gpuMs?: number; memoryPressure?: number }): SmartQualityGovernor;
+  adjust(direction: number, reason: string): SmartQualityGovernor;
+  set(name: string, index: number, reason?: string): SmartQualityGovernor;
+  report(): any;
+}
+
+export class AdaptiveCinematicPipeline {
+  constructor(renderer?: any, options?: { device?: any; compiler?: AutomaticRenderPathCompiler; quality?: SmartQualityGovernor; hotSwap?: ShaderHotSwapManager; flightRecorder?: any; virtualGeometry?: any; virtualShadows?: any; radianceCache?: any; glossyRadianceCache?: any; photoMode?: BrowserPathTracedPhotoMode; paths?: Record<string, any>; retireFrames?: number; compilerOptions?: any; qualityOptions?: any; hotSwapOptions?: any });
+  registerPath(name: string, adapter: { prepare?(plan: any, context: any): any | Promise<any>; encode?(context: any): any | Promise<any>; render?(context: any): any | Promise<any>; release?(prepared: any, plan: any, pipeline: AdaptiveCinematicPipeline): void }): AdaptiveCinematicPipeline;
+  unregisterPath(name: string): boolean;
+  configure(scene?: any, capabilities?: any, goals?: any): Promise<any>;
+  beginFrame(): any;
+  render(frame?: any): Promise<any>;
+  report(): any;
+  dispose(): AdaptiveCinematicPipeline;
+}
+
+export class BrowserPathTracingProvider {
+  width: number; height: number; maxBounces: number; samplesPerCall: number;
+  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any });
+  setSize(width: number, height: number): BrowserPathTracingProvider;
+  setScene(scene?: { materials?: any[]; triangles?: any[]; spheres?: any[]; environment?: any; leafSize?: number }): BrowserPathTracingProvider;
+  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number }): BrowserPathTracingProvider;
+  reset(): BrowserPathTracingProvider;
+  renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  report(): any;
+}
+
+export class SpectralPathTracingProvider extends BrowserPathTracingProvider {
+  minimumWavelength: number; maximumWavelength: number; wavelengthSamples: number; wavelengths: Float32Array;
+  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any; minimumWavelength?: number; maximumWavelength?: number; wavelengthSamples?: number });
+  setScene(scene?: any): SpectralPathTracingProvider;
+  renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  report(): any;
+}
+
+export class DirectionalRadianceCache {
+  resolution: number; cascadeCount: number; center: number[];
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; temporalBlend?: number; propagationDecay?: number; leakThreshold?: number; maxRadiance?: number; barrierProvider?: (start: number[], end: number[], cascade: number, cache: DirectionalRadianceCache) => boolean; uploadProvider?: (payload: any[], cache: DirectionalRadianceCache) => any });
+  configure(center: any): DirectionalRadianceCache;
+  inject(sample: { position: any; direction?: any; normal?: any; radiance?: any; color?: any; weight?: number; distance?: number; cascade?: number }): boolean;
+  resolve(): DirectionalRadianceCache;
+  propagate(iterations?: number): DirectionalRadianceCache;
+  invalidate(bounds: { min: any; max: any; padding?: number }): number;
+  sample(position: any, normal?: any): number[];
+  upload(): any;
+  snapshot(): any;
+  restore(state: any): DirectionalRadianceCache;
+  report(): any;
+  dispose(): DirectionalRadianceCache;
+}
+
+export class VirtualShadowLightManager {
+  constructor(deviceOrRenderer?: any, options?: { mapFactory?: (light: any, view: any, options: any) => any; mapOptions?: any; maxPagesPerFrame?: number; maxLights?: number; areaSamples?: number });
+  register(id: string, light: any, options?: any): any;
+  unregister(id: string): boolean;
+  setEnabled(id: string, enabled?: boolean): VirtualShadowLightManager;
+  updateMovement(): VirtualShadowLightManager;
+  encodeFeedback(encoder: any, depthView: any, camera: any, options?: any): VirtualShadowLightManager;
+  processFeedback(options?: { maxPages?: number }): Promise<any[]>;
+  invalidate(bounds?: any, id?: string | null): number;
+  bindings(id: string): any[] | null;
+  pointViews(id: string): any[] | null;
+  report(): any;
+  dispose(): VirtualShadowLightManager;
+}
+export const POINT_DIRECTIONS: number[][];
+
+export class VirtualShadowPhysicalPagePool {
+  pageSize: number; physicalPages: number; texture: any; view: any; sampler: any;
+  constructor(deviceOrRenderer: any, options?: { pageSize?: number; physicalPages?: number });
+  allocate(owner: any, page: { id: number; weight?: number; pinned?: boolean }): any;
+  touch(owner: any, pageId: number, values?: { weight?: number; pinned?: boolean }): boolean;
+  release(owner: any, pageId: number): boolean;
+  releaseOwner(owner: any): number;
+  pin(owner: any, pageId: number, pinned?: boolean): boolean;
+  layer(tile: number): any;
+  report(): any;
+  dispose(): VirtualShadowPhysicalPagePool;
+}
+
+export class VirtualShadowAlphaCasterPipeline {
+  constructor(deviceOrRenderer: any, options?: { alphaTest?: number; stochastic?: boolean });
+  add(object: any, options?: { alphaView?: any; sampler?: any; alphaTest?: number; opacity?: number; stochastic?: boolean; seed?: number }): VirtualShadowAlphaCasterPipeline;
+  remove(object: any): boolean;
+  encode(pass: any, context?: { pageUniform?: any; projection?: any; page?: any; frame?: number; map?: VirtualShadowMap }): VirtualShadowAlphaCasterPipeline;
+  report(): any;
+  dispose(): VirtualShadowAlphaCasterPipeline;
+}
+export function alphaCoverage(alpha: number, opacity?: number, threshold?: number, stochastic?: boolean, x?: number, y?: number, seed?: number): boolean;
+export const virtualShadowAlphaCasterWGSL: string;
+
+export class PointVirtualShadowSeamFilter {
+  constructor(options?: { seamWidth?: number; bias?: number; group?: number; firstBinding?: number });
+  faceWeights(direction: any, seamWidth?: number): number[];
+  sampleCPU(worldPosition: any, lightPosition: any, samplers: Array<(position: any, face: number) => number>, seamWidth?: number): number;
+  bindings(views: any[]): { pageTables: any[]; physicalPages: any; sampler: any; clipMatrices: any[]; pagesPerSide: number };
+  sampleWGSL(name?: string): string;
+  uniformData(position: any, matrices: any[], pagesPerSide: number, seamWidth?: number): ArrayBuffer;
+  report(): any;
+}
+
+export class DirectionalProbeRayGenerator {
+  constructor(options?: { raysPerProbe?: number; maxDistance?: number; seed?: number });
+  generate(cache: DirectionalRadianceCache, provider: any, options?: { cascades?: number[]; probeStride?: number; onlyValid?: boolean; maxDistance?: number; normalProvider?: (position: number[], cascade: number, probe: number) => any; environment?: (direction: number[]) => any; environmentColor?: number[] }): Promise<any[]>;
+  report(): any;
+}
+export class GPUDirectionalRadianceCache {
+  cache: DirectionalRadianceCache;
+  constructor(deviceOrRenderer: any, options?: { cache?: DirectionalRadianceCache; rayGenerator?: DirectionalProbeRayGenerator; rayOptions?: any; resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; propagationDecay?: number; leakThreshold?: number });
+  syncFromCPU(): GPUDirectionalRadianceCache;
+  encodePropagation(encoder: any, iterations?: number): GPUDirectionalRadianceCache;
+  propagate(iterations?: number): GPUDirectionalRadianceCache;
+  updateFromRays(provider: any, options?: any): Promise<any[]>;
+  configure(center: any): GPUDirectionalRadianceCache;
+  invalidate(bounds: any): number;
+  sample(position: any, normal?: any): number[];
+  bindings(): any;
+  report(): any;
+  dispose(): GPUDirectionalRadianceCache;
+}
+export const gpuDirectionalRadiancePropagationWGSL: string;
+
+export const glossyRadianceEvaluationWGSL: string;
+export class GlossyDirectionalRadianceCache {
+  readonly resolution: number; readonly cascadeCount: number; readonly lobeCount: number; readonly cascades: any[];
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
+  configure(center: any): GlossyDirectionalRadianceCache;
+  position(cascade: number, x: number, y: number, z: number): number[];
+  inject(sample: { position: any; direction: any; radiance?: any; color?: any; cascade?: number; weight?: number; sharpness?: number; distance?: number; mergeThreshold?: number }): boolean;
+  sample(position: any, reflectionDirection: any, roughness?: number): number[];
+  updateFromRays(provider: any, options?: any): Promise<any[]>;
+  invalidate(bounds: { min: any; max: any }): number;
+  upload(): any;
+  snapshot(): any;
+  restore(state: any): GlossyDirectionalRadianceCache;
+  report(): any;
+  dispose(): GlossyDirectionalRadianceCache;
+}
+export class GlossyProbeRayGenerator {
+  constructor(options?: { raysPerProbe?: number; maxDistance?: number; seed?: number });
+  generate(cache: GlossyDirectionalRadianceCache, provider: any, options?: { probeStride?: number; cascades?: number[]; maxDistance?: number; environment?: (direction: number[]) => any; environmentColor?: number[]; sharpness?: number }): Promise<any[]>;
+  report(): any;
+}
+
+export const virtualShadowTransmittanceWGSL: string;
+export function beerLambertTransmittance(attenuationColor?: any, attenuationDistance?: number, thickness?: number): number[];
+export function materialShadowTransmittance(material?: any, thickness?: number, sampledColor?: any): number[];
+export class VirtualShadowTransmittanceAtlas {
+  readonly pageSize: number; readonly pageCount: number; readonly layerCount: number;
+  constructor(deviceOrRenderer?: any, options?: { pageSize?: number; pageCount?: number; layerCount?: number; mergeEpsilon?: number });
+  read(page: number, x: number, y: number): Array<{ depth: number; transmittance: number[] }>;
+  insert(page: number, x: number, y: number, depth: number, transmittance: any): boolean;
+  insertMaterial(page: number, x: number, y: number, depth: number, material: any, thickness?: number, sampledColor?: any): boolean;
+  clearPage(page: number): boolean;
+  sample(page: number, u: number, v: number, receiverDepth: number, filter?: boolean): number[];
+  upload(pages?: Iterable<number>): number;
+  bindings(layout?: any): any;
+  report(): any;
+  dispose(): VirtualShadowTransmittanceAtlas;
+}
+
+export function hashWords(words: ArrayLike<number>, seed?: number): number;
+export class VirtualGeometryStressCertification {
+  constructor(options?: { gridSize?: number; tileSize?: number; trianglesPerTile?: number; levels?: number; width?: number; height?: number; pixelError?: number; drawBudget?: number; triangleBudget?: number; memoryBudget?: number; loadsPerFrame?: number; pageBytes?: number; fov?: number });
+  reset(): VirtualGeometryStressCertification;
+  step(camera: { position: number[]; target?: number[] }): any;
+  camera(frame: number, total: number): { position: number[]; target: number[] };
+  run(options?: { reset?: boolean; frames?: number; minimumCoverage?: number; cameraProvider?: (frame: number, total: number, certification: VirtualGeometryStressCertification) => any }): { passed: boolean; violations: string[]; visualHash: number; frames: any[]; report: any; certification: string };
+  report(): any;
+}
+
+export const webgpuSpectralPathTracingWGSL: string;
+export function buildLinearBVH(triangles: any[], leafSize?: number): { triangles: any[]; nodes: any[]; order: number[] };
+export function refitLinearBVH(hierarchy: { triangles: any[]; nodes: any[]; order: number[] }, triangles: any[]): { triangles: any[]; nodes: any[]; order: number[] };
+export class WebGPUSpectralPathTracingProvider {
+  readonly device: any; width: number; height: number; maxBounces: number;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; maxBounces?: number; seed?: number; textureSize?: number });
+  resize(width: number, height: number): WebGPUSpectralPathTracingProvider;
+  setScene(scene?: { materials?: any[]; spheres?: any[]; triangles?: any[]; environment?: any }): WebGPUSpectralPathTracingProvider;
+  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number }): WebGPUSpectralPathTracingProvider;
+  refitTriangles(triangles: any[]): WebGPUSpectralPathTracingProvider;
+  encode(encoder: any, options?: { sample?: number }): WebGPUSpectralPathTracingProvider;
+  renderSample(scene?: any, camera?: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  bindings(): { output: any; width: number; height: number; format: "rgba32float" };
+  report(): any;
+  dispose(): WebGPUSpectralPathTracingProvider;
+}
+
+export const gpuJacobianGradientWGSL: string;
+export class AnalyticPBRGradientProvider {
+  constructor(samples?: any[], options?: { parameterNames?: string[] });
+  setSamples(samples: any[]): AnalyticPBRGradientProvider;
+  renderWithJacobians(parameters?: Record<string, number>, context?: { parameters?: string[] }): { image: Float32Array; jacobians: Record<string, Float32Array>; parameters: string[]; normalization: number };
+  render(parameters?: Record<string, number>, context?: any): Promise<Float32Array>;
+  loss(image: ArrayLike<number>, target: ArrayLike<number>): number;
+  gradient(parameters: Record<string, number>, target: ArrayLike<number>, context?: { parameters?: string[] }): Promise<Record<string, number>>;
+  report(): any;
+}
+export class JacobianDifferentiableProvider {
+  constructor(provider: { renderWithJacobians(parameters: any, context?: any): any }, options?: { reducer?: GPUJacobianGradientReducer });
+  render(parameters: any, context?: any): Promise<Float32Array>;
+  loss(image: ArrayLike<number>, target: ArrayLike<number>): number;
+  gradient(parameters: any, target: ArrayLike<number>, context?: any): Promise<Record<string, number>>;
+  report(): any;
+}
+export class GPUJacobianGradientReducer {
+  constructor(deviceOrRenderer: any);
+  reduce(image: Float32Array, target: Float32Array, jacobians: Record<string, Float32Array>, names?: string[], normalization?: number): Promise<Record<string, number>>;
+  report(): any;
+  dispose(): void;
+}
+
+export class VirtualGeometryPathTracingAdapter {
+  constructor(deviceOrRenderer: any, source: { snapshot(options?: any): any | Promise<any>; requestPages?(page: any, context?: any): any | Promise<any> }, options?: { providerOptions?: any; providerFactory?: (device: any, options: any) => any; retireFrames?: number });
+  capture(options?: any): Promise<any>;
+  prepare(options?: { camera?: any; waitForPages?: boolean; providerOptions?: any }): Promise<{ mode: "refit" | "rebuild"; key: string } | null>;
+  commit(): any;
+  update(options?: any): Promise<any>;
+  provider(): any;
+  encode(encoder: any, options?: any): any;
+  renderSample(scene: any, camera: any, options?: any): Promise<Float32Array>;
+  bindings(): any;
+  report(): any;
+  dispose(): void;
 }

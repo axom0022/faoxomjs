@@ -100,6 +100,12 @@ export * from "./Float32BufferAtt.js";
 
 export * from "./InstancedBufferAtt.js";
 
+export * from "./InstancedBufferAttribute.js";
+
+export * from "./InterleavedBuffer.js";
+
+export * from "./InterleavedBufferAttribute.js";
+
 export * from "./faoxomresolve.js";
 
 export * from "./faoxomrotatevector.js";

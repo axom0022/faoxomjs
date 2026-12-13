@@ -40,11 +40,9 @@ class Geometry {
     normalizeNormals() {
         var zakga = this.attributes.normal;
         if (!zakga) return this;
-        for (var zakgb = 0; zakgb < zakga.array.length; zakgb += zakga.itemSize) {
-            var zakgc = new Vector3(zakga.array[zakgb], zakga.array[zakgb + 1], zakga.array[zakgb + 2]).normalize();
-            zakga.array[zakgb] = zakgc.x;
-            zakga.array[zakgb + 1] = zakgc.y;
-            zakga.array[zakgb + 2] = zakgc.z;
+        for (var zakgb = 0; zakgb < zakga.count; zakgb++) {
+            var zakgc = new Vector3(zakga.getX(zakgb), zakga.getY(zakgb), zakga.getZ(zakgb)).normalize();
+            zakga.setXYZ(zakgb, zakgc.x, zakgc.y, zakgc.z);
         }
         zakga.needsUpdate = true;
         return this;
@@ -104,15 +102,21 @@ class Geometry {
     }
     applyMatrix4(zakga) {
         var zakgb = this.attributes.position;
-        if (zakgb) for (var zakgc = 0; zakgc < zakgb.array.length; zakgc += zakgb.itemSize) new Vector3(zakgb.array[zakgc], zakgb.array[zakgc + 1], zakgb.array[zakgc + 2]).applyMatrix4(zakga).toArray(zakgb.array, zakgc);
-        var zakgd = this.attributes.normal;
-        if (zakgd) for (var zakge = 0; zakge < zakgd.array.length; zakge += zakgd.itemSize) new Vector3(zakgd.array[zakge], zakgd.array[zakge + 1], zakgd.array[zakge + 2]).transformDirection(zakga).toArray(zakgd.array, zakge);
-        var zakgf = this.attributes.tangent;
-        if (zakgf) for (var zakgg = 0; zakgg < zakgf.array.length; zakgg += zakgf.itemSize) new Vector3(zakgf.array[zakgg], zakgf.array[zakgg + 1], zakgf.array[zakgg + 2]).transformDirection(zakga).toArray(zakgf.array, zakgg);
-        for (var zakgh in this.attributes) {
-            this.attributes[zakgh].needsUpdate = true;
-            this.attributes[zakgh].version = (this.attributes[zakgh].version || 0) + 1;
+        if (zakgb) for (var zakgc = 0; zakgc < zakgb.count; zakgc++) {
+            var zakgd = new Vector3(zakgb.getX(zakgc), zakgb.getY(zakgc), zakgb.getZ(zakgc)).applyMatrix4(zakga);
+            zakgb.setXYZ(zakgc, zakgd.x, zakgd.y, zakgd.z);
         }
+        var zakge = this.attributes.normal;
+        if (zakge) for (var zakgf = 0; zakgf < zakge.count; zakgf++) {
+            var zakgg = new Vector3(zakge.getX(zakgf), zakge.getY(zakgf), zakge.getZ(zakgf)).transformDirection(zakga);
+            zakge.setXYZ(zakgf, zakgg.x, zakgg.y, zakgg.z);
+        }
+        var zakgh = this.attributes.tangent;
+        if (zakgh) for (var zakgi = 0; zakgi < zakgh.count; zakgi++) {
+            var zakgj = new Vector3(zakgh.getX(zakgi), zakgh.getY(zakgi), zakgh.getZ(zakgi)).transformDirection(zakga);
+            zakgh.setXYZ(zakgi, zakgj.x, zakgj.y, zakgj.z);
+        }
+        for (var zakgk in this.attributes) this.attributes[zakgk].needsUpdate = true;
         return this.computeBounds();
     }
     applyQuaternion(zakga) {
@@ -148,9 +152,17 @@ class Geometry {
     }
     copy(zakga) {
         this.attributes = {};
-        for (var zakgb in zakga.attributes) {
-            var zakgc = zakga.attributes[zakgb];
-            this.setAttribute(zakgb, new zakgc.array.constructor(zakgc.array), zakgc.itemSize, zakgc.normalized);
+        var zakgb = new Map;
+        for (var zakgc in zakga.attributes) {
+            var zakgd = zakga.attributes[zakgc];
+            if (zakgd.isInterleavedBufferAttribute) {
+                var zakge = zakgb.get(zakgd.data);
+                if (!zakge) {
+                    zakge = zakgd.data.clone();
+                    zakgb.set(zakgd.data, zakge);
+                }
+                this.setAttribute(zakgc, zakgd.clone(zakge));
+            } else this.setAttribute(zakgc, typeof zakgd.clone === "function" ? zakgd.clone() : new zakgd.array.constructor(zakgd.array), zakgd.itemSize, zakgd.normalized);
         }
         this.index = zakga.index ? new zakga.index.constructor(zakga.index) : null;
         this.groups = zakga.groups.map(function(zakga) {
@@ -311,7 +323,7 @@ class Geometry {
         var zakga = this.attributes.position;
         if (!zakga) return this;
         var zakgb = new Box3;
-        for (var zakgc = 0; zakgc < zakga.array.length; zakgc += zakga.itemSize) zakgb.expandByPoint(new Vector3(zakga.array[zakgc], zakga.array[zakgc + 1], zakga.array[zakgc + 2]));
+        for (var zakgc = 0; zakgc < zakga.count; zakgc++) zakgb.expandByPoint(new Vector3(zakga.getX(zakgc), zakga.getY(zakgc), zakga.getZ(zakgc)));
         this.boundingBox = zakgb;
         return this;
     }
@@ -320,7 +332,7 @@ class Geometry {
         var zakga = this.boundingBox.getCenter(new Vector3);
         var zakgb = 0;
         var zakgc = this.attributes.position;
-        for (var zakgd = 0; zakgd < zakgc.array.length; zakgd += zakgc.itemSize) zakgb = Math.max(zakgb, zakga.distanceToSquared(new Vector3(zakgc.array[zakgd], zakgc.array[zakgd + 1], zakgc.array[zakgd + 2])));
+        for (var zakgd = 0; zakgd < zakgc.count; zakgd++) zakgb = Math.max(zakgb, zakga.distanceToSquared(new Vector3(zakgc.getX(zakgd), zakgc.getY(zakgd), zakgc.getZ(zakgd))));
         this.boundingSphere = new Sphere(zakga, Math.sqrt(zakgb));
         return this;
     }

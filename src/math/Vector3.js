@@ -125,7 +125,15 @@ class Vector3 {
         return Math.sqrt(this.lengthSq());
     }
     normalize() {
-        return this.divideScalar(this.length() || 1);
+        var zaowa = this.x, zaowb = this.y, zaowc = this.z;
+        var zaowd = zaowa * zaowa + zaowb * zaowb + zaowc * zaowc;
+        if (zaowd > 0) {
+            zaowd = 1 / Math.sqrt(zaowd);
+            this.x = zaowa * zaowd;
+            this.y = zaowb * zaowd;
+            this.z = zaowc * zaowd;
+        }
+        return this;
     }
     distanceTo(zaowa) {
         return Math.sqrt(this.distanceToSquared(zaowa));

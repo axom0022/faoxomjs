@@ -30,6 +30,8 @@ export * from "./Tri3.js";
 
 export * from "./faoxomsrgbtolinear.js";
 
+export * from "./ColorManagement.js";
+
 export * from "./faoxomhuetorgb.js";
 
 export * from "./faoxomcolorkeywords.js";

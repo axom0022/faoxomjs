@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { PerspectiveCamera } from "../src/camera/PerspectiveCamera.js";
+import { BoxGeometry } from "../src/geometries/BoxGeometry.js";
+import { BasicMaterial } from "../src/materials/BasicMaterial.js";
+import { Mesh } from "../src/objects/Mesh.js";
+import { OutlineRenderer } from "../src/renderers/OutlineRenderer.js";
+import { Scene } from "../src/scenes/Scene.js";
+
+const calls = [];
+const renderer = { autoClear: true, render: (scene, camera) => calls.push({ scene, camera, autoClear: renderer.autoClear }) };
+const outlines = new OutlineRenderer(renderer, { thresholdAngle: 20, color: 0xff0000 });
+const scene = new Scene();
+const mesh = new Mesh(new BoxGeometry(1, 1, 1), new BasicMaterial());
+mesh.position.set(2, 3, 4);
+scene.add(mesh);
+const camera = new PerspectiveCamera();
+outlines.render(scene, camera);
+assert.equal(calls.length, 1);
+assert.equal(calls[0].autoClear, false);
+assert.equal(renderer.autoClear, true);
+assert.equal(calls[0].scene.children.length, 1);
+assert.equal(calls[0].scene.children[0].matrixWorld.elements[12], 2);
+assert.ok(calls[0].scene.children[0].geometry.attributes.position.count > 0);
+const cached = calls[0].scene.children[0].geometry;
+outlines.render(scene, camera);
+assert.equal(calls[1].scene.children[0].geometry, cached);
+outlines.invalidate(mesh.geometry);
+outlines.render(scene, camera);
+assert.notEqual(calls[2].scene.children[0].geometry, cached);
+outlines.dispose();
+assert.throws(() => outlines.render(scene, camera), /disposed/);
+
+console.log("v9 outline renderer: ok");

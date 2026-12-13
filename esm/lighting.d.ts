@@ -93,16 +93,14 @@ export class CSM {
 export class CascadedShadowMap extends CSM {}
 
 export class LightClusterGrid {
-  clustersX: number;
-  clustersY: number;
-  clustersZ: number;
-  totalClusters: number;
-  near: number;
-  far: number;
-  clusterBuffer: Float32Array;
-  constructor(options?: { clustersX?: number; clustersY?: number; clustersZ?: number; near?: number; far?: number });
-  updateBounds(camera: Camera): void;
-  getClusterIndex(x: number, y: number, z: number): number;
+  xClusters: number; yClusters: number; zClusters: number; totalClusters: number; maxLightsPerCluster: number; maxLights: number; near: number; far: number;
+  clusterAABBs: any[]; lightGrid: Uint32Array; lightIndices: Uint32Array; packedLightData: Float32Array; activeLightCount: number; activeIndicesCount: number;
+  stats: { inputLights: number; activeLights: number; truncatedLights: number; indices: number; overflowClusters: number; droppedAssignments: number };
+  constructor(options?: { xClusters?: number; yClusters?: number; zClusters?: number; maxLightsPerCluster?: number; maxLights?: number; near?: number; far?: number });
+  resize(xClusters: number, yClusters: number, zClusters: number, maxLightsPerCluster?: number): this;
+  setDepthRange(near: number, far: number): this;
+  update(camera: Camera, lights: Light[]): this;
+  getClusterCoordinate(pixelX: number, pixelY: number, viewDepth: number, viewportWidth: number, viewportHeight: number): { x: number; y: number; z: number; index: number };
 }
 
 export class ClusteredLightingManager {

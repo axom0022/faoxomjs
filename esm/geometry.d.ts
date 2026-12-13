@@ -69,6 +69,15 @@ export class Geometry extends BufferGeometry {
   isGeometry: boolean;
 }
 
+export class InstancedBufferGeometry extends Geometry {
+  type: "InstancedBufferGeometry";
+  instanceCount: number;
+  readonly isInstancedBufferGeometry: true;
+  constructor();
+  copy(source: InstancedBufferGeometry): this;
+  clone(): InstancedBufferGeometry;
+}
+
 export class CSG {
   polygons: any[];
   constructor(polygons?: any[]);

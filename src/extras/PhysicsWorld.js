@@ -198,8 +198,17 @@ class PhysicsWorld {
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
             if (zaikd.isStatic && zaike.isStatic || zaikd.sleeping && zaike.sleeping) continue;
+            if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
             if (!zaikf) continue;
+            if (zaikd.isSensor || zaike.isSensor) {
+                if (zaika) {
+                    if (zaikd.onCollision) zaikd.onCollision(zaike, zaikf.normal, zaikf.penetration);
+                    if (zaike.onCollision) zaike.onCollision(zaikd, zaikf.normal.clone().negate(), zaikf.penetration);
+                    if (this.onCollision) this.onCollision(zaikd, zaike, zaikf.normal, zaikf.penetration);
+                }
+                continue;
+            }
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
@@ -301,9 +310,14 @@ class PhysicsWorld {
     raycast(zaika, zaikb, zaikc) {
         var zaikd = [];
         var zaike = zaikb === undefined ? Infinity : zaikb;
+        var zaikea = zaikc && (zaikc.exclude !== undefined || zaikc.mask !== undefined || zaikc.group !== undefined || zaikc.includeSensors !== undefined || zaikc.predicate || zaikc.firstHit !== undefined) ? zaikc : { exclude: zaikc };
+        var zaikeb = zaikea.mask === undefined ? 4294967295 : zaikea.mask >>> 0;
+        var zaikec = zaikea.group === undefined ? 4294967295 : zaikea.group >>> 0;
         for (var zaikf = 0; zaikf < this.bodies.length; zaikf++) {
             var zaikg = this.bodies[zaikf];
-            if (zaikg === zaikc) continue;
+            if (zaikg === zaikea.exclude || zaikea.includeSensors === false && zaikg.isSensor) continue;
+            if ((zaikeb & (zaikg.collisionGroup >>> 0)) === 0 || ((zaikg.collisionMask >>> 0) & zaikec) === 0) continue;
+            if (zaikea.predicate && !zaikea.predicate(zaikg)) continue;
             var zaikh = zaikg.shape.getAABB(zaikg.position, null, zaikg.rotation);
             var zaiki = zaika.intersectBox(zaikh);
             if (zaiki) {
@@ -326,7 +340,7 @@ class PhysicsWorld {
         zaikd.sort(function(zaika, zaikb) {
             return zaika.distance - zaikb.distance;
         });
-        return zaikd;
+        return zaikea.firstHit ? zaikd.slice(0, 1) : zaikd;
     }
 }
 

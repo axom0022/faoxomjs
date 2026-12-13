@@ -29,6 +29,64 @@ export class InstancedBufferAtt extends BufferAttribute<Float32Array> {
   constructor(array: Float32Array, itemSize: number, normalized?: boolean);
 }
 
+export class InstancedBufferAttribute<TArray extends ArrayLike<number> = ArrayLike<number>> extends BufferAttribute<TArray> {
+  readonly isInstancedBufferAttribute: true;
+  readonly isInstancedBufferAtt: true;
+  meshPerAttribute: number;
+  constructor(array: TArray, itemSize: number, normalized?: boolean, meshPerAttribute?: number);
+  clone(): InstancedBufferAttribute<TArray>;
+}
+
+export class InterleavedBuffer<TArray extends ArrayBufferView = Float32Array> {
+  array: TArray;
+  stride: number;
+  count: number;
+  usage: number;
+  needsUpdate: boolean;
+  version: number;
+  updateRanges: Array<{ start: number; count: number }>;
+  readonly isInterleavedBuffer: true;
+  constructor(array: TArray, stride: number);
+  setUsage(usage: number): this;
+  set(values: ArrayLike<number>, offset?: number): this;
+  addUpdateRange(start: number, count: number): this;
+  clearUpdateRanges(): this;
+  copy(source: InterleavedBuffer<TArray>): this;
+  clone(): InterleavedBuffer<TArray>;
+  onUpload(callback: () => void): this;
+}
+
+export class InstancedInterleavedBuffer<TArray extends ArrayBufferView = Float32Array> extends InterleavedBuffer<TArray> {
+  meshPerAttribute: number;
+  readonly isInstancedInterleavedBuffer: true;
+  constructor(array: TArray, stride: number, meshPerAttribute?: number);
+}
+
+export class InterleavedBufferAttribute<TArray extends ArrayBufferView = Float32Array> {
+  data: InterleavedBuffer<TArray>;
+  itemSize: number;
+  offset: number;
+  normalized: boolean;
+  readonly isInterleavedBufferAttribute: true;
+  readonly array: TArray;
+  readonly count: number;
+  needsUpdate: boolean;
+  readonly version: number;
+  constructor(data: InterleavedBuffer<TArray>, itemSize: number, offset: number, normalized?: boolean);
+  getX(index: number): number;
+  getY(index: number): number;
+  getZ(index: number): number;
+  getW(index: number): number;
+  setX(index: number, x: number): this;
+  setY(index: number, y: number): this;
+  setZ(index: number, z: number): this;
+  setW(index: number, w: number): this;
+  setXY(index: number, x: number, y: number): this;
+  setXYZ(index: number, x: number, y: number, z: number): this;
+  setXYZW(index: number, x: number, y: number, z: number, w: number): this;
+  clone(data?: InterleavedBuffer<TArray>): InterleavedBufferAttribute<TArray>;
+}
+
 export class EventDispatcher {
   addEventListener(type: string, listener: (event: any) => void): void;
   hasEventListener(type: string, listener: (event: any) => void): boolean;
@@ -144,6 +202,45 @@ export class PerspectiveCamera extends Camera {
   clearViewOffset(): void;
 }
 
+export interface GeodeticPosition { latitude: number; longitude: number; height: number; }
+export const WGS84_A: number;
+export const WGS84_F: number;
+export const WGS84_E2: number;
+export function geodeticToECEF(latitude: number, longitude: number, height?: number, target?: Float64Array): Float64Array;
+export function ecefToGeodetic(x: number, y: number, z: number, target?: Partial<GeodeticPosition>): GeodeticPosition;
+export class GeospatialCamera extends PerspectiveCamera {
+  override type: "GeospatialCamera";
+  readonly isGeospatialCamera: true;
+  ellipsoid: "WGS84";
+  origin: GeodeticPosition;
+  originECEF: Float64Array;
+  ecef: Float64Array;
+  geodetic: GeodeticPosition;
+  constructor(options?: { fov?: number; aspect?: number; near?: number; far?: number; latitude?: number; longitude?: number; height?: number; originLatitude?: number; originLongitude?: number; originHeight?: number });
+  setOrigin(latitude: number, longitude: number, height?: number, preservePosition?: boolean): this;
+  setGeodeticPosition(latitude: number, longitude: number, height?: number): this;
+  setECEFPosition(x: number, y: number, z: number): this;
+  updateLocalPosition(): this;
+  localToECEF(position: Vector3, target?: Float64Array): Float64Array;
+  getGeodeticPosition(target?: Partial<GeodeticPosition>): GeodeticPosition;
+  getECEFPosition(target?: Float64Array): Float64Array;
+  rebaseToCamera(): this;
+}
+
+export interface GeospatialTile { x: number; y: number; zoom: number; key: string; }
+export function normalizeTile(x: number, y: number, zoom: number): GeospatialTile;
+export class MemoryTileCache<T = any> { maxEntries: number; entries: Map<string, T>; constructor(maxEntries?: number); get(key: string): Promise<T | undefined>; set(key: string, value: T): Promise<void>; delete(key: string): Promise<boolean>; clear(): Promise<void>; }
+export class GeospatialProviderAdapter<T = any> {
+  id: string; type: "imagery" | "terrain"; attribution: string; minZoom: number; maxZoom: number; tileSize: number; cache: any; stats: { requests: number; cacheHits: number; deduplicated: number; failures: number };
+  constructor(options: { id?: string; type?: "imagery" | "terrain"; attribution?: string; minZoom?: number; maxZoom?: number; tileSize?: number; maxCacheEntries?: number; cache?: any | false; fetchTile: (tile: GeospatialTile, options: any) => T | Promise<T>; decodeTile?: (value: any, tile: GeospatialTile, options: any) => T | Promise<T> });
+  tileKey(x: number, y: number, zoom: number): string;
+  requestTile(x: number, y: number, zoom: number, options?: { signal?: AbortSignal; refresh?: boolean; cache?: boolean; [key: string]: any }): Promise<T>;
+  invalidateTile(x: number, y: number, zoom: number): Promise<this>;
+  clearCache(): Promise<this>;
+  getAttribution(): string;
+}
+export class GeospatialProviderCollection { providers: Map<string, GeospatialProviderAdapter>; register(provider: GeospatialProviderAdapter): this; unregister(id: string): boolean; get(id: string): GeospatialProviderAdapter | null; providersByType(type: "imagery" | "terrain"): GeospatialProviderAdapter[]; attributions(): string[]; request(id: string, x: number, y: number, zoom: number, options?: any): Promise<any>; }
+
 export interface MultiScreenDisplay { id: string | number; lowerLeft: Vector3; lowerRight: Vector3; upperLeft: Vector3; viewport: { x: number; y: number; width: number; height: number }; camera: PerspectiveCamera; enabled: boolean; metadata: any; bezel: { left: number; right: number; bottom: number; top: number }; projection: any; }
 export class MultiScreenFrustum {
   near: number; far: number; eye: Vector3; displays: Map<string | number, MultiScreenDisplay>; stats: Record<string, number>;
@@ -196,6 +293,23 @@ export class Mesh<TGeometry extends BufferGeometry = BufferGeometry, TMaterial e
   isMesh: boolean;
   constructor(geometry?: TGeometry, material?: TMaterial);
   raycast(raycaster: Raycaster, intersects: any[]): void;
+}
+
+export class ParticleFlowMap {
+  readonly isParticleFlowMap: true;
+  width: number; height: number; channels: number; data: ArrayLike<number>;
+  boundsMin: Vector2; boundsMax: Vector2; strength: number; encoding: string; wrap: string; axis: "xz" | "xy"; verticalChannel: number;
+  constructor(options?: { width?: number; height?: number; channels?: number; data?: ArrayLike<number>; texture?: any; boundsMin?: Vector2 | { x: number; y: number }; boundsMax?: Vector2 | { x: number; y: number }; strength?: number; encoding?: "signed" | "unorm"; wrap?: "clamp" | "repeat"; axis?: "xz" | "xy"; verticalChannel?: number });
+  sample(position: Vector3, target?: Vector3): Vector3;
+  apply(particle: { position: Vector3; velocity: Vector3 }, delta: number, options?: { target?: Vector3; mode?: "acceleration" | "velocity" | "blend"; influence?: number }): any;
+}
+
+export class ParticleSystem extends Mesh {
+  maxParticles: number; particles: any[]; gravity: Vector3; drag: number; flowMap: ParticleFlowMap | null; flowMode: string; flowInfluence: number;
+  constructor(options?: any);
+  spawn(options?: any): any;
+  update(delta: number, camera?: Camera): this;
+  rebuild(): this;
 }
 
 export class InstancedMesh<TGeometry extends BufferGeometry = BufferGeometry, TMaterial extends Material | Material[] = Material> extends Mesh<TGeometry, TMaterial> {
@@ -282,6 +396,57 @@ export interface WebGLRendererParameters {
   preserveDrawingBuffer?: boolean;
   powerPreference?: string;
   failIfMajorPerformanceCaveat?: boolean;
+}
+
+export const ShaderChunk: Record<string, string>;
+export function resolveShaderIncludes(source: string, chunks?: Record<string, string>): string;
+
+export class IBLShadowProbe {
+  position: Vector3;
+  staticVisibility: Float32Array;
+  dynamicVisibility: Float32Array;
+  visibility: Float32Array;
+  version: number;
+  dirty: boolean;
+}
+export class IBLShadowSystem {
+  readonly directionCount: number;
+  maxDistance: number;
+  bias: number;
+  dynamicUpdateBudget: number;
+  softness: number;
+  temporalBlend: number;
+  probes: IBLShadowProbe[];
+  stats: { rays: number; staticBakes: number; dynamicUpdates: number };
+  constructor(options?: { directionCount?: number; maxDistance?: number; bias?: number; dynamicUpdateBudget?: number; softness?: number; temporalBlend?: number });
+  addProbe(position: Vector3): IBLShadowProbe;
+  removeProbe(probe: IBLShadowProbe): this;
+  setStaticOccluders(objects?: Object3D[]): this;
+  setDynamicOccluders(objects?: Object3D[]): this;
+  bakeStatic(): this;
+  updateDynamic(budget?: number): number;
+  updateDynamicGPU(rayQuery: { trace(origins: Float32Array, directions: Float32Array, count: number, options: { near: number; far: number }): Promise<ArrayLike<number>> }, budget?: number): Promise<number>;
+  samplePosition(position: Vector3, normal: Vector3, options?: { probeCount?: number; strength?: number; minimum?: number }): number;
+  sample(probe: IBLShadowProbe, normal: Vector3, options?: { strength?: number; minimum?: number }): number;
+  applyToMaterial(probe: IBLShadowProbe, normal: Vector3, material: any, options?: { strength?: number; minimum?: number }): any;
+  invalidateStatic(probe?: IBLShadowProbe | null): this;
+  dispose(): this;
+}
+
+export class OutlineRenderer {
+  renderer: any;
+  thresholdAngle: number;
+  includeInvisible: boolean;
+  material: Material;
+  scene: Scene;
+  disposed: boolean;
+  stats: { frames: number; objects: number; geometries: number };
+  constructor(renderer: any, options?: { thresholdAngle?: number; includeInvisible?: boolean; material?: Material; color?: number | string | Color; opacity?: number; depthTest?: boolean; linewidth?: number });
+  geometryFor(geometry: BufferGeometry): BufferGeometry | null;
+  collect(objects: Object3D | Object3D[]): Object3D[];
+  render(scene: Scene, camera: Camera, objects?: Object3D | Object3D[]): this;
+  invalidate(geometry: BufferGeometry): this;
+  dispose(): this;
 }
 
 export class WebGLRenderer {
@@ -437,7 +602,12 @@ export class FloatingOrigin {
   origin: { x: number; y: number; z: number };
   rebaseCount: number;
   onRebase: ((shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void) | null;
-  constructor(options?: { threshold?: number; onRebase?: (shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void });
+  systems: Set<any>;
+  constructor(options?: { threshold?: number; systems?: Iterable<any>; onRebase?: (shift: { x: number; y: number; z: number }, origin: FloatingOrigin) => void });
+  registerSystem(system: any): this;
+  unregisterSystem(system: any): this;
+  worldToLocal(position: Vector3 | { x: number; y: number; z: number }, target?: Vector3): Vector3;
+  localToWorld(position: Vector3 | { x: number; y: number; z: number }, target?: Vector3): Vector3;
   rebase(scene: any, camera: any, shift: { x: number; y: number; z: number }, physicsWorld?: any): FloatingOrigin;
   update(scene: any, camera: any, physicsWorld?: any): boolean;
   cameraWorldPosition(camera: any, target?: any): any;

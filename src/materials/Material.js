@@ -47,6 +47,8 @@ class Material {
         this.aoMapIntensity = faoxomvalue(zanqa.aoMapIntensity, 1);
         this.normalScale = zanqa.normalScale && zanqa.normalScale.clone ? zanqa.normalScale.clone() : new Vector2(1, 1);
         this.clippingPlanes = zanqa.clippingPlanes || null;
+        this.onBeforeCompile = typeof zanqa.onBeforeCompile === "function" ? zanqa.onBeforeCompile : Material.prototype.onBeforeCompile;
+        if (typeof zanqa.customProgramCacheKey === "function") this.customProgramCacheKey = zanqa.customProgramCacheKey;
         this.needsUpdate = true;
     }
     clone() {
@@ -89,7 +91,9 @@ class Material {
             alphaMap: this.alphaMap,
             envMap: this.envMap,
             metalness: this.metalness,
-            roughness: this.roughness
+            roughness: this.roughness,
+            onBeforeCompile: this.onBeforeCompile,
+            customProgramCacheKey: this.customProgramCacheKey === Material.prototype.customProgramCacheKey ? undefined : this.customProgramCacheKey
         });
     }
     dispose() {
@@ -118,6 +122,12 @@ Object.defineProperty(Material.prototype, "map", {
         this.needsUpdate = true;
     }
 });
+
+Material.prototype.onBeforeCompile = function() {};
+
+Material.prototype.customProgramCacheKey = function() {
+    return this.onBeforeCompile.toString();
+};
 
 Material.prototype.isMaterial = true;
 

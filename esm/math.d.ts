@@ -245,10 +245,12 @@ export class Color {
   constructor(r?: number | string | Color, g?: number, b?: number);
   set(value: number | string | Color): this;
   setScalar(scalar: number): this;
-  setHex(hex: number): this;
-  setRGB(r: number, g: number, b: number): this;
+  setHex(hex: number, colorSpace?: "srgb" | "srgb-linear" | "linear"): this;
+  setRGB(r: number, g: number, b: number, colorSpace?: "srgb" | "srgb-linear" | "linear"): this;
   setHSL(h: number, s: number, l: number): this;
-  setStyle(style: string): this;
+  setStyle(style: string, colorSpace?: "srgb" | "srgb-linear" | "linear"): this;
+  convertSRGBToLinear(): this;
+  copySRGBToLinear(color: Color): this;
   clone(): Color;
   copy(color: Color): this;
   add(color: Color): this;
@@ -266,6 +268,13 @@ export class Color {
   fromArray(array: number[] | ArrayLike<number>, offset?: number): this;
   toArray(array?: number[], offset?: number): number[];
 }
+
+export const ColorManagement: {
+  enabled: boolean;
+  workingColorSpace: string;
+  defaultInputColorSpace: string;
+  toWorking(value: number, colorSpace?: string): number;
+};
 
 export class Ray {
   origin: Vector3;

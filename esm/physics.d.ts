@@ -14,6 +14,9 @@ export interface RigidBodyOptions {
   angularDamping?: number;
   type?: "dynamic" | "static" | "kinematic";
   collider?: any;
+  collisionGroup?: number;
+  collisionMask?: number;
+  isSensor?: boolean;
 }
 
 export class RigidBody {
@@ -31,6 +34,9 @@ export class RigidBody {
   angularDamping: number;
   type: "dynamic" | "static" | "kinematic";
   collider: any;
+  collisionGroup: number;
+  collisionMask: number;
+  isSensor: boolean;
   aabb: Box3;
   constructor(options?: RigidBodyOptions);
   applyForce(force: Vector3, worldPoint?: Vector3): void;
@@ -201,6 +207,9 @@ export class PhysicsWorld {
   addConstraint(constraint: Constraint): void;
   removeConstraint(constraint: Constraint): void;
   step(dt: number): void;
+  snapshot(): any;
+  restore(snapshot: any): this;
+  raycast(ray: Ray, maxDistance?: number, options?: RigidBody | { exclude?: RigidBody; mask?: number; group?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean; firstHit?: boolean }): Array<{ body: RigidBody; point: Vector3; normal: Vector3; distance: number }>;
 }
 
 export class GPUBroadphase {

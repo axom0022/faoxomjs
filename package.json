@@ -139,7 +139,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck"
+    "test": "npm run typecheck",
+    "benchmark:engines": "node benchmarks/engine-comparison.mjs",
+    "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead"
   },
   "publishConfig": {
     "access": "public"

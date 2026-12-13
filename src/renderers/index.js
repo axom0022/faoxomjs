@@ -2,6 +2,12 @@ export * from "./SunBeam.js";
 
 export * from "./WebGLRenderer.js";
 
+export * from "./ShaderChunk.js";
+
+export * from "./OutlineRenderer.js";
+
+export * from "./IBLShadowSystem.js";
+
 export * from "./RenderTarget.js";
 
 export * from "./WebGLRenderTarget.js";
@@ -170,3 +176,33 @@ export * from "./RayQueryLightingBridge.js";
 export * from "./AdvancedLightingQualityController.js";
 
 export * from "./AdvancedLightingFrameGraph.js";
+
+export * from "./AutonomousRendering.js";
+
+export * from "./AdaptiveCinematicPipeline.js";
+
+export * from "./BrowserPathTracingProvider.js";
+
+export * from "./DirectionalRadianceCache.js";
+
+export * from "./VirtualShadowLightManager.js";
+
+export * from "./VirtualShadowPhysicalPagePool.js";
+
+export * from "./VirtualShadowAlphaCasterPipeline.js";
+
+export * from "./PointVirtualShadowSeamFilter.js";
+
+export * from "./GPUDirectionalRadianceCache.js";
+
+export * from "./GlossyDirectionalRadianceCache.js";
+
+export * from "./VirtualShadowTransmittanceAtlas.js";
+
+export * from "./VirtualGeometryStressCertification.js";
+
+export * from "./WebGPUSpectralPathTracingProvider.js";
+
+export * from "./AnalyticDifferentiableRendering.js";
+
+export * from "./VirtualGeometryPathTracingAdapter.js";

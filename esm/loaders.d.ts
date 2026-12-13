@@ -1,4 +1,4 @@
-import { Group, Scene, Object3D } from "./core.js";
+import { Group, Scene, Object3D, Mesh } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
 
 export interface StreamedAssetLevel { id?: string | number; quality?: number; url?: string; bytes?: number; range?: [number, number]; decode?: (buffer: ArrayBuffer, context: any) => any | Promise<any>; metadata?: any; }
@@ -165,6 +165,51 @@ export class FaoxPacker {
 export class FaoxLoader {
   parse(source: ArrayBuffer | Uint8Array): { scene: any; clips: any[]; hash: string; head: any; byteLength: number };
   load(url: string): Promise<{ scene: any; clips: any[]; hash: string; head: any; byteLength: number }>;
+}
+
+export const FBX_ROTATION_ORDERS: readonly string[];
+export function fbxRotationOrder(node: any): string;
+export function fbxLocalTransform(node: any, target?: import("./math.js").Matrix4): import("./math.js").Matrix4;
+export function fbxGeometricTransform(node: any, target?: import("./math.js").Matrix4): import("./math.js").Matrix4;
+export function applyFBXTransform(node: any, object: Object3D): Object3D;
+
+export interface SPZResult { count: number; positions: Float32Array; scales: Float32Array; rotations: Float32Array; colors: Float32Array; sh: { degree: number; coefficients: Float32Array } | null; version: number; fractionalBits?: number; flags?: number; }
+export interface SPZLoaderOptions { maxPoints?: number; gzipDecompress?: (bytes: Uint8Array) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>; zstdDecompress?: (bytes: Uint8Array) => ArrayBuffer | Uint8Array | Promise<ArrayBuffer | Uint8Array>; version4Decoder?: (bytes: Uint8Array, context: { magic: number; maxPoints: number }) => SPZResult | Promise<SPZResult>; }
+export class SPZLoader {
+  manager: any;
+  options: SPZLoaderOptions;
+  constructor(manager?: any, options?: SPZLoaderOptions);
+  setZstdDecompressor(provider: SPZLoaderOptions["zstdDecompress"] | null): this;
+  setVersion4Decoder(provider: SPZLoaderOptions["version4Decoder"] | null): this;
+  setMaxPoints(maxPoints: number): this;
+  load(url: string, onLoad?: (result: SPZResult) => void, onProgress?: (event: any) => void, onError?: (error: any) => void): this;
+  parse(data: ArrayBuffer | Uint8Array): Promise<SPZResult>;
+}
+
+export interface MSDFGlyph { unicode: number; advance: number; planeBounds?: { left: number; bottom: number; right: number; top: number }; atlasBounds?: { left: number; bottom: number; right: number; top: number }; }
+export interface MSDFFontMetadata { atlas: { width: number; height: number; distanceRange?: number; [key: string]: any }; metrics?: { lineHeight?: number; [key: string]: any }; glyphs: MSDFGlyph[]; kerning?: Array<{ unicode1: number; unicode2: number; advance: number }>; }
+export class MSDFFont {
+  readonly isMSDFFont: true;
+  metadata: MSDFFontMetadata; atlas: MSDFFontMetadata["atlas"]; metrics: any; texture: any; glyphs: Map<number, MSDFGlyph>; kernings: Map<string, number>;
+  constructor(metadata: MSDFFontMetadata, texture?: any);
+  glyph(codePoint: number): MSDFGlyph | null;
+  glyphById(glyphId: number): MSDFGlyph | null;
+  kerning(left: number, right: number): number;
+}
+export interface MSDFShapedGlyph { codePoint?: number; unicode?: number; glyphId?: number; glyph?: MSDFGlyph; cluster?: number; advance?: number; xAdvance?: number; xOffset?: number; yOffset?: number; }
+export interface MSDFTextShaper { shape(text: string, options: { font: MSDFFont; direction: string; language: string; script: string; features: Record<string, any>; lineIndex: number }): MSDFShapedGlyph[]; }
+export class MSDFText extends Mesh {
+  readonly isMSDFText: true;
+  font: MSDFFont; text: string; fontSize: number; lineHeight: number; letterSpacing: number; align: "left" | "center" | "right"; flipY: boolean;
+  shaper: MSDFTextShaper | null; direction: string; language: string; script: string; features: Record<string, any>;
+  layout: { lines: number; glyphs: number; width: number; height: number };
+  constructor(text: string, options: { font: MSDFFont | MSDFFontMetadata; texture?: any; material?: any; color?: any; opacity?: number; fontSize?: number; lineHeight?: number; letterSpacing?: number; align?: "left" | "center" | "right"; flipY?: boolean; threshold?: number; depthTest?: boolean; depthWrite?: boolean; side?: any; shaper?: MSDFTextShaper; direction?: string; language?: string; script?: string; features?: Record<string, any> });
+  measureLines(): Array<{ codes: number[]; width: number }>;
+  updateGeometry(): this;
+  setText(text: string): this;
+  setShaper(shaper: MSDFTextShaper | null, options?: { direction?: string; language?: string; script?: string; features?: Record<string, any> }): this;
+  setColor(color: any): this;
+  setOpacity(opacity: number): this;
 }
 
 export const FAOX_VERSION: number;

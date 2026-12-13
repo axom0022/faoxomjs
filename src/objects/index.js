@@ -15,6 +15,7 @@ export * from "./MeshPool.js";
 export * from "./LOD.js";
 
 export * from "./ParticleSystem.js";
+export * from "./ParticleFlowMap.js";
 
 export * from "./Line.js";
 

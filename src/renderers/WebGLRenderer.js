@@ -18,6 +18,8 @@ import { InstancedMesh, LOD, Line, LineLoop, LineSegments, Mesh, Points, Sprite 
 
 import { OcclusionCuller } from "./OcclusionCuller.js";
 
+import { ShaderChunk, resolveShaderIncludes } from "./ShaderChunk.js";
+
 import { WebGLRenderTarget } from "./WebGLRenderTarget.js";
 
 class WebGLRenderer {
@@ -434,6 +436,22 @@ class WebGLRenderer {
         if (this.gl) this.gl.clearColor(this.clearColor.r, this.clearColor.g, this.clearColor.b, this.clearAlpha);
         return this;
     }
+    prepareMaterialShader(zauga, zaugb, zaugc) {
+        var zaugd = {
+            vertexShader: String(zaugb.vertexShader || ""),
+            fragmentShader: String(zaugb.fragmentShader || ""),
+            uniforms: Object.assign({}, zaugb.uniforms || {})
+        };
+        if (zauga && typeof zauga.onBeforeCompile === "function") zauga.onBeforeCompile(zaugd, this, zaugc || null);
+        zaugd.vertexShader = resolveShaderIncludes(zaugd.vertexShader, ShaderChunk);
+        zaugd.fragmentShader = resolveShaderIncludes(zaugd.fragmentShader, ShaderChunk);
+        return zaugd;
+    }
+    materialProgramCacheKey(zauga) {
+        if (!zauga || typeof zauga.customProgramCacheKey !== "function") return "";
+        var zaugb = zauga.customProgramCacheKey();
+        return zaugb === undefined || zaugb === null ? "" : String(zaugb);
+    }
     compileShader(zauga, zaugb) {
         var zaugc = this.gl;
         if (!zaugc) return null;
@@ -449,7 +467,9 @@ class WebGLRenderer {
     getShaderProgram(zauga, zaugb) {
         var zaugc = this.gl;
         if (!zaugc) return null;
-        var zaugd = !!this.isWebGL2 && (zauga.glslVersion === 300 || zauga.glslVersion === "300 es" || /^\s*#version\s+300\s+es/m.test(zauga.vertexShader) || /^\s*#version\s+300\s+es/m.test(zauga.fragmentShader));
+        var shader = this.prepareMaterialShader(zauga, { vertexShader: zauga.vertexShader, fragmentShader: zauga.fragmentShader, uniforms: zauga.uniforms }, zaugb);
+        zauga._hookUniforms = shader.uniforms;
+        var zaugd = !!this.isWebGL2 && (zauga.glslVersion === 300 || zauga.glslVersion === "300 es" || /^\s*#version\s+300\s+es/m.test(shader.vertexShader) || /^\s*#version\s+300\s+es/m.test(shader.fragmentShader));
         var zauge = zaugd ? "in" : "attribute";
         var zaugf = !!(zaugb && zaugb instanceof InstancedMesh);
         var zaugg = zaugf && !!(zaugb && (zaugb.instanceColor || zaugb.geometry && zaugb.geometry.attributes && zaugb.geometry.attributes.instanceColor));
@@ -464,16 +484,16 @@ class WebGLRenderer {
         var zaugm = [ [ "position", "vec3", zauge + " vec3 position;" ], [ "normal", "vec3", zauge + " vec3 normal;" ], [ "uv", "vec2", zauge + " vec2 uv;" ], [ "color", "vec3", zauge + " vec3 color;" ], [ "instanceMatrix", "mat4", zauge + " mat4 instanceMatrix;" ], [ "instanceColor", "vec3", zauge + " vec3 instanceColor;" ] ];
         for (var zaugn = 0; zaugn < zaugm.length; zaugn++) {
             var zaugo = new RegExp("(?:layout\\s*\\([^)]*\\)\\s*)?(?:attribute|in)\\s+(?:(?:lowp|mediump|highp)\\s+)?\\w+\\s+" + zaugm[zaugn][0] + "\\s*;");
-            if (!zaugo.test(zauga.vertexShader)) zaugl += zaugm[zaugn][2] + "\n";
+            if (!zaugo.test(shader.vertexShader)) zaugl += zaugm[zaugn][2] + "\n";
         }
         var zaugp = [ "modelMatrix", "modelViewMatrix", "viewMatrix", "projectionMatrix", "normalMatrix" ];
         for (var zaugq = 0; zaugq < zaugp.length; zaugq++) {
             var zaugr = zaugp[zaugq] === "normalMatrix" ? "mat3" : "mat4";
-            if (zauga.vertexShader.indexOf("uniform " + zaugr + " " + zaugp[zaugq]) < 0) zaugl += "uniform " + zaugr + " " + zaugp[zaugq] + ";\n";
+            if (shader.vertexShader.indexOf("uniform " + zaugr + " " + zaugp[zaugq]) < 0) zaugl += "uniform " + zaugr + " " + zaugp[zaugq] + ";\n";
         }
-        var zaugs = faoxomprepareshadersource(zaugi + zaugl + zauga.vertexShader, "vertex", zaugd);
-        var zaugt = faoxomprepareshadersource(zaugi + zauga.fragmentShader, "fragment", zaugd);
-        var zaugu = (zauga.side || 0) + ":" + (zaugf ? "i" : "ni") + ":" + (zaugg ? "c" : "nc");
+        var zaugs = faoxomprepareshadersource(zaugi + zaugl + shader.vertexShader, "vertex", zaugd);
+        var zaugt = faoxomprepareshadersource(zaugi + shader.fragmentShader, "fragment", zaugd);
+        var zaugu = (zauga.side || 0) + ":" + (zaugf ? "i" : "ni") + ":" + (zaugg ? "c" : "nc") + ":" + this.materialProgramCacheKey(zauga);
         if (zauga._cachedProgKey === zaugu && zauga._cachedProg && !zauga.needsUpdate) return zauga._cachedProg;
         var zaugv = "shader:" + zaugs + "\n---\n" + zaugt + ":" + zaugu;
         if (this.programCache[zaugv]) return this.programCache[zaugv];
@@ -492,6 +512,7 @@ class WebGLRenderer {
         zaugc.linkProgram(zaugy);
         if (!zaugc.getProgramParameter(zaugy, zaugc.LINK_STATUS)) return null;
         zaugy.customShader = true;
+        zaugy.customUniforms = shader.uniforms;
         zaugy.uniforms = {};
         var zaugz = {};
         var zaugaa = (zaugs + "\n" + zaugt).matchAll ? (zaugs + "\n" + zaugt).matchAll(/uniform\s+\w+\s+(\w+)(?:\s*\[\s*(\d+)\s*\])?\s*;/g) : [];
@@ -520,6 +541,8 @@ class WebGLRenderer {
         var zauge = zaugb && (zaugb.isTexture || zaugb.isDepthTexture || zaugb.glTexture || zaugb.hdrData || zaugb.compressed || typeof WebGLTexture !== "undefined" && zaugb instanceof WebGLTexture || zaugb.isWebGLTexture || zaugb.source !== undefined && zaugb.minFilter !== undefined);
         if (zauge) {
             var zaugf = this._shaderTextureUnit || 0;
+            var zaughLimit = zaugd.getParameter && zaugd.MAX_TEXTURE_IMAGE_UNITS !== undefined ? zaugd.getParameter(zaugd.MAX_TEXTURE_IMAGE_UNITS) : 0;
+            if (zaughLimit && zaugf >= zaughLimit) throw new Error("No texture unit available for custom shader uniform " + (zaugc || ""));
             this._shaderTextureUnit = zaugf + 1;
             if (zaugd.activeTexture) zaugd.activeTexture(zaugd.TEXTURE0 + zaugf);
             var zaugg = null;
@@ -567,15 +590,34 @@ class WebGLRenderer {
             }
             zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauge, zaugb, zaugd));
             zaugc.enableVertexAttribArray(zauga);
-            zaugc.vertexAttribPointer(zauga, zaugd.itemSize, this.getAttributeType(zaugd), !!zaugd.normalized, 0, 0);
+            zaugc.vertexAttribPointer(zauga, zaugd.itemSize, this.getAttributeType(zaugd), !!zaugd.normalized, this.getAttributeStride(zaugd), this.getAttributeOffset(zaugd));
         }.bind(this);
         zaugh(0, "position", zaugg.position);
         zaugh(1, "normal", zaugg.normal);
         zaugh(2, "uv", zaugg.uv);
         zaugh(3, "color", zaugg.color || zaugg.colors);
-        var zaugi = zauga instanceof InstancedMesh && zauga.count > 0;
+        var zaugha = [];
+        for (var zaughb in zaugg) {
+            if (zaughb === "position" || zaughb === "normal" || zaughb === "uv" || zaughb === "color" || zaughb === "colors" || zaughb === "instanceColor") continue;
+            var zaughc = zaugc.getAttribLocation(zaugf, zaughb);
+            if (zaughc < 0) continue;
+            var zaughd = zaugg[zaughb];
+            zaugh(zaughc, zaughb, zaughd);
+            var zaughe = zaughd.isInstancedBufferAttribute || zaughd.isInterleavedBufferAttribute && zaughd.data && zaughd.data.isInstancedInterleavedBuffer;
+            this.setInstanceDivisor(zaughc, zaughe ? zaughd.meshPerAttribute || zaughd.data.meshPerAttribute || 1 : 0);
+            zaugha.push({ location: zaughc, instanced: zaughe });
+        }
+        var zaughf = Infinity;
+        for (var zaughg in zaugg) {
+            var zaughh = zaugg[zaughg];
+            var zaughi = zaughh.isInstancedBufferAttribute || zaughh.isInterleavedBufferAttribute && zaughh.data && zaughh.data.isInstancedInterleavedBuffer;
+            if (zaughi) zaughf = Math.min(zaughf, zaughh.count * (zaughh.meshPerAttribute || zaughh.data.meshPerAttribute || 1));
+        }
+        var zaughj = zauga instanceof InstancedMesh ? zauga.count : zauge.isInstancedBufferGeometry ? zauge.instanceCount : zaughf;
+        if (!isFinite(zaughj)) zaughj = zaughf;
+        var zaugi = zaughj > 0 && (zauga instanceof InstancedMesh || zauge.isInstancedBufferGeometry || isFinite(zaughf));
         var zaugj = zaugi ? this.getInstanceExtension() : null;
-        if (zaugi) {
+        if (zauga instanceof InstancedMesh && zaugi) {
             var zaugk = this.instanceBufferCache ? this.instanceBufferCache.get(zauga) : null;
             if (!zaugk) {
                 zaugk = {};
@@ -617,11 +659,13 @@ class WebGLRenderer {
             }
         } else {
             for (var zaugs = 6; zaugs < 10; zaugs++) {
-                zaugc.disableVertexAttribArray(zaugs);
-                this.setInstanceDivisor(zaugs, 0);
+                var zaugsa = false;
+                for (var zaugsb = 0; zaugsb < zaugha.length; zaugsb++) if (zaugha[zaugsb].location === zaugs) zaugsa = true;
+                if (!zaugsa) { zaugc.disableVertexAttribArray(zaugs); this.setInstanceDivisor(zaugs, 0); }
             }
-            zaugc.disableVertexAttribArray(10);
-            this.setInstanceDivisor(10, 0);
+            var zaugsc = false;
+            for (var zaugsd = 0; zaugsd < zaugha.length; zaugsd++) if (zaugha[zaugsd].location === 10) zaugsc = true;
+            if (!zaugsc) { zaugc.disableVertexAttribArray(10); this.setInstanceDivisor(10, 0); }
         }
         var zaugt = zauga.matrixWorld;
         var zaugu = zaugb.matrixWorldInverse;
@@ -638,7 +682,7 @@ class WebGLRenderer {
         };
         for (var zaugy in zaugx) this.setShaderUniform(zaugf.uniforms[zaugy], zaugx[zaugy], zaugy);
         this._shaderTextureUnit = 0;
-        var zaugz = zaugd.uniforms || {};
+        var zaugz = zaugd._hookUniforms || zaugd.uniforms || {};
         for (var zaugaa in zaugz) this.setShaderUniform(zaugf.uniforms[zaugaa], zaugz[zaugaa], zaugaa);
         if (zaugf.uniforms.pointSize) zaugc.uniform1f(zaugf.uniforms.pointSize, zaugd.size || zaugd.pointSize || 1);
         if (zauga instanceof Line && zaugc.lineWidth) zaugc.lineWidth(zaugd.linewidth || zaugd.width || 1);
@@ -684,21 +728,21 @@ class WebGLRenderer {
             var zaugao = zaugam ? 4 : 2;
             zaugc.bindBuffer(zaugc.ELEMENT_ARRAY_BUFFER, this.getIndexBuffer(zauge, zaugaf));
             if (zaugi && zaugj) {
-                if (zaugj.drawElementsInstanced) zaugj.drawElementsInstanced(zaugai, zaugal, zaugan, zaugah * zaugao, zauga.count); else if (zaugj.drawElementsInstancedANGLE) zaugj.drawElementsInstancedANGLE(zaugai, zaugal, zaugan, zaugah * zaugao, zauga.count);
+                if (zaugj.drawElementsInstanced) zaugj.drawElementsInstanced(zaugai, zaugal, zaugan, zaugah * zaugao, zaughj); else if (zaugj.drawElementsInstancedANGLE) zaugj.drawElementsInstancedANGLE(zaugai, zaugal, zaugan, zaugah * zaugao, zaughj);
             } else {
                 zaugc.drawElements(zaugai, zaugal, zaugan, zaugah * zaugao);
             }
-            this.info.render.triangles += Math.floor(zaugal / 3) * (zaugi ? zauga.count : 1);
+            this.info.render.triangles += Math.floor(zaugal / 3) * (zaugi ? zaughj : 1);
         } else {
             var zaugap = zaugg.position;
             var zaugaq = zaugap ? zaugap.count !== undefined ? zaugap.count : zaugap.array ? zaugap.array.length / (zaugap.itemSize || 3) : 0 : 0;
             var zaugar = Math.min(zaugaq - zaugah, zaugag.count !== undefined ? zaugag.count : Infinity);
             if (zaugi && zaugj) {
-                if (zaugj.drawArraysInstanced) zaugj.drawArraysInstanced(zaugai, zaugah, zaugar, zauga.count); else if (zaugj.drawArraysInstancedANGLE) zaugj.drawArraysInstancedANGLE(zaugai, zaugah, zaugar, zauga.count);
+                if (zaugj.drawArraysInstanced) zaugj.drawArraysInstanced(zaugai, zaugah, zaugar, zaughj); else if (zaugj.drawArraysInstancedANGLE) zaugj.drawArraysInstancedANGLE(zaugai, zaugah, zaugar, zaughj);
             } else {
                 zaugc.drawArrays(zaugai, zaugah, zaugar);
             }
-            this.info.render.triangles += Math.floor(zaugar / 3) * (zaugi ? zauga.count : 1);
+            this.info.render.triangles += Math.floor(zaugar / 3) * (zaugi ? zaughj : 1);
         }
         this.info.render.calls++;
     }
@@ -713,9 +757,18 @@ class WebGLRenderer {
         if (!zaugc) return null;
         var zaugd = zaugb && zaugb.skeleton && zaugb.skeleton.bones && zaugb.skeleton.bones.length > 64 ? Math.ceil(zaugb.skeleton.bones.length / 16) * 16 : 64;
         var zauge = this.programSignature(zauga) + "|bones" + zaugd;
-        if (this.programCache[zauge]) return this.programCache[zauge];
         var zaugf = "attribute vec3 position; attribute vec3 normal; attribute vec2 uv; attribute vec3 colorAttribute; attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 instanceMatrix0; attribute vec4 instanceMatrix1; attribute vec4 instanceMatrix2; attribute vec4 instanceMatrix3; attribute vec4 tangent; attribute vec2 uv1; uniform mat4 modelMatrix; uniform mat4 viewMatrix; uniform mat4 projectionMatrix; uniform mat3 normalMatrix; uniform mat4 boneMatrices[" + zaugd + "]; uniform sampler2D displacementMap; uniform int useDisplacementMap; uniform float displacementScale; uniform float displacementBias; uniform int useSkinning; uniform int useInstancing; uniform float pointSize; uniform float uLogDepthFC; varying vec3 vNormal; varying vec3 vPosition; varying vec2 vUv; varying vec3 vColor; varying vec3 vTangent; varying float vTangentSign; varying float vDepth; varying vec2 vUv1; void main(){ vec4 local=vec4(position,1.0); vec3 localNormal=normal; vec3 localTangent=tangent.xyz; if(useSkinning==1){ mat4 skin=boneMatrices[int(skinIndex.x)]*skinWeight.x+boneMatrices[int(skinIndex.y)]*skinWeight.y+boneMatrices[int(skinIndex.z)]*skinWeight.z+boneMatrices[int(skinIndex.w)]*skinWeight.w; local=skin*local; localNormal=mat3(skin)*normal; localTangent=mat3(skin)*localTangent; } if(useDisplacementMap==1) local.xyz+=localNormal*(texture2D(displacementMap,uv).r*2.0-1.0)*displacementScale+localNormal*displacementBias; if(useInstancing==1){ mat4 instance=mat4(instanceMatrix0,instanceMatrix1,instanceMatrix2,instanceMatrix3); local=instance*local; localNormal=mat3(instance)*localNormal; localTangent=mat3(instance)*localTangent; } vec4 world=modelMatrix*local; vec4 viewPosition=viewMatrix*world; vPosition=world.xyz; vDepth=-viewPosition.z; vNormal=normalize(normalMatrix*localNormal); vTangent=normalize(normalMatrix*localTangent); vTangentSign=tangent.w; vUv=uv; vUv1=uv1; vColor=colorAttribute; gl_Position=projectionMatrix*viewPosition; if(uLogDepthFC>0.0){gl_Position.z=(log2(max(1e-6,gl_Position.w+1.0))*uLogDepthFC-1.0)*gl_Position.w;} gl_PointSize=pointSize; }";
-        var zaugg = "precision highp float; const float PI=3.14159265359; uniform vec3 color; uniform vec3 emissive; uniform float opacity; uniform int alphaTest; uniform float alphaCutoff; uniform vec3 cameraPosition; uniform int lightCount; uniform vec3 lightPosition[8]; uniform vec3 lightDirection[8]; uniform vec3 lightColor[8]; uniform vec3 lightGroundColor[8]; uniform float lightIntensity[8]; uniform float lightDistance[8]; uniform float lightCone[8]; uniform float lightPenumbra[8]; uniform int lightType[8]; uniform vec4 lightArea[8]; uniform vec3 lightRectRight[8]; uniform sampler2D ltcMatTexture; uniform sampler2D ltcAmpTexture; uniform sampler2D lightEmissiveTexture; uniform sampler2D diffuseMap; uniform sampler2D normalMap; uniform sampler2D roughnessMap; uniform sampler2D metalnessMap; uniform sampler2D aoMap; uniform sampler2D emissiveMap; uniform sampler2D alphaMap; uniform sampler2D shadowMap0; uniform sampler2D shadowMap1; uniform sampler2D shadowMap2; uniform sampler2D shadowMap3; uniform samplerCube pointShadowMap; uniform samplerCube envMap; uniform mat4 shadowMatrix0; uniform mat4 shadowMatrix1; uniform mat4 shadowMatrix2; uniform mat4 shadowMatrix3; uniform vec4 shadowSplits; uniform int shadowCascadeCount; uniform int useDiffuseMap; uniform int useNormalMap; uniform int useRoughnessMap; uniform int useMetalnessMap; uniform int useAoMap; uniform int useEmissiveMap; uniform int useAlphaMap; uniform int useEnvMap; uniform int useShadow; uniform int shadowMode; uniform float shadowBias; uniform float shadowFar; uniform vec3 shadowLightPosition; uniform int contactShadowEnabled; uniform float contactShadowDistance; uniform float contactShadowStrength; uniform float envMapIntensity; uniform float aoMapIntensity; uniform vec2 normalScale; uniform float metallic; uniform float roughness; uniform float clearcoat; uniform float clearcoatRoughness; uniform float sheen; uniform vec3 sheenColor; uniform float sheenRoughness; uniform float transmission; uniform float ior; uniform float iridescence; uniform float iridescenceIor; uniform float iridescenceThickness; uniform float anisotropy; uniform float anisotropyRotation; uniform float specularIntensity; uniform vec3 specularColor; uniform float thickness; uniform float attenuationDistance; uniform vec3 attenuationColor; uniform float dispersion; uniform float subsurface; uniform vec3 subsurfaceColor; uniform float subsurfaceRadius; uniform sampler2D parallaxMap; uniform int useParallaxMap; uniform float parallaxScale; uniform float parallaxMinLayers; uniform float parallaxMaxLayers; uniform mat3 diffuseMapTransform; uniform int diffuseUvChannel; uniform float exposure; uniform float gammaValue; uniform int toneMapping; uniform vec4 uClipPlanes[8]; uniform int uClipPlaneCount; uniform int useVertexColor; uniform int unlit; uniform int fogEnabled; uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vNormal; varying vec3 vPosition; varying vec2 vUv; varying vec2 vUv1; varying vec3 vColor; varying vec3 vTangent; varying float vTangentSign; varying float vDepth; float distributionGGX(vec3 N,vec3 H,float a){ float a2=a*a; float n=max(dot(N,H),0.0); float n2=n*n; float dterm=n2*(a2-1.0)+1.0; return a2/max(PI*dterm*dterm,0.00000001); } float geometrySchlickGGX(float n,float k){ return n/max(n*(1.0-k)+k,0.0001); } float geometrySmith(vec3 N,vec3 V,vec3 L,float k){ return geometrySchlickGGX(max(dot(N,V),0.0),k)*geometrySchlickGGX(max(dot(N,L),0.0),k); } vec3 fresnelSchlick(float c,vec3 F0){ return F0+(1.0-F0)*pow(1.0-c,5.0); } float fresnelScalar(float c,float f0){ return f0+(1.0-f0)*pow(1.0-c,5.0); } float distributionGGXAnisotropic(vec3 N,vec3 H,vec3 Tp,vec3 Bp,float at,float ab){ float NdotH=max(dot(N,H),0.0); float TdotH=dot(Tp,H)/at; float BdotH=dot(Bp,H)/ab; float denom=TdotH*TdotH+BdotH*BdotH+NdotH*NdotH; return 1.0/max(PI*at*ab*denom*denom,0.00000001); } vec3 thinFilmF0(vec3 f0,float eta2,float thickness,float cosTheta1){ if(thickness<=0.0) return f0; float sin2=(1.0-cosTheta1*cosTheta1)/(eta2*eta2); if(sin2>=1.0) return f0; float cos2=sqrt(1.0-sin2); float r12a=(eta2*cosTheta1-cos2)/(eta2*cosTheta1+cos2); float R12=r12a*r12a; vec3 R23=clamp(f0,vec3(0.0),vec3(1.0)); vec3 delta=4.0*PI*eta2*thickness*cos2/vec3(680.0,550.0,440.0); vec3 interference=2.0*sqrt(R12*R23)*cos(delta); return clamp((R12+R23+interference)/max(1.0+R12*R23+interference,vec3(0.0001)),vec3(0.0),vec3(1.0)); } float pcf0(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap0,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf1(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap1,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf2(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap2,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf3(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap3,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float cascadeShadow(){ if(shadowCascadeCount<=1) return pcf0(shadowMatrix0*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.x) return pcf0(shadowMatrix0*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.y) return pcf1(shadowMatrix1*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.z) return pcf2(shadowMatrix2*vec4(vPosition,1.0)); return pcf3(shadowMatrix3*vec4(vPosition,1.0)); } vec3 toneMapColor(vec3 c){ if(toneMapping==1) return c/(c+vec3(1.0)); if(toneMapping==2){ c=max(vec3(0.0),c-0.004); return (c*(6.2*c+0.5))/(c*(6.2*c+1.7)+0.06); } return c; } vec3 ltcEdge(vec3 v1,vec3 v2){ vec3 c=cross(v1,v2); float l=length(c); if(l<1e-12) return vec3(0.0); float th=acos(clamp(dot(v1,v2),-0.9999,0.9999)); return c/l*th; } float ltcEvaluate(vec3 a,vec3 b,vec3 c,vec3 d){ vec3 o0=vec3(0.0),o1=vec3(0.0),o2=vec3(0.0),o3=vec3(0.0),o4=vec3(0.0); int n=0; if(a.z>=0.0){ if(n==0)o0=a; else if(n==1)o1=a; else if(n==2)o2=a; else if(n==3)o3=a; n++; } if((a.z>=0.0)!=(b.z>=0.0)){ float t=a.z/(a.z-b.z); vec3 p=mix(a,b,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(b.z>=0.0){ if(n==0)o0=b; else if(n==1)o1=b; else if(n==2)o2=b; else if(n==3)o3=b; n++; } if((b.z>=0.0)!=(c.z>=0.0)){ float t=b.z/(b.z-c.z); vec3 p=mix(b,c,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(c.z>=0.0){ if(n==0)o0=c; else if(n==1)o1=c; else if(n==2)o2=c; else if(n==3)o3=c; n++; } if((c.z>=0.0)!=(d.z>=0.0)){ float t=c.z/(c.z-d.z); vec3 p=mix(c,d,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(d.z>=0.0){ if(n==0)o0=d; else if(n==1)o1=d; else if(n==2)o2=d; else if(n==3)o3=d; n++; } if((d.z>=0.0)!=(a.z>=0.0)){ float t=d.z/(d.z-a.z); vec3 p=mix(d,a,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(n<3) return 0.0; vec3 e=vec3(0.0); if(n==3){ e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o0); } else if(n==4){ e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o3)+ltcEdge(o3,o0); } else { e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o3)+ltcEdge(o3,o4)+ltcEdge(o4,o0); } return 0.5*e.z; } void main(){ vec2 baseUv=diffuseUvChannel==1?vUv1:vUv; baseUv=(diffuseMapTransform*vec3(baseUv,1.0)).xy; vec3 N=normalize(vNormal); vec3 V=normalize(cameraPosition-vPosition); vec3 T=normalize(vTangent-dot(vTangent,N)*N); vec3 B=normalize(cross(N,T))*vTangentSign; if(useParallaxMap==1){ vec3 Vtan=normalize(vec3(dot(V,T),dot(V,B),dot(V,N))); float numLayers=mix(parallaxMaxLayers,parallaxMinLayers,max(dot(vec3(0.0,0.0,1.0),Vtan),0.0)); float layerDepth=1.0/max(numLayers,1.0); float currentLayerDepth=0.0; vec2 deltaUv=(Vtan.xy*parallaxScale)/max(numLayers,1.0); vec2 currentUv=baseUv; float currentDepthMapValue=1.0-texture2D(parallaxMap,currentUv).r; for(int pStep=0;pStep<32;pStep++){ if(float(pStep)>=numLayers||currentLayerDepth>=currentDepthMapValue) break; currentUv-=deltaUv; currentDepthMapValue=1.0-texture2D(parallaxMap,currentUv).r; currentLayerDepth+=layerDepth; } vec2 prevUv=currentUv+deltaUv; float afterDepth=currentDepthMapValue-currentLayerDepth; float beforeDepth=1.0-texture2D(parallaxMap,prevUv).r-currentLayerDepth+layerDepth; float weight=afterDepth/max(afterDepth-beforeDepth,0.0001); baseUv=prevUv*weight+currentUv*(1.0-weight); } vec3 base=color; float alpha=opacity; if(useDiffuseMap==1){ vec4 diffuseSample=texture2D(diffuseMap,baseUv); base*=diffuseSample.rgb; alpha*=diffuseSample.a; } if(useAlphaMap==1) alpha*=texture2D(alphaMap,baseUv).r; for(int clipIndex=0;clipIndex<8;clipIndex++){ if(clipIndex>=uClipPlaneCount) break; if(dot(vPosition,uClipPlanes[clipIndex].xyz)+uClipPlanes[clipIndex].w>0.0) discard; } if(alphaTest==1 && alpha<alphaCutoff) discard; if(useVertexColor==1) base*=vColor; if(unlit==1){ gl_FragColor=vec4(base,alpha); return; } float m=metallic; float r=clamp(roughness,0.04,1.0); if(useMetalnessMap==1) m*=texture2D(metalnessMap,baseUv).r; if(useRoughnessMap==1) r*=texture2D(roughnessMap,baseUv).g; float ao=1.0; if(useAoMap==1) ao=mix(1.0,texture2D(aoMap,baseUv).r,aoMapIntensity); if(useNormalMap==1){ vec3 map=texture2D(normalMap,baseUv).xyz*2.0-1.0; map.xy*=normalScale; N=normalize(T*map.x+B*map.y+N*map.z); } vec3 dielectricF0=0.04*specularColor*specularIntensity; vec3 F0=mix(dielectricF0,base,m); if(iridescence>0.0) F0=mix(F0,thinFilmF0(F0,max(iridescenceIor,1.001),iridescenceThickness,max(dot(N,V),0.0)),clamp(iridescence,0.0,1.0)); float aniso=clamp(anisotropy,0.0,1.0); vec3 anisoT=T; vec3 anisoB=B; float aBase=r*r; float at=aBase; float ab=aBase; if(aniso>0.0){ float rotCa=cos(anisotropyRotation); float rotSa=sin(anisotropyRotation); anisoT=T*rotCa+B*rotSa; anisoB=B*rotCa-T*rotSa; at=max(aBase*(1.0+aniso*0.9),0.0001); ab=max(aBase*(1.0-aniso*0.9),0.0001); } float coatR=clamp(clearcoatRoughness,0.04,1.0); float coatA=coatR*coatR; float NdotV=max(dot(N,V),0.001); vec3 Lo=vec3(0.0); float shadow=1.0; if(useShadow==1){ if(shadowMode==3){ vec3 toLight=vPosition-shadowLightPosition; float depth=textureCube(pointShadowMap,normalize(toLight)).r; shadow=length(toLight)/max(shadowFar,0.001)-shadowBias>depth?0.35:1.0; } else shadow=cascadeShadow(); } for(int i=0;i<8;i++){ if(i>=lightCount) break; vec3 L; float attenuation=1.0; float intensity=lightIntensity[i]; if(lightType[i]==0){ Lo+=base*lightColor[i]*intensity; continue; } if(lightType[i]==5||lightType[i]==6){ if(lightType[i]==6){ vec3 axis=lightDirection[i]; vec3 toTube=lightPosition[i]-vPosition; float halfLen=lightArea[i].x; float tProj=clamp(dot(-toTube,axis),-halfLen,halfLen); vec3 cpt=lightPosition[i]+axis*tProj; vec3 toC=cpt-vPosition; float dC=length(toC); float rT=max(lightArea[i].z,0.001); if(dC>rT&&dC>1e-4){ vec3 L=toC/dC; float NoL=max(dot(N,L),0.0); if(NoL>0.0){ float sa=PI*rT*rT/(dC*dC); vec3 radianceT=lightColor[i]*intensity; vec3 H=normalize(V+L); float rPrime=clamp(r+rT/dC,0.04,1.0); float D2=distributionGGX(N,H,rPrime*rPrime); float G2=geometrySmith(N,V,L,(r+1.0)*(r+1.0)/8.0); vec3 F2=fresnelSchlick(max(dot(H,V),0.0),F0); Lo+=(base*(1.0-m)/PI+(D2*G2*F2)/max(4.0*NdotV*NoL,0.001))*radianceT*sa*NoL; } } continue; } float hw=lightArea[i].x; float hh=lightArea[i].y; vec3 nrm=lightDirection[i]; vec3 rgt=lightRectRight[i]; vec3 relA=lightPosition[i]-vPosition; if(hw>0.0&&hh>0.0&&(lightCone[i]>0.5||dot(nrm,relA)<0.0)){ vec3 upv=cross(nrm,rgt); vec3 xh=V-N*dot(V,N); float xl2=length(xh); xh=xl2>1e-5?xh/xl2:vec3(1.0,0.0,0.0); vec3 yh=cross(N,xh); vec3 lc=vec3(dot(relA,xh),dot(relA,yh),dot(relA,N)); vec3 lrA=vec3(dot(rgt,xh),dot(rgt,yh),dot(rgt,N)); vec3 luA=vec3(dot(upv,xh),dot(upv,yh),dot(upv,N)); vec3 pc0=lc-lrA*hw-luA*hh; vec3 pc1=lc+lrA*hw-luA*hh; vec3 pc2=lc+lrA*hw+luA*hh; vec3 pc3=lc-lrA*hw+luA*hh; if(dot(nrm,relA)<0.0){ vec3 pcSwap=pc1; pc1=pc3; pc3=pcSwap; } vec3 p0=normalize(pc0); vec3 p1=normalize(pc1); vec3 p2=normalize(pc2); vec3 p3=normalize(pc3); float Ed=ltcEvaluate(p0,p1,p2,p3); if(Ed>0.0){ vec3 radiance=lightColor[i]*intensity; if(lightArea[i].w>0.5){ vec3 dirL=normalize(relA); float den=dot(dirL,nrm); vec2 uvE=vec2(0.5); if(abs(den)>1e-5){ float tHit=dot(relA,nrm)/den; if(tHit>0.0){ vec3 hrel=dirL*tHit-relA; uvE=vec2(dot(hrel,rgt)/(2.0*hw)+0.5,dot(hrel,upv)/(2.0*hh)+0.5); } } radiance*=texture2D(lightEmissiveTexture,clamp(uvE,0.0,1.0)).rgb; } Lo+=base*(1.0-m)/PI*radiance*Ed; vec2 luv=vec2((clamp(r,0.15,1.0)-0.1)/0.9,sqrt(1.0-max(0.3,NdotV))); vec4 M4=texture2D(ltcMatTexture,luv); float amp=texture2D(ltcAmpTexture,luv).r; vec3 q0=normalize(vec3(M4.x*p0.x+M4.y*p0.z,M4.z*p0.y,M4.y*p0.x+M4.w*p0.z)); vec3 q1=normalize(vec3(M4.x*p1.x+M4.y*p1.z,M4.z*p1.y,M4.y*p1.x+M4.w*p1.z)); vec3 q2=normalize(vec3(M4.x*p2.x+M4.y*p2.z,M4.z*p2.y,M4.y*p2.x+M4.w*p2.z)); vec3 q3=normalize(vec3(M4.x*p3.x+M4.y*p3.z,M4.z*p3.y,M4.y*p3.x+M4.w*p3.z)); float Es=ltcEvaluate(q0,q1,q2,q3); vec3 F2=fresnelSchlick(NdotV,F0); Lo+=F2*radiance*max(amp*Es,0.0); } } continue; } if(lightType[i]==1){ L=normalize(-lightDirection[i]); } else { vec3 delta=lightPosition[i]-vPosition; float distanceToLight=length(delta); L=normalize(delta); if(lightDistance[i]>0.0) attenuation=max(0.0,1.0-distanceToLight/lightDistance[i]); attenuation*=1.0/(1.0+distanceToLight*distanceToLight*0.015); if(lightType[i]==3){ float cone=dot(normalize(-lightDirection[i]),-L); float edge=lightCone[i]; float inner=edge*(1.0-lightPenumbra[i]); attenuation*=smoothstep(edge,inner,cone); } } vec3 radiance=lightColor[i]*intensity*attenuation; float contactFactor=contactShadowEnabled==1?clamp(1.0-length(vPosition-shadowLightPosition)/max(contactShadowDistance,0.001),0.0,1.0):0.0; float contactBoost=shadow<0.99?mix(1.0,shadow,contactFactor*contactShadowStrength):1.0; float lightShadow=lightType[i]==1?shadow*contactBoost:1.0; if(subsurface>0.0){ float sssWrap=clamp(subsurfaceRadius,0.1,1.0); float wrapNdotL=max((dot(N,L)+sssWrap)/(1.0+sssWrap),0.0); float backLight=pow(clamp(dot(V,-L),0.0,1.0),3.0); float sssRim=pow(1.0-NdotV,2.0); vec3 sssTint=mix(base,subsurfaceColor,0.7); Lo+=sssTint*radiance*subsurface*(wrapNdotL*0.45+backLight*(1.0+sssWrap)*1.2+sssRim*0.35)*(1.0-m)*lightShadow; } float NdotL=max(dot(N,L),0.0); if(NdotL<=0.0) continue; vec3 H=normalize(V+L); float D=aniso>0.0?distributionGGXAnisotropic(N,H,anisoT,anisoB,at,ab):distributionGGX(N,H,aBase); float G=geometrySmith(N,V,L,(r+1.0)*(r+1.0)/8.0); vec3 F=fresnelSchlick(max(dot(H,V),0.0),F0); vec3 specular=(D*G*F)/max(4.0*max(dot(N,V),0.0)*NdotL,0.001); vec3 kS=F; vec3 kD=(vec3(1.0)-kS)*(1.0-m); float coatFres=fresnelScalar(max(dot(H,V),0.0),0.04); float coatAtten=1.0-clearcoat*coatFres; Lo+=((kD*base/PI+specular)*coatAtten)*radiance*NdotL*lightShadow; if(clearcoat>0.0){ float coatD=distributionGGX(N,H,coatA); float coatG=geometrySmith(N,V,L,(coatR+1.0)*(coatR+1.0)/8.0); Lo+=vec3(clearcoat*coatD*coatG*coatFres/max(4.0*NdotV*NdotL,0.001))*radiance*NdotL*lightShadow; } if(sheen>0.0){ float sheenR=clamp(sheenRoughness,0.05,1.0); float invAlpha=1.0/(sheenR*sheenR); float sNdotH=max(dot(N,H),0.0); float sin2h=max(1.0-sNdotH*sNdotH,0.0001); float sheenD=(2.0+invAlpha)/(2.0*PI)*pow(sin2h,invAlpha*0.5); float sheenV=1.0/max(4.0*(NdotL+NdotV-NdotL*NdotV),0.001); Lo+=sheen*sheenColor*sheenD*sheenV*radiance*NdotL*lightShadow; } } vec3 ambient=base*(1.0-m)*0.03*ao; if(useEnvMap==1){ vec3 irradiance=textureCube(envMap,N).rgb; vec3 reflection=reflect(-V,N); if(aniso>0.0) reflection=normalize(reflection-anisoT*dot(reflection,anisoT)*aniso*0.5); vec3 prefiltered=textureCube(envMap,reflection).rgb; vec3 F=fresnelSchlick(max(dot(N,V),0.0),F0); ambient+=((1.0-F)*base*(1.0-m)+prefiltered*F)*envMapIntensity*ao; ambient+=irradiance*base*(1.0-m)*0.08*envMapIntensity; if(clearcoat>0.0) ambient+=vec3(clearcoat*fresnelScalar(max(dot(N,V),0.0),0.04))*prefiltered*envMapIntensity*ao; if(sheen>0.0) ambient+=sheen*sheenColor*pow(1.0-max(dot(N,V),0.0),5.0)*prefiltered*envMapIntensity*ao; } vec3 finalColor=ambient+Lo; float viewFacing=max(dot(N,V),0.0); if(transmission>0.0){ float transIOR=max(ior,1.001); vec3 refracted=refract(-V,N,1.0/transIOR); vec3 transmitted=vec3(0.0); if(useEnvMap==1){ if(dispersion>0.0){ float halfSpread=clamp(dispersion*0.05*(transIOR-1.0),0.0,0.2); transmitted=vec3(textureCube(envMap,refract(-V,N,1.0/max(transIOR+halfSpread,1.001))).r,textureCube(envMap,refracted).g,textureCube(envMap,refract(-V,N,1.0/max(transIOR-halfSpread,1.001))).b); } else transmitted=textureCube(envMap,refracted).rgb; transmitted*=mix(vec3(1.0),base,0.25); } else { transmitted=base*0.4; } float path=max(thickness,0.001); vec3 sigma=max(vec3(1.0)-attenuationColor,vec3(0.0))/max(attenuationDistance>0.0&&attenuationDistance<1000000.0?attenuationDistance:1000000.0,0.0001); transmitted*=exp(-sigma*path); float transF0=pow((transIOR-1.0)/(transIOR+1.0),2.0); float transFresnel=transF0+(1.0-transF0)*pow(1.0-viewFacing,5.0); vec3 reflected=useEnvMap==1?textureCube(envMap,reflect(-V,N)).rgb:vec3(0.0); float transAmount=clamp(transmission,0.0,1.0); finalColor=mix(finalColor,transmitted,transAmount*(1.0-transFresnel))+reflected*transFresnel*transAmount; } if(useEmissiveMap==1) finalColor+=texture2D(emissiveMap,baseUv).rgb; finalColor+=emissive; finalColor=toneMapColor(finalColor*exposure); finalColor=pow(max(finalColor,vec3(0.0)),vec3(1.0/max(gammaValue,0.1))); if(fogEnabled==1){ float fogFactor=clamp((fogFar-length(cameraPosition-vPosition))/(fogFar-fogNear),0.0,1.0); finalColor=mix(fogColor,finalColor,fogFactor); } gl_FragColor=vec4(finalColor,alpha); }";
+        var zaugg = "precision highp float; const float PI=3.14159265359; uniform vec3 color; uniform vec3 emissive; uniform float opacity; uniform int alphaTest; uniform float alphaCutoff; uniform vec3 cameraPosition; uniform int lightCount; uniform vec3 lightPosition[8]; uniform vec3 lightDirection[8]; uniform vec3 lightColor[8]; uniform vec3 lightGroundColor[8]; uniform float lightIntensity[8]; uniform float lightDistance[8]; uniform float lightCone[8]; uniform float lightPenumbra[8]; uniform int lightType[8]; uniform vec4 lightArea[8]; uniform vec3 lightRectRight[8]; uniform sampler2D ltcMatTexture; uniform sampler2D ltcAmpTexture; uniform sampler2D lightEmissiveTexture; uniform sampler2D diffuseMap; uniform sampler2D normalMap; uniform sampler2D roughnessMap; uniform sampler2D metalnessMap; uniform sampler2D aoMap; uniform sampler2D emissiveMap; uniform sampler2D alphaMap; uniform sampler2D shadowMap0; uniform sampler2D shadowMap1; uniform sampler2D shadowMap2; uniform sampler2D shadowMap3; uniform samplerCube pointShadowMap; uniform samplerCube envMap; uniform mat4 shadowMatrix0; uniform mat4 shadowMatrix1; uniform mat4 shadowMatrix2; uniform mat4 shadowMatrix3; uniform vec4 shadowSplits; uniform int shadowCascadeCount; uniform int useDiffuseMap; uniform int useNormalMap; uniform int useRoughnessMap; uniform int useMetalnessMap; uniform int useAoMap; uniform int useEmissiveMap; uniform int useAlphaMap; uniform int useEnvMap; uniform int useShadow; uniform int shadowMode; uniform float shadowBias; uniform float shadowFar; uniform vec3 shadowLightPosition; uniform int contactShadowEnabled; uniform float contactShadowDistance; uniform float contactShadowStrength; uniform float envMapIntensity; uniform float iblShadowVisibility; uniform float aoMapIntensity; uniform vec2 normalScale; uniform float metallic; uniform float roughness; uniform float clearcoat; uniform float clearcoatRoughness; uniform vec3 coatColor; uniform float coatDarkening; uniform float sheen; uniform vec3 sheenColor; uniform float sheenRoughness; uniform float transmission; uniform float diffuseTransmission; uniform vec3 diffuseTransmissionColor; uniform sampler2D diffuseTransmissionMap; uniform int useDiffuseTransmissionMap; uniform float ior; uniform float iridescence; uniform float iridescenceIor; uniform float iridescenceThickness; uniform float anisotropy; uniform float anisotropyRotation; uniform float specularIntensity; uniform vec3 specularColor; uniform float thickness; uniform float attenuationDistance; uniform vec3 attenuationColor; uniform float dispersion; uniform float subsurface; uniform vec3 subsurfaceColor; uniform float subsurfaceRadius; uniform sampler2D parallaxMap; uniform int useParallaxMap; uniform float parallaxScale; uniform float parallaxMinLayers; uniform float parallaxMaxLayers; uniform mat3 diffuseMapTransform; uniform int diffuseUvChannel; uniform float exposure; uniform float gammaValue; uniform int toneMapping; uniform vec4 uClipPlanes[8]; uniform int uClipPlaneCount; uniform int useVertexColor; uniform int unlit; uniform int fogEnabled; uniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vNormal; varying vec3 vPosition; varying vec2 vUv; varying vec2 vUv1; varying vec3 vColor; varying vec3 vTangent; varying float vTangentSign; varying float vDepth; float distributionGGX(vec3 N,vec3 H,float a){ float a2=a*a; float n=max(dot(N,H),0.0); float n2=n*n; float dterm=n2*(a2-1.0)+1.0; return a2/max(PI*dterm*dterm,0.00000001); } float geometrySchlickGGX(float n,float k){ return n/max(n*(1.0-k)+k,0.0001); } float geometrySmith(vec3 N,vec3 V,vec3 L,float k){ return geometrySchlickGGX(max(dot(N,V),0.0),k)*geometrySchlickGGX(max(dot(N,L),0.0),k); } vec3 fresnelSchlick(float c,vec3 F0){ return F0+(1.0-F0)*pow(1.0-c,5.0); } float fresnelScalar(float c,float f0){ return f0+(1.0-f0)*pow(1.0-c,5.0); } float distributionGGXAnisotropic(vec3 N,vec3 H,vec3 Tp,vec3 Bp,float at,float ab){ float NdotH=max(dot(N,H),0.0); float TdotH=dot(Tp,H)/at; float BdotH=dot(Bp,H)/ab; float denom=TdotH*TdotH+BdotH*BdotH+NdotH*NdotH; return 1.0/max(PI*at*ab*denom*denom,0.00000001); } vec3 thinFilmF0(vec3 f0,float eta2,float thickness,float cosTheta1){ if(thickness<=0.0) return f0; float sin2=(1.0-cosTheta1*cosTheta1)/(eta2*eta2); if(sin2>=1.0) return f0; float cos2=sqrt(1.0-sin2); float r12a=(eta2*cosTheta1-cos2)/(eta2*cosTheta1+cos2); float R12=r12a*r12a; vec3 R23=clamp(f0,vec3(0.0),vec3(1.0)); vec3 delta=4.0*PI*eta2*thickness*cos2/vec3(680.0,550.0,440.0); vec3 interference=2.0*sqrt(R12*R23)*cos(delta); return clamp((R12+R23+interference)/max(1.0+R12*R23+interference,vec3(0.0001)),vec3(0.0),vec3(1.0)); } float pcf0(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap0,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf1(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap1,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf2(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap2,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float pcf3(vec4 coord){ vec3 sc=coord.xyz/max(coord.w,0.0001); if(sc.x<0.0||sc.x>1.0||sc.y<0.0||sc.y>1.0||sc.z<0.0||sc.z>1.0) return 1.0; float result=0.0; for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float d=texture2D(shadowMap3,sc.xy+vec2(float(x),float(y))*0.0015).r; result+=sc.z-shadowBias>d?0.0:1.0; } return result/9.0; } float cascadeShadow(){ if(shadowCascadeCount<=1) return pcf0(shadowMatrix0*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.x) return pcf0(shadowMatrix0*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.y) return pcf1(shadowMatrix1*vec4(vPosition,1.0)); if(vDepth<=shadowSplits.z) return pcf2(shadowMatrix2*vec4(vPosition,1.0)); return pcf3(shadowMatrix3*vec4(vPosition,1.0)); } vec3 toneMapColor(vec3 c){ if(toneMapping==1) return c/(c+vec3(1.0)); if(toneMapping==2){ c=max(vec3(0.0),c-0.004); return (c*(6.2*c+0.5))/(c*(6.2*c+1.7)+0.06); } return c; } vec3 ltcEdge(vec3 v1,vec3 v2){ vec3 c=cross(v1,v2); float l=length(c); if(l<1e-12) return vec3(0.0); float th=acos(clamp(dot(v1,v2),-0.9999,0.9999)); return c/l*th; } float ltcEvaluate(vec3 a,vec3 b,vec3 c,vec3 d){ vec3 o0=vec3(0.0),o1=vec3(0.0),o2=vec3(0.0),o3=vec3(0.0),o4=vec3(0.0); int n=0; if(a.z>=0.0){ if(n==0)o0=a; else if(n==1)o1=a; else if(n==2)o2=a; else if(n==3)o3=a; n++; } if((a.z>=0.0)!=(b.z>=0.0)){ float t=a.z/(a.z-b.z); vec3 p=mix(a,b,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(b.z>=0.0){ if(n==0)o0=b; else if(n==1)o1=b; else if(n==2)o2=b; else if(n==3)o3=b; n++; } if((b.z>=0.0)!=(c.z>=0.0)){ float t=b.z/(b.z-c.z); vec3 p=mix(b,c,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(c.z>=0.0){ if(n==0)o0=c; else if(n==1)o1=c; else if(n==2)o2=c; else if(n==3)o3=c; n++; } if((c.z>=0.0)!=(d.z>=0.0)){ float t=c.z/(c.z-d.z); vec3 p=mix(c,d,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(d.z>=0.0){ if(n==0)o0=d; else if(n==1)o1=d; else if(n==2)o2=d; else if(n==3)o3=d; n++; } if((d.z>=0.0)!=(a.z>=0.0)){ float t=d.z/(d.z-a.z); vec3 p=mix(d,a,t); if(n==0)o0=p; else if(n==1)o1=p; else if(n==2)o2=p; else if(n==3)o3=p; n++; } if(n<3) return 0.0; vec3 e=vec3(0.0); if(n==3){ e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o0); } else if(n==4){ e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o3)+ltcEdge(o3,o0); } else { e=ltcEdge(o0,o1)+ltcEdge(o1,o2)+ltcEdge(o2,o3)+ltcEdge(o3,o4)+ltcEdge(o4,o0); } return 0.5*e.z; } void main(){ vec2 baseUv=diffuseUvChannel==1?vUv1:vUv; baseUv=(diffuseMapTransform*vec3(baseUv,1.0)).xy; vec3 N=normalize(vNormal); vec3 V=normalize(cameraPosition-vPosition); vec3 T=normalize(vTangent-dot(vTangent,N)*N); vec3 B=normalize(cross(N,T))*vTangentSign; if(useParallaxMap==1){ vec3 Vtan=normalize(vec3(dot(V,T),dot(V,B),dot(V,N))); float numLayers=mix(parallaxMaxLayers,parallaxMinLayers,max(dot(vec3(0.0,0.0,1.0),Vtan),0.0)); float layerDepth=1.0/max(numLayers,1.0); float currentLayerDepth=0.0; vec2 deltaUv=(Vtan.xy*parallaxScale)/max(numLayers,1.0); vec2 currentUv=baseUv; float currentDepthMapValue=1.0-texture2D(parallaxMap,currentUv).r; for(int pStep=0;pStep<32;pStep++){ if(float(pStep)>=numLayers||currentLayerDepth>=currentDepthMapValue) break; currentUv-=deltaUv; currentDepthMapValue=1.0-texture2D(parallaxMap,currentUv).r; currentLayerDepth+=layerDepth; } vec2 prevUv=currentUv+deltaUv; float afterDepth=currentDepthMapValue-currentLayerDepth; float beforeDepth=1.0-texture2D(parallaxMap,prevUv).r-currentLayerDepth+layerDepth; float weight=afterDepth/max(afterDepth-beforeDepth,0.0001); baseUv=prevUv*weight+currentUv*(1.0-weight); } vec3 base=color; float alpha=opacity; if(useDiffuseMap==1){ vec4 diffuseSample=texture2D(diffuseMap,baseUv); base*=diffuseSample.rgb; alpha*=diffuseSample.a; } if(useAlphaMap==1) alpha*=texture2D(alphaMap,baseUv).r; for(int clipIndex=0;clipIndex<8;clipIndex++){ if(clipIndex>=uClipPlaneCount) break; if(dot(vPosition,uClipPlanes[clipIndex].xyz)+uClipPlanes[clipIndex].w>0.0) discard; } if(alphaTest==1 && alpha<alphaCutoff) discard; if(useVertexColor==1) base*=vColor; if(unlit==1){ gl_FragColor=vec4(base,alpha); return; } float m=metallic; float r=clamp(roughness,0.04,1.0); if(useMetalnessMap==1) m*=texture2D(metalnessMap,baseUv).r; if(useRoughnessMap==1) r*=texture2D(roughnessMap,baseUv).g; float ao=1.0; if(useAoMap==1) ao=mix(1.0,texture2D(aoMap,baseUv).r,aoMapIntensity); float diffuseTrans=clamp(diffuseTransmission,0.0,1.0); if(useDiffuseTransmissionMap==1) diffuseTrans*=texture2D(diffuseTransmissionMap,baseUv).r; if(useNormalMap==1){ vec3 map=texture2D(normalMap,baseUv).xyz*2.0-1.0; map.xy*=normalScale; N=normalize(T*map.x+B*map.y+N*map.z); } vec3 dielectricF0=0.04*specularColor*specularIntensity; vec3 F0=mix(dielectricF0,base,m); if(iridescence>0.0) F0=mix(F0,thinFilmF0(F0,max(iridescenceIor,1.001),iridescenceThickness,max(dot(N,V),0.0)),clamp(iridescence,0.0,1.0)); float aniso=clamp(anisotropy,0.0,1.0); vec3 anisoT=T; vec3 anisoB=B; float aBase=r*r; float at=aBase; float ab=aBase; if(aniso>0.0){ float rotCa=cos(anisotropyRotation); float rotSa=sin(anisotropyRotation); anisoT=T*rotCa+B*rotSa; anisoB=B*rotCa-T*rotSa; at=max(aBase*(1.0+aniso*0.9),0.0001); ab=max(aBase*(1.0-aniso*0.9),0.0001); } float coatR=clamp(clearcoatRoughness,0.04,1.0); float coatA=coatR*coatR; float NdotV=max(dot(N,V),0.001); vec3 Lo=vec3(0.0); float shadow=1.0; if(useShadow==1){ if(shadowMode==3){ vec3 toLight=vPosition-shadowLightPosition; float depth=textureCube(pointShadowMap,normalize(toLight)).r; shadow=length(toLight)/max(shadowFar,0.001)-shadowBias>depth?0.35:1.0; } else shadow=cascadeShadow(); } for(int i=0;i<8;i++){ if(i>=lightCount) break; vec3 L; float attenuation=1.0; float intensity=lightIntensity[i]; if(lightType[i]==0){ Lo+=base*lightColor[i]*intensity; continue; } if(lightType[i]==5||lightType[i]==6){ if(lightType[i]==6){ vec3 axis=lightDirection[i]; vec3 toTube=lightPosition[i]-vPosition; float halfLen=lightArea[i].x; float tProj=clamp(dot(-toTube,axis),-halfLen,halfLen); vec3 cpt=lightPosition[i]+axis*tProj; vec3 toC=cpt-vPosition; float dC=length(toC); float rT=max(lightArea[i].z,0.001); if(dC>rT&&dC>1e-4){ vec3 L=toC/dC; float NoL=max(dot(N,L),0.0); if(NoL>0.0){ float sa=PI*rT*rT/(dC*dC); vec3 radianceT=lightColor[i]*intensity; vec3 H=normalize(V+L); float rPrime=clamp(r+rT/dC,0.04,1.0); float D2=distributionGGX(N,H,rPrime*rPrime); float G2=geometrySmith(N,V,L,(r+1.0)*(r+1.0)/8.0); vec3 F2=fresnelSchlick(max(dot(H,V),0.0),F0); Lo+=(base*(1.0-m)/PI+(D2*G2*F2)/max(4.0*NdotV*NoL,0.001))*radianceT*sa*NoL; } } continue; } float hw=lightArea[i].x; float hh=lightArea[i].y; vec3 nrm=lightDirection[i]; vec3 rgt=lightRectRight[i]; vec3 relA=lightPosition[i]-vPosition; if(hw>0.0&&hh>0.0&&(lightCone[i]>0.5||dot(nrm,relA)<0.0)){ vec3 upv=cross(nrm,rgt); vec3 xh=V-N*dot(V,N); float xl2=length(xh); xh=xl2>1e-5?xh/xl2:vec3(1.0,0.0,0.0); vec3 yh=cross(N,xh); vec3 lc=vec3(dot(relA,xh),dot(relA,yh),dot(relA,N)); vec3 lrA=vec3(dot(rgt,xh),dot(rgt,yh),dot(rgt,N)); vec3 luA=vec3(dot(upv,xh),dot(upv,yh),dot(upv,N)); vec3 pc0=lc-lrA*hw-luA*hh; vec3 pc1=lc+lrA*hw-luA*hh; vec3 pc2=lc+lrA*hw+luA*hh; vec3 pc3=lc-lrA*hw+luA*hh; if(dot(nrm,relA)<0.0){ vec3 pcSwap=pc1; pc1=pc3; pc3=pcSwap; } vec3 p0=normalize(pc0); vec3 p1=normalize(pc1); vec3 p2=normalize(pc2); vec3 p3=normalize(pc3); float Ed=ltcEvaluate(p0,p1,p2,p3); if(Ed>0.0){ vec3 radiance=lightColor[i]*intensity; if(lightArea[i].w>0.5){ vec3 dirL=normalize(relA); float den=dot(dirL,nrm); vec2 uvE=vec2(0.5); if(abs(den)>1e-5){ float tHit=dot(relA,nrm)/den; if(tHit>0.0){ vec3 hrel=dirL*tHit-relA; uvE=vec2(dot(hrel,rgt)/(2.0*hw)+0.5,dot(hrel,upv)/(2.0*hh)+0.5); } } radiance*=texture2D(lightEmissiveTexture,clamp(uvE,0.0,1.0)).rgb; } Lo+=base*(1.0-m)/PI*radiance*Ed; vec2 luv=vec2((clamp(r,0.15,1.0)-0.1)/0.9,sqrt(1.0-max(0.3,NdotV))); vec4 M4=texture2D(ltcMatTexture,luv); float amp=texture2D(ltcAmpTexture,luv).r; vec3 q0=normalize(vec3(M4.x*p0.x+M4.y*p0.z,M4.z*p0.y,M4.y*p0.x+M4.w*p0.z)); vec3 q1=normalize(vec3(M4.x*p1.x+M4.y*p1.z,M4.z*p1.y,M4.y*p1.x+M4.w*p1.z)); vec3 q2=normalize(vec3(M4.x*p2.x+M4.y*p2.z,M4.z*p2.y,M4.y*p2.x+M4.w*p2.z)); vec3 q3=normalize(vec3(M4.x*p3.x+M4.y*p3.z,M4.z*p3.y,M4.y*p3.x+M4.w*p3.z)); float Es=ltcEvaluate(q0,q1,q2,q3); vec3 F2=fresnelSchlick(NdotV,F0); Lo+=F2*radiance*max(amp*Es,0.0); } } continue; } if(lightType[i]==1){ L=normalize(-lightDirection[i]); } else { vec3 delta=lightPosition[i]-vPosition; float distanceToLight=length(delta); L=normalize(delta); if(lightDistance[i]>0.0) attenuation=max(0.0,1.0-distanceToLight/lightDistance[i]); attenuation*=1.0/(1.0+distanceToLight*distanceToLight*0.015); if(lightType[i]==3){ float cone=dot(normalize(-lightDirection[i]),-L); float edge=lightCone[i]; float inner=edge*(1.0-lightPenumbra[i]); attenuation*=smoothstep(edge,inner,cone); } } vec3 radiance=lightColor[i]*intensity*attenuation; float contactFactor=contactShadowEnabled==1?clamp(1.0-length(vPosition-shadowLightPosition)/max(contactShadowDistance,0.001),0.0,1.0):0.0; float contactBoost=shadow<0.99?mix(1.0,shadow,contactFactor*contactShadowStrength):1.0; float lightShadow=lightType[i]==1?shadow*contactBoost:1.0; if(subsurface>0.0){ float sssWrap=clamp(subsurfaceRadius,0.1,1.0); float wrapNdotL=max((dot(N,L)+sssWrap)/(1.0+sssWrap),0.0); float backLight=pow(clamp(dot(V,-L),0.0,1.0),3.0); float sssRim=pow(1.0-NdotV,2.0); vec3 sssTint=mix(base,subsurfaceColor,0.7); Lo+=sssTint*radiance*subsurface*(wrapNdotL*0.45+backLight*(1.0+sssWrap)*1.2+sssRim*0.35)*(1.0-m)*lightShadow; } float backNdotL=max(dot(-N,L),0.0); if(diffuseTrans>0.0&&backNdotL>0.0) Lo+=diffuseTransmissionColor*base*(1.0-m)*diffuseTrans*radiance*backNdotL*lightShadow/PI; float NdotL=max(dot(N,L),0.0); if(NdotL<=0.0) continue; vec3 H=normalize(V+L); float D=aniso>0.0?distributionGGXAnisotropic(N,H,anisoT,anisoB,at,ab):distributionGGX(N,H,aBase); float G=geometrySmith(N,V,L,(r+1.0)*(r+1.0)/8.0); vec3 F=fresnelSchlick(max(dot(H,V),0.0),F0); vec3 specular=(D*G*F)/max(4.0*max(dot(N,V),0.0)*NdotL,0.001); vec3 kS=F; vec3 kD=(vec3(1.0)-kS)*(1.0-m)*(1.0-diffuseTrans); float coatFres=fresnelScalar(max(dot(H,V),0.0),0.04); vec3 coatAtten=mix(vec3(1.0),mix(vec3(coatDarkening),coatColor,0.5),clearcoat*coatFres); Lo+=((kD*base/PI+specular)*coatAtten)*radiance*NdotL*lightShadow; if(clearcoat>0.0){ float coatD=distributionGGX(N,H,coatA); float coatG=geometrySmith(N,V,L,(coatR+1.0)*(coatR+1.0)/8.0); Lo+=coatColor*vec3(clearcoat*coatD*coatG*coatFres/max(4.0*NdotV*NdotL,0.001))*radiance*NdotL*lightShadow; } if(sheen>0.0){ float sheenR=clamp(sheenRoughness,0.05,1.0); float invAlpha=1.0/(sheenR*sheenR); float sNdotH=max(dot(N,H),0.0); float sin2h=max(1.0-sNdotH*sNdotH,0.0001); float sheenD=(2.0+invAlpha)/(2.0*PI)*pow(sin2h,invAlpha*0.5); float sheenV=1.0/max(4.0*(NdotL+NdotV-NdotL*NdotV),0.001); Lo+=sheen*sheenColor*sheenD*sheenV*radiance*NdotL*lightShadow; } } vec3 ambient=base*(1.0-m)*0.03*ao; if(useEnvMap==1){ vec3 irradiance=textureCube(envMap,N).rgb; vec3 reflection=reflect(-V,N); if(aniso>0.0) reflection=normalize(reflection-anisoT*dot(reflection,anisoT)*aniso*0.5); vec3 prefiltered=textureCube(envMap,reflection).rgb; vec3 F=fresnelSchlick(max(dot(N,V),0.0),F0); ambient+=((1.0-F)*base*(1.0-m)+prefiltered*F)*envMapIntensity*ao; ambient+=irradiance*base*(1.0-m)*0.08*envMapIntensity; if(clearcoat>0.0) ambient+=vec3(clearcoat*fresnelScalar(max(dot(N,V),0.0),0.04))*prefiltered*envMapIntensity*ao; if(sheen>0.0) ambient+=sheen*sheenColor*pow(1.0-max(dot(N,V),0.0),5.0)*prefiltered*envMapIntensity*ao; if(diffuseTrans>0.0) ambient+=textureCube(envMap,-N).rgb*base*diffuseTransmissionColor*diffuseTrans*(1.0-m)*envMapIntensity*ao; } ambient*=clamp(iblShadowVisibility,0.0,1.0); vec3 finalColor=ambient+Lo; float viewFacing=max(dot(N,V),0.0); if(transmission>0.0){ float transIOR=max(ior,1.001); vec3 refracted=refract(-V,N,1.0/transIOR); vec3 transmitted=vec3(0.0); if(useEnvMap==1){ if(dispersion>0.0){ float halfSpread=clamp(dispersion*0.05*(transIOR-1.0),0.0,0.2); transmitted=vec3(textureCube(envMap,refract(-V,N,1.0/max(transIOR+halfSpread,1.001))).r,textureCube(envMap,refracted).g,textureCube(envMap,refract(-V,N,1.0/max(transIOR-halfSpread,1.001))).b); } else transmitted=textureCube(envMap,refracted).rgb; transmitted*=mix(vec3(1.0),base,0.25); } else { transmitted=base*0.4; } float path=max(thickness,0.001); vec3 sigma=max(vec3(1.0)-attenuationColor,vec3(0.0))/max(attenuationDistance>0.0&&attenuationDistance<1000000.0?attenuationDistance:1000000.0,0.0001); transmitted*=exp(-sigma*path); float transF0=pow((transIOR-1.0)/(transIOR+1.0),2.0); float transFresnel=transF0+(1.0-transF0)*pow(1.0-viewFacing,5.0); vec3 reflected=useEnvMap==1?textureCube(envMap,reflect(-V,N)).rgb:vec3(0.0); float transAmount=clamp(transmission,0.0,1.0); finalColor=mix(finalColor,transmitted,transAmount*(1.0-transFresnel))+reflected*transFresnel*transAmount; } if(useEmissiveMap==1) finalColor+=texture2D(emissiveMap,baseUv).rgb; finalColor+=emissive; finalColor=toneMapColor(finalColor*exposure); finalColor=pow(max(finalColor,vec3(0.0)),vec3(1.0/max(gammaValue,0.1))); if(fogEnabled==1){ float fogFactor=clamp((fogFar-length(cameraPosition-vPosition))/(fogFar-fogNear),0.0,1.0); finalColor=mix(fogColor,finalColor,fogFactor); } gl_FragColor=vec4(finalColor,alpha); }";
+        var shader = this.prepareMaterialShader(zauga, {
+            vertexShader: "#include <common>\n#include <uv_pars_vertex>\n#include <color_pars_vertex>\n" + zaugf.replace("void main(){ vec4 local=vec4(position,1.0);", "void main(){ vec3 transformed=position;\n#include <begin_vertex>\nvec4 local=vec4(transformed,1.0);"),
+            fragmentShader: "#include <common>\n#include <uv_pars_fragment>\n#include <color_pars_fragment>\n#include <map_pars_fragment>\n" + zaugg.replace("vec3 base=color; float alpha=opacity;", "vec4 diffuseColor=vec4(color,opacity);\n#include <color_fragment>\n#include <map_fragment>\nvec3 base=diffuseColor.rgb; float alpha=diffuseColor.a;").replace("gl_FragColor=vec4(finalColor,alpha);", "vec4 outgoingColor=vec4(finalColor,alpha);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#include <output_fragment>\ngl_FragColor=outgoingColor;"),
+            uniforms: {}
+        }, zaugb);
+        zaugf = shader.vertexShader;
+        zaugg = shader.fragmentShader;
+        zauga._hookUniforms = shader.uniforms;
+        zauge += "|custom:" + this.materialProgramCacheKey(zauga);
+        if (this.programCache[zauge]) return this.programCache[zauge];
         var zaugh = this.compileShader(zaugc.VERTEX_SHADER, zaugf);
         var zaugi = this.compileShader(zaugc.FRAGMENT_SHADER, zaugg);
         if (!zaugh || !zaugi) return null;
@@ -737,18 +790,31 @@ class WebGLRenderer {
         zaugc.linkProgram(zaugj);
         if (!zaugc.getProgramParameter(zaugj, zaugc.LINK_STATUS)) return null;
         zaugj.uniforms = {};
-        var zaugk = [ "modelMatrix", "viewMatrix", "projectionMatrix", "normalMatrix", "boneMatrices[0]", "displacementMap", "useDisplacementMap", "displacementScale", "displacementBias", "useSkinning", "useInstancing", "pointSize", "color", "emissive", "opacity", "alphaTest", "alphaCutoff", "cameraPosition", "lightCount", "diffuseMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "shadowMap0", "shadowMap1", "shadowMap2", "shadowMap3", "pointShadowMap", "envMap", "shadowMatrix0", "shadowMatrix1", "shadowMatrix2", "shadowMatrix3", "shadowSplits", "shadowCascadeCount", "useDiffuseMap", "useNormalMap", "useRoughnessMap", "useMetalnessMap", "useAoMap", "useEmissiveMap", "useAlphaMap", "useEnvMap", "useShadow", "shadowMode", "shadowBias", "shadowFar", "shadowLightPosition", "contactShadowEnabled", "contactShadowDistance", "contactShadowStrength", "envMapIntensity", "aoMapIntensity", "normalScale", "metallic", "roughness", "clearcoat", "clearcoatRoughness", "sheen", "sheenColor", "sheenRoughness", "transmission", "ior", "iridescence", "iridescenceIor", "iridescenceThickness", "anisotropy", "anisotropyRotation", "specularIntensity", "specularColor", "thickness", "attenuationDistance", "attenuationColor", "dispersion", "subsurface", "subsurfaceColor", "subsurfaceRadius", "parallaxMap", "useParallaxMap", "parallaxScale", "parallaxMinLayers", "parallaxMaxLayers", "diffuseMapTransform", "diffuseUvChannel", "exposure", "gammaValue", "toneMapping", "useVertexColor", "unlit", "fogEnabled", "fogColor", "fogNear", "fogFar" ];
+        var zaugk = [ "modelMatrix", "viewMatrix", "projectionMatrix", "normalMatrix", "boneMatrices[0]", "displacementMap", "useDisplacementMap", "displacementScale", "displacementBias", "useSkinning", "useInstancing", "pointSize", "color", "emissive", "opacity", "alphaTest", "alphaCutoff", "cameraPosition", "lightCount", "diffuseMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "shadowMap0", "shadowMap1", "shadowMap2", "shadowMap3", "pointShadowMap", "envMap", "shadowMatrix0", "shadowMatrix1", "shadowMatrix2", "shadowMatrix3", "shadowSplits", "shadowCascadeCount", "useDiffuseMap", "useNormalMap", "useRoughnessMap", "useMetalnessMap", "useAoMap", "useEmissiveMap", "useAlphaMap", "useEnvMap", "useShadow", "shadowMode", "shadowBias", "shadowFar", "shadowLightPosition", "contactShadowEnabled", "contactShadowDistance", "contactShadowStrength", "envMapIntensity", "iblShadowVisibility", "aoMapIntensity", "normalScale", "metallic", "roughness", "clearcoat", "clearcoatRoughness", "coatColor", "coatDarkening", "sheen", "sheenColor", "sheenRoughness", "transmission", "diffuseTransmission", "diffuseTransmissionColor", "diffuseTransmissionMap", "useDiffuseTransmissionMap", "ior", "iridescence", "iridescenceIor", "iridescenceThickness", "anisotropy", "anisotropyRotation", "specularIntensity", "specularColor", "thickness", "attenuationDistance", "attenuationColor", "dispersion", "subsurface", "subsurfaceColor", "subsurfaceRadius", "parallaxMap", "useParallaxMap", "parallaxScale", "parallaxMinLayers", "parallaxMaxLayers", "diffuseMapTransform", "diffuseUvChannel", "exposure", "gammaValue", "toneMapping", "useVertexColor", "unlit", "fogEnabled", "fogColor", "fogNear", "fogFar" ];
         for (var zaugl = 0; zaugl < 8; zaugl++) zaugk.push("lightPosition[" + zaugl + "]", "lightDirection[" + zaugl + "]", "lightColor[" + zaugl + "]", "lightGroundColor[" + zaugl + "]", "lightIntensity[" + zaugl + "]", "lightDistance[" + zaugl + "]", "lightCone[" + zaugl + "]", "lightPenumbra[" + zaugl + "]", "lightType[" + zaugl + "]", "lightArea[" + zaugl + "]", "lightRectRight[" + zaugl + "]");
         zaugk.push("ltcMatTexture", "ltcAmpTexture", "lightEmissiveTexture");
         for (var zaugm = 0; zaugm < 8; zaugm++) zaugk.push("uClipPlanes[" + zaugm + "]");
         zaugk.push("uClipPlaneCount");
+        for (var customUniformName in shader.uniforms) if (zaugk.indexOf(customUniformName) === -1) zaugk.push(customUniformName);
         for (var zaugn = 0; zaugn < zaugk.length; zaugn++) zaugj.uniforms[zaugk[zaugn]] = zaugc.getUniformLocation(zaugj, zaugk[zaugn]);
         this.programCache[zauge] = zaugj;
         return zaugj;
     }
+    getAttributeData(zauga) {
+        return zauga && zauga.isInterleavedBufferAttribute ? zauga.data : zauga;
+    }
+    getAttributeStride(zauga) {
+        if (!zauga || !zauga.isInterleavedBufferAttribute) return 0;
+        return zauga.data.stride * zauga.data.array.BYTES_PER_ELEMENT;
+    }
+    getAttributeOffset(zauga) {
+        if (!zauga || !zauga.isInterleavedBufferAttribute) return 0;
+        return zauga.offset * zauga.data.array.BYTES_PER_ELEMENT;
+    }
     getBuffer(zauga, zaugb, zaugc) {
         var zaugd = this.gl;
         if (!zaugd) return null;
+        var zaugh = this.getAttributeData(zaugc);
         var zauge = this.bufferCache ? this.bufferCache.get(zauga) : null;
         if (!zauge) {
             zauge = {
@@ -756,14 +822,14 @@ class WebGLRenderer {
             };
             if (this.bufferCache) this.bufferCache.set(zauga, zauge);
         }
-        var zaugf = zaugc.version || 0;
-        if (zauge[zaugb] && !zaugc.needsUpdate && zauge.versions[zaugb] === zaugf) return zauge[zaugb];
+        var zaugf = zaugh.version || 0;
+        if (zauge[zaugb] && !zaugh.needsUpdate && zauge.versions[zaugb] === zaugf) return zauge[zaugb];
         var zaugg = zauge[zaugb] || zaugd.createBuffer();
         zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugg);
-        if (zauge[zaugb] && zaugd.bufferSubData) zaugd.bufferSubData(zaugd.ARRAY_BUFFER, 0, zaugc.array); else zaugd.bufferData(zaugd.ARRAY_BUFFER, zaugc.array, zaugd.DYNAMIC_DRAW || zaugd.STATIC_DRAW);
+        if (zauge[zaugb] && zaugd.bufferSubData) zaugd.bufferSubData(zaugd.ARRAY_BUFFER, 0, zaugh.array); else zaugd.bufferData(zaugd.ARRAY_BUFFER, zaugh.array, zaugd.DYNAMIC_DRAW || zaugd.STATIC_DRAW);
         zauge[zaugb] = zaugg;
         zauge.versions[zaugb] = zaugf;
-        zaugc.needsUpdate = false;
+        zaugh.needsUpdate = false;
         return zaugg;
     }
     getIndexBuffer(zauga, zaugb) {
@@ -1166,7 +1232,7 @@ class WebGLRenderer {
             var zaugc = zauga.geometry.attributes.position;
             zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "position", zaugc));
             zaugd.enableVertexAttribArray(0);
-            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, zaugf.getAttributeStride(zaugc), zaugf.getAttributeOffset(zaugc));
             if (zauge.useInstancing) zaugd.uniform1i(zauge.useInstancing, 0);
             for (var zaugg = 0; zaugg < 4; zaugg++) {
                 zaugd.disableVertexAttribArray(1 + zaugg);
@@ -1277,7 +1343,7 @@ class WebGLRenderer {
         this.currentProgram = zaugd;
         zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauga.geometry, "position", zauge));
         zaugc.enableVertexAttribArray(0);
-        zaugc.vertexAttribPointer(0, zauge.itemSize, this.getAttributeType(zauge), !!zauge.normalized, 0, 0);
+        zaugc.vertexAttribPointer(0, zauge.itemSize, this.getAttributeType(zauge), !!zauge.normalized, this.getAttributeStride(zauge), this.getAttributeOffset(zauge));
         if (zaugd.modelMatrix) zaugc.uniformMatrix4fv(zaugd.modelMatrix, false, zauga.matrixWorld.elements);
         if (zaugd.viewMatrix) zaugc.uniformMatrix4fv(zaugd.viewMatrix, false, zaugb.matrixWorldInverse.elements);
         if (zaugd.projectionMatrix) zaugc.uniformMatrix4fv(zaugd.projectionMatrix, false, zaugb.projectionMatrix.elements);
@@ -1399,7 +1465,9 @@ class WebGLRenderer {
             if (zauga instanceof LOD) zauga.update(zaugb);
             if (!(zauga instanceof Mesh) || !zauga.geometry || !zauga.material) return;
             if (zauge.occlusionCuller && !zauge.occlusionCuller.shouldRender(zauga)) return;
-            zauga.updateMatrixWorld(false);
+            // The scene root was updated before collection. Recompute only nodes
+            // mutated during traversal (for example camera-facing sprites).
+            if (zauga.matrixWorldNeedsUpdate) zauga.updateMatrixWorld(false);
             if (zauga.frustumCulled && !faoxomfrustumvisible(zauga, zaugb)) return;
             var zaugc = zauga.material, zaugd = !zaugc.transparent && zaugc.depthTest !== false, zaugg = zauga.matrixWorld.elements, zaugh = zaugg[12] - zaugf.x, zaugi = zaugg[13] - zaugf.y, zaugj = zaugg[14] - zaugf.z;
             zauge.renderQueue.push({
@@ -1470,7 +1538,7 @@ class WebGLRenderer {
         if (zaugk.geometry !== zauge) {
             zaugc.bindBuffer(zaugc.ARRAY_BUFFER, this.getBuffer(zauge, "position", zaugg));
             zaugc.enableVertexAttribArray(0);
-            zaugc.vertexAttribPointer(0, zaugg.itemSize, this.getAttributeType(zaugg), !!zaugg.normalized, 0, 0);
+            zaugc.vertexAttribPointer(0, zaugg.itemSize, this.getAttributeType(zaugg), !!zaugg.normalized, this.getAttributeStride(zaugg), this.getAttributeOffset(zaugg));
             zaugk.geometry = zauge;
         }
         if (zaugh && zaugi) {
@@ -1613,6 +1681,9 @@ class WebGLRenderer {
         if (zaugj.shadowMap2) zaugf.uniform1i(zaugj.shadowMap2, 10);
         if (zaugj.shadowMap3) zaugf.uniform1i(zaugj.shadowMap3, 11);
         if (zaugj.pointShadowMap) zaugf.uniform1i(zaugj.pointShadowMap, 12);
+        this._shaderTextureUnit = 16;
+        var customUniforms = zaugg._hookUniforms || {};
+        for (var customUniformName in customUniforms) this.setShaderUniform(zaugj[customUniformName], customUniforms[customUniformName], customUniformName);
         if (zaugg.depthTest) zaugf.enable(zaugf.DEPTH_TEST); else zaugf.disable(zaugf.DEPTH_TEST);
         zaugf.depthMask(zaugg.depthWrite !== false && !zaugg.transparent);
         var zaugk = zaugg.blendEquation && zaugg.blendEquation !== "add" ? zaugg.blendEquation : null;
@@ -1650,7 +1721,7 @@ class WebGLRenderer {
             }
             zaugf.bindBuffer(zaugf.ARRAY_BUFFER, this.getBuffer(zaugh, zaugb, zaugc));
             zaugf.enableVertexAttribArray(zauga);
-            zaugf.vertexAttribPointer(zauga, zaugc.itemSize, this.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugf.vertexAttribPointer(zauga, zaugc.itemSize, this.getAttributeType(zaugc), !!zaugc.normalized, this.getAttributeStride(zaugc), this.getAttributeOffset(zaugc));
         }.bind(this);
         zaugw(0, "position", zaugp);
         zaugw(1, "normal", zaugq);
@@ -1741,10 +1812,16 @@ class WebGLRenderer {
         if (zaugj.metallic) zaugf.uniform1f(zaugj.metallic, zaugg.metalness || 0);
         if (zaugj.roughness) zaugf.uniform1f(zaugj.roughness, zaugg.roughness === undefined ? .5 : zaugg.roughness);
         if (zaugj.envMapIntensity) zaugf.uniform1f(zaugj.envMapIntensity, zaugg.envMapIntensity === undefined ? 1 : zaugg.envMapIntensity);
+        if (zaugj.iblShadowVisibility) zaugf.uniform1f(zaugj.iblShadowVisibility, zaugg.iblShadowVisibility === undefined ? 1 : zaugg.iblShadowVisibility);
         if (zaugj.aoMapIntensity) zaugf.uniform1f(zaugj.aoMapIntensity, zaugg.aoMapIntensity === undefined ? 1 : zaugg.aoMapIntensity);
         if (zaugj.normalScale) zaugf.uniform2f(zaugj.normalScale, zaugg.normalScale ? zaugg.normalScale.x : 1, zaugg.normalScale ? zaugg.normalScale.y : 1);
         if (zaugj.clearcoat) zaugf.uniform1f(zaugj.clearcoat, zaugg.clearcoat || 0);
         if (zaugj.clearcoatRoughness) zaugf.uniform1f(zaugj.clearcoatRoughness, zaugg.clearcoatRoughness === undefined ? .03 : zaugg.clearcoatRoughness);
+        if (zaugj.coatColor) {
+            var zaugaka = zaugg.coatColor || new Color(16777215);
+            zaugf.uniform3f(zaugj.coatColor, zaugaka.r, zaugaka.g, zaugaka.b);
+        }
+        if (zaugj.coatDarkening) zaugf.uniform1f(zaugj.coatDarkening, zaugg.coatDarkening === undefined ? 1 : zaugg.coatDarkening);
         if (zaugj.sheen) zaugf.uniform1f(zaugj.sheen, zaugg.sheen || 0);
         if (zaugj.sheenRoughness) zaugf.uniform1f(zaugj.sheenRoughness, zaugg.sheenRoughness === undefined ? .5 : zaugg.sheenRoughness);
         if (zaugj.sheenColor) {
@@ -1752,6 +1829,11 @@ class WebGLRenderer {
             zaugf.uniform3f(zaugj.sheenColor, zaugal.r === undefined ? zaugal[0] || 0 : zaugal.r, zaugal.g === undefined ? zaugal[1] || 0 : zaugal.g, zaugal.b === undefined ? zaugal[2] || 0 : zaugal.b);
         }
         if (zaugj.transmission) zaugf.uniform1f(zaugj.transmission, zaugg.transmission || 0);
+        if (zaugj.diffuseTransmission) zaugf.uniform1f(zaugj.diffuseTransmission, zaugg.diffuseTransmission || 0);
+        if (zaugj.diffuseTransmissionColor) {
+            var zaugalb = zaugg.diffuseTransmissionColor || new Color(16777215);
+            zaugf.uniform3f(zaugj.diffuseTransmissionColor, zaugalb.r, zaugalb.g, zaugalb.b);
+        }
         if (zaugj.ior) zaugf.uniform1f(zaugj.ior, zaugg.ior || 1.5);
         if (zaugj.iridescence) zaugf.uniform1f(zaugj.iridescence, zaugg.iridescence || 0);
         if (zaugj.iridescenceIor) zaugf.uniform1f(zaugj.iridescenceIor, zaugg.iridescenceIor || 1.3);
@@ -1842,6 +1924,13 @@ class WebGLRenderer {
         if (zaugax) {
             zaugaq(zaugax, 6);
             if (zaugj.alphaMap) zaugf.uniform1i(zaugj.alphaMap, 6);
+        }
+        var zaugaxa = zaugg.diffuseTransmissionMap || null;
+        var zaugaxb = !zaugar ? 0 : !zaugas ? 1 : !zaugat ? 2 : !zaugau ? 3 : !zaugav ? 4 : !zaugaw ? 5 : !zaugax ? 6 : -1;
+        if (zaugj.useDiffuseTransmissionMap) zaugf.uniform1i(zaugj.useDiffuseTransmissionMap, zaugaxa && zaugaxb >= 0 ? 1 : 0);
+        if (zaugaxa && zaugaxb >= 0) {
+            zaugaq(zaugaxa, zaugaxb);
+            if (zaugj.diffuseTransmissionMap) zaugf.uniform1i(zaugj.diffuseTransmissionMap, zaugaxb);
         }
         var zaugay = zaugg.envMap || zauge || null;
         if (zaugj.useEnvMap) zaugf.uniform1i(zaugj.useEnvMap, zaugay && zaugay.images ? 1 : 0);
@@ -2099,7 +2188,7 @@ class WebGLRenderer {
                 var zaugb = zauga.geometry.attributes.position;
                 zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugm.getBuffer(zauga.geometry, "position", zaugb));
                 zaugc.enableVertexAttribArray(0);
-                zaugc.vertexAttribPointer(0, zaugb.itemSize, zaugm.getAttributeType(zaugb), !!zaugb.normalized, 0, 0);
+                zaugc.vertexAttribPointer(0, zaugb.itemSize, zaugm.getAttributeType(zaugb), !!zaugb.normalized, zaugm.getAttributeStride(zaugb), zaugm.getAttributeOffset(zaugb));
                 if (zauge.modelMatrix) zaugc.uniformMatrix4fv(zauge.modelMatrix, false, zauga.matrixWorld.elements);
                 if (zauge.viewMatrix) zaugc.uniformMatrix4fv(zauge.viewMatrix, false, zaugo.elements);
                 if (zauge.projectionMatrix) zaugc.uniformMatrix4fv(zauge.projectionMatrix, false, zaugi.elements);
@@ -2157,11 +2246,11 @@ class WebGLRenderer {
             var zaugg = zauga.geometry.attributes.normal;
             zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "position", zaugc));
             zaugd.enableVertexAttribArray(0);
-            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, 0, 0);
+            zaugd.vertexAttribPointer(0, zaugc.itemSize, zaugf.getAttributeType(zaugc), !!zaugc.normalized, zaugf.getAttributeStride(zaugc), zaugf.getAttributeOffset(zaugc));
             if (zaugg) {
                 zaugd.bindBuffer(zaugd.ARRAY_BUFFER, zaugf.getBuffer(zauga.geometry, "normal", zaugg));
                 zaugd.enableVertexAttribArray(1);
-                zaugd.vertexAttribPointer(1, zaugg.itemSize, zaugf.getAttributeType(zaugg), !!zaugg.normalized, 0, 0);
+                zaugd.vertexAttribPointer(1, zaugg.itemSize, zaugf.getAttributeType(zaugg), !!zaugg.normalized, zaugf.getAttributeStride(zaugg), zaugf.getAttributeOffset(zaugg));
             } else {
                 zaugd.disableVertexAttribArray(1);
                 zaugd.vertexAttrib3f(1, 0, 1, 0);

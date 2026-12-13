@@ -7,9 +7,13 @@ import { faoxomfbxtext } from "./faoxomfbxtext.js";
 function faoxomfbxparsenode(zaeqa, zaeqb, zaeqc, zaeqd, zaeqe) {
     var zaeqf = zaeqd >= 7500 ? 25 : 13;
     if (zaeqb.offset + zaeqf > zaeqe) return null;
-    var zaeqg = zaeqa.getUint32(zaeqb.offset, true);
-    if (zaeqg === 0) {
-        zaeqb.offset = Math.min(zaeqe, zaeqb.offset + 13);
+    var zaeqg = true;
+    for (var zaeqga = 0; zaeqga < zaeqf; zaeqga++) if (zaeqa.getUint8(zaeqb.offset + zaeqga) !== 0) {
+        zaeqg = false;
+        break;
+    }
+    if (zaeqg) {
+        zaeqb.offset = Math.min(zaeqe, zaeqb.offset + zaeqf);
         return null;
     }
     var zaeqh, zaeqi, zaeqj, zaeqk;
@@ -26,19 +30,28 @@ function faoxomfbxparsenode(zaeqa, zaeqb, zaeqc, zaeqd, zaeqe) {
         zaeqk = zaeqa.getUint8(zaeqb.offset + 12);
         zaeqb.offset += 13;
     }
-    if (zaeqh <= zaeqb.offset || zaeqh > zaeqe + 1) zaeqh = zaeqe;
+    if (!Number.isSafeInteger(zaeqh) || zaeqh <= zaeqb.offset || zaeqh > zaeqe) throw new Error("Invalid FBX node end offset");
+    if (!Number.isSafeInteger(zaeqi) || zaeqi < 0 || !Number.isSafeInteger(zaeqj) || zaeqj < 0) throw new Error("Invalid FBX node property metadata");
+    if (zaeqb.offset + zaeqk > zaeqh) throw new Error("Truncated FBX node name");
     var zaeql = faoxomfbxtext(new Uint8Array(zaeqc, zaeqb.offset, zaeqk));
     zaeqb.offset += zaeqk;
     var zaeqm = [];
-    for (var zaeqn = 0; zaeqn < zaeqi && zaeqb.offset < zaeqh; zaeqn++) zaeqm.push(faoxomfbxparseproperty(zaeqa, zaeqb, zaeqc));
+    var zaeqma = zaeqb.offset + zaeqj;
+    if (!Number.isSafeInteger(zaeqma) || zaeqma > zaeqh) throw new Error("Truncated FBX node properties");
+    for (var zaeqn = 0; zaeqn < zaeqi; zaeqn++) {
+        if (zaeqb.offset >= zaeqma) throw new Error("FBX property count exceeds property block");
+        zaeqm.push(faoxomfbxparseproperty(zaeqa, zaeqb, zaeqc));
+        if (zaeqb.offset > zaeqma) throw new Error("FBX property exceeds property block");
+    }
+    if (zaeqb.offset !== zaeqma) zaeqb.offset = zaeqma;
     var zaeqo = [];
     while (zaeqb.offset < zaeqh) {
-        if (zaeqh - zaeqb.offset <= 13) {
+        if (zaeqh - zaeqb.offset <= zaeqf) {
             zaeqb.offset = zaeqh;
             break;
         }
         var zaeqp = faoxomfbxparsenode(zaeqa, zaeqb, zaeqc, zaeqd, zaeqh);
-        if (zaeqp) zaeqo.push(zaeqp); else if (zaeqb.offset >= zaeqh) break;
+        if (zaeqp) zaeqo.push(zaeqp); else break;
     }
     zaeqb.offset = zaeqh;
     return {

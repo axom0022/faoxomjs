@@ -39,7 +39,9 @@ class ShaderMaterial extends Material {
             depthTest: this.depthTest,
             depthWrite: this.depthWrite,
             blending: this.blending,
-            side: this.side
+            side: this.side,
+            onBeforeCompile: this.onBeforeCompile,
+            customProgramCacheKey: this.customProgramCacheKey
         });
     }
 }

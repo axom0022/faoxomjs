@@ -7,6 +7,7 @@ function faoxomprepareshadersource(zafqa, zafqb, zafqc) {
             zafqd = zafqd.replace(zafqf[0], "\n");
         }
     }
+    var zafqga = false;
     if (zafqc) {
         if (zafqb === "vertex") {
             zafqd = zafqd.replace(/\battribute\b/g, "in").replace(/\bvarying\b/g, "out");
@@ -14,12 +15,19 @@ function faoxomprepareshadersource(zafqa, zafqb, zafqc) {
             zafqd = zafqd.replace(/\bvarying\b/g, "in").replace(/\btexture2D\s*\(/g, "texture(").replace(/\btextureCube\s*\(/g, "texture(");
             if (zafqd.indexOf("gl_FragColor") >= 0) {
                 zafqd = zafqd.replace(/\bgl_FragColor\b/g, "faoxomFragColor");
-                if (!/\bout\s+vec4\s+faoxomFragColor\s*;/.test(zafqd)) zafqd = "out vec4 faoxomFragColor;\n" + zafqd;
+                zafqga = !/\bout\s+vec4\s+faoxomFragColor\s*;/.test(zafqd);
             }
         }
     }
     var zafqg = zafqc ? "#version 300 es\n" : zafqe ? zafqe[0] : "";
-    if (zafqb === "fragment" && !/\bprecision\s+(?:lowp|mediump|highp)\s+float\s*;/.test(zafqd)) zafqg += "precision highp float;\n";
+    if (zafqb === "fragment") {
+        var zafqgb = zafqd.match(/\bprecision\s+(?:lowp|mediump|highp)\s+float\s*;/);
+        if (zafqgb) {
+            zafqd = zafqd.replace(zafqgb[0], "");
+            zafqg += zafqgb[0] + "\n";
+        } else zafqg += "precision highp float;\n";
+        if (zafqga) zafqg += "out vec4 faoxomFragColor;\n";
+    }
     return zafqg + zafqd;
 }
 

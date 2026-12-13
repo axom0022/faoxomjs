@@ -28,25 +28,21 @@ class Object3D {
         this.userData = {};
         this._listeners = {};
         this._syncingRotation = false;
-        this._rotationSnapshot = {
-            x: 0,
-            y: 0,
-            z: 0,
-            order: "XYZ"
-        };
+        this._rotationSnapshotX = 0;
+        this._rotationSnapshotY = 0;
+        this._rotationSnapshotZ = 0;
+        this._rotationSnapshotOrder = "XYZ";
         this._transformVersion = 0;
-        this._transformSnapshot = {
-            px: 0,
-            py: 0,
-            pz: 0,
-            qx: 0,
-            qy: 0,
-            qz: 0,
-            qw: 1,
-            sx: 1,
-            sy: 1,
-            sz: 1
-        };
+        this._transformSnapshotPX = 0;
+        this._transformSnapshotPY = 0;
+        this._transformSnapshotPZ = 0;
+        this._transformSnapshotQX = 0;
+        this._transformSnapshotQY = 0;
+        this._transformSnapshotQZ = 0;
+        this._transformSnapshotQW = 1;
+        this._transformSnapshotSX = 1;
+        this._transformSnapshotSY = 1;
+        this._transformSnapshotSZ = 1;
         var zadba = this;
         this.rotation.onChange = function() {
             if (!zadba._syncingRotation) {
@@ -54,10 +50,10 @@ class Object3D {
                 zadba.quaternion.setFromEuler(zadba.rotation);
                 zadba._syncingRotation = false;
             }
-            zadba._rotationSnapshot.x = zadba.rotation.x;
-            zadba._rotationSnapshot.y = zadba.rotation.y;
-            zadba._rotationSnapshot.z = zadba.rotation.z;
-            zadba._rotationSnapshot.order = zadba.rotation.order;
+            zadba._rotationSnapshotX = zadba.rotation.x;
+            zadba._rotationSnapshotY = zadba.rotation.y;
+            zadba._rotationSnapshotZ = zadba.rotation.z;
+            zadba._rotationSnapshotOrder = zadba.rotation.order;
             zadba.matrixWorldNeedsUpdate = true;
         };
         this.quaternion.onChange = function() {
@@ -238,30 +234,30 @@ class Object3D {
         return null;
     }
     updateMatrix() {
-        var zadba = this.rotation.x !== this._rotationSnapshot.x || this.rotation.y !== this._rotationSnapshot.y || this.rotation.z !== this._rotationSnapshot.z || this.rotation.order !== this._rotationSnapshot.order;
+        var zadba = this.rotation.x !== this._rotationSnapshotX || this.rotation.y !== this._rotationSnapshotY || this.rotation.z !== this._rotationSnapshotZ || this.rotation.order !== this._rotationSnapshotOrder;
         if (zadba) {
             this._syncingRotation = true;
             this.quaternion.setFromEuler(this.rotation);
             this._syncingRotation = false;
-            this._rotationSnapshot.x = this.rotation.x;
-            this._rotationSnapshot.y = this.rotation.y;
-            this._rotationSnapshot.z = this.rotation.z;
-            this._rotationSnapshot.order = this.rotation.order;
+            this._rotationSnapshotX = this.rotation.x;
+            this._rotationSnapshotY = this.rotation.y;
+            this._rotationSnapshotZ = this.rotation.z;
+            this._rotationSnapshotOrder = this.rotation.order;
         }
-        var zadbb = this._transformSnapshot, zadbc = this.position, zadbd = this.quaternion, zadbe = this.scale;
-        var zadbf = zadba || zadbc.x !== zadbb.px || zadbc.y !== zadbb.py || zadbc.z !== zadbb.pz || zadbd.x !== zadbb.qx || zadbd.y !== zadbb.qy || zadbd.z !== zadbb.qz || zadbd.w !== zadbb.qw || zadbe.x !== zadbb.sx || zadbe.y !== zadbb.sy || zadbe.z !== zadbb.sz;
-        if (zadbf) {
-            this.matrix.compose(zadbc, zadbd, zadbe);
-            zadbb.px = zadbc.x;
-            zadbb.py = zadbc.y;
-            zadbb.pz = zadbc.z;
-            zadbb.qx = zadbd.x;
-            zadbb.qy = zadbd.y;
-            zadbb.qz = zadbd.z;
-            zadbb.qw = zadbd.w;
-            zadbb.sx = zadbe.x;
-            zadbb.sy = zadbe.y;
-            zadbb.sz = zadbe.z;
+        var zadbb = this.position, zadbc = this.quaternion, zadbd = this.scale;
+        var zadbe = zadba || zadbb.x !== this._transformSnapshotPX || zadbb.y !== this._transformSnapshotPY || zadbb.z !== this._transformSnapshotPZ || zadbc.x !== this._transformSnapshotQX || zadbc.y !== this._transformSnapshotQY || zadbc.z !== this._transformSnapshotQZ || zadbc.w !== this._transformSnapshotQW || zadbd.x !== this._transformSnapshotSX || zadbd.y !== this._transformSnapshotSY || zadbd.z !== this._transformSnapshotSZ;
+        if (zadbe) {
+            this.matrix.compose(zadbb, zadbc, zadbd);
+            this._transformSnapshotPX = zadbb.x;
+            this._transformSnapshotPY = zadbb.y;
+            this._transformSnapshotPZ = zadbb.z;
+            this._transformSnapshotQX = zadbc.x;
+            this._transformSnapshotQY = zadbc.y;
+            this._transformSnapshotQZ = zadbc.z;
+            this._transformSnapshotQW = zadbc.w;
+            this._transformSnapshotSX = zadbd.x;
+            this._transformSnapshotSY = zadbd.y;
+            this._transformSnapshotSZ = zadbd.z;
             this._transformVersion++;
             this.matrixWorldNeedsUpdate = true;
         }

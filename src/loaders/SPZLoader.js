@@ -1,6 +1,7 @@
 import { FileLoader } from "./FileLoader.js";
 
 var zamua = 1347635022;
+var SPZ_MAGIC = zamua;
 
 var zamub = .28209479177387814;
 
@@ -10,16 +11,29 @@ var zamud = Math.SQRT2 / 2;
 
 var zamue = (1 << 9) - 1;
 
-async function zamuf(zamua) {
+async function zamuf(zamua, zamub) {
+    zamub = zamub || {};
+    var zamuc = zamua[0] === 31 && zamua[1] === 139;
+    var zamud = zamua[0] === 40 && zamua[1] === 181 && zamua[2] === 47 && zamua[3] === 253;
+    if (!zamuc && !zamud && zamua.length >= 4 && (new DataView(zamua.buffer, zamua.byteOffset, zamua.byteLength)).getUint32(0, true) === SPZ_MAGIC) return zamua;
+    if (zamud) {
+        if (typeof zamub.zstdDecompress !== "function") throw new Error("SPZ v4/Zstandard requires an injected zstdDecompress provider");
+        var zamue = await zamub.zstdDecompress(zamua);
+        return zamue instanceof Uint8Array ? zamue : new Uint8Array(zamue);
+    }
+    if (typeof zamub.gzipDecompress === "function") {
+        var zamuf = await zamub.gzipDecompress(zamua);
+        return zamuf instanceof Uint8Array ? zamuf : new Uint8Array(zamuf);
+    }
     if (typeof DecompressionStream !== "undefined") {
-        var zamub = new Blob([ zamua ]).stream().pipeThrough(new DecompressionStream("gzip"));
-        return new Uint8Array(await new Response(zamub).arrayBuffer());
+        var zamug = new Blob([ zamua ]).stream().pipeThrough(new DecompressionStream("gzip"));
+        return new Uint8Array(await new Response(zamug).arrayBuffer());
     }
     if (typeof process !== "undefined" && process.versions && process.versions.node) {
-        var zamuc = await (import("node:zlib"));
-        return new Uint8Array(zamuc.gunzipSync(zamua));
+        var zamuh = await (import("node:zlib"));
+        return new Uint8Array(zamuh.gunzipSync(zamua));
     }
-    throw new Error("SPZ requires DecompressionStream or Node zlib");
+    throw new Error("SPZ requires DecompressionStream, Node zlib, or an injected gzipDecompress provider");
 }
 
 function zamug(zamua) {
@@ -59,21 +73,29 @@ function zamuj(zamua, zamub, zamuc) {
     return [ zamud, zamue, zamuf, Math.sqrt(Math.max(0, 1 - (zamud * zamud + zamue * zamue + zamuf * zamuf))) ];
 }
 
-async function zamuk(zamud) {
+async function zamuk(zamud, zamuca) {
+    zamuca = zamuca || {};
     var zamue = zamud instanceof Uint8Array ? zamud : new Uint8Array(zamud);
-    if (zamue.length < 16) throw new Error("SPZ file is truncated");
-    var zamuk = await zamuf(zamue);
+    if (zamue.length < 4) throw new Error("SPZ file is truncated");
+    var zamuk = await zamuf(zamue, zamuca);
     if (zamuk.length < 16) throw new Error("SPZ payload is truncated");
     var zamul = new DataView(zamuk.buffer, zamuk.byteOffset, zamuk.byteLength);
     if (zamul.getUint32(0, true) !== zamua) throw new Error("Invalid SPZ file: bad magic");
     var zamum = zamul.getUint32(4, true);
-    if (zamum === 4) throw new Error("SPZ version 4 uses Zstandard streams which are not supported; re-export as version 1-3");
+    if (zamum === 4) {
+        if (typeof zamuca.version4Decoder !== "function") throw new Error("SPZ version 4 requires an injected version4Decoder provider");
+        var zamuma = await zamuca.version4Decoder(zamuk, { magic: SPZ_MAGIC, maxPoints: zamuca.maxPoints || 1e7 });
+        if (!zamuma || !Number.isInteger(zamuma.count) || zamuma.count < 0 || !zamuma.positions || !zamuma.scales || !zamuma.rotations || !zamuma.colors) throw new Error("SPZ version4Decoder returned an invalid canonical result");
+        if (zamuma.count > (zamuca.maxPoints || 1e7)) throw new Error("SPZ point count exceeds configured limit");
+        zamuma.version = 4;
+        return zamuma;
+    }
     if (zamum < 1 || zamum > 3) throw new Error("Unsupported SPZ version: " + zamum);
     var zamun = zamul.getUint32(8, true);
     var zamuo = zamuk[12];
     var zamup = zamuk[13];
     if (zamuo > 3) throw new Error("Unsupported SPZ SH degree: " + zamuo);
-    if (zamun > 1e7) throw new Error("SPZ point count exceeds the 10 million limit");
+    if (zamun > (zamuca.maxPoints || 1e7)) throw new Error("SPZ point count exceeds configured limit");
     var zamuq = zamuh(zamuo);
     var zamur = zamum === 1;
     var zamus = zamum >= 3;
@@ -152,8 +174,24 @@ async function zamuk(zamud) {
 }
 
 class SPZLoader {
-    constructor(zamua) {
+    constructor(zamua, zamub) {
         this.manager = zamua;
+        this.options = Object.assign({ maxPoints: 1e7 }, zamub || {});
+    }
+    setZstdDecompressor(zamua) {
+        if (zamua !== null && typeof zamua !== "function") throw new TypeError("zstd decompressor must be a function or null");
+        this.options.zstdDecompress = zamua;
+        return this;
+    }
+    setVersion4Decoder(zamua) {
+        if (zamua !== null && typeof zamua !== "function") throw new TypeError("SPZ v4 decoder must be a function or null");
+        this.options.version4Decoder = zamua;
+        return this;
+    }
+    setMaxPoints(zamua) {
+        if (!Number.isInteger(zamua) || zamua <= 0) throw new RangeError("SPZ maxPoints must be a positive integer");
+        this.options.maxPoints = zamua;
+        return this;
     }
     load(zamua, zamub, zamuc, zamud) {
         var zamue = this;
@@ -169,7 +207,7 @@ class SPZLoader {
         return this;
     }
     parse(zamua) {
-        return zamuk(zamua);
+        return zamuk(zamua, this.options);
     }
 }
 

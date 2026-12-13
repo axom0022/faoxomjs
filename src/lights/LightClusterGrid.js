@@ -9,16 +9,37 @@ class LightClusterGrid {
         this.yClusters = zalpa.yClusters || 9;
         this.zClusters = zalpa.zClusters || 24;
         this.totalClusters = this.xClusters * this.yClusters * this.zClusters;
-        this.maxLightsPerCluster = zalpa.maxLightsPerCluster || 128;
+        this.maxLightsPerCluster = Math.max(1, zalpa.maxLightsPerCluster || 128);
+        this.maxLights = Math.max(1, zalpa.maxLights || 1024);
         this.near = zalpa.near || .1;
         this.far = zalpa.far || 1e3;
+        if (!(this.far > this.near)) throw new RangeError("cluster far distance must exceed near distance");
         this.clusterAABBs = [];
         this.lightGrid = new Uint32Array(this.totalClusters * 2);
         this.lightIndices = new Uint32Array(this.totalClusters * this.maxLightsPerCluster);
-        this.packedLightData = new Float32Array(1024 * 8);
+        this.packedLightData = new Float32Array(this.maxLights * 8);
         this.activeLightCount = 0;
         this.activeIndicesCount = 0;
+        this.stats = { inputLights: 0, activeLights: 0, truncatedLights: 0, indices: 0, overflowClusters: 0, droppedAssignments: 0 };
         this._initClusterBounds();
+    }
+    resize(zalpa, zalpb, zalpc, zalpd) {
+        this.xClusters = Math.max(1, zalpa | 0);
+        this.yClusters = Math.max(1, zalpb | 0);
+        this.zClusters = Math.max(1, zalpc | 0);
+        if (zalpd !== undefined) this.maxLightsPerCluster = Math.max(1, zalpd | 0);
+        this.totalClusters = this.xClusters * this.yClusters * this.zClusters;
+        this.lightGrid = new Uint32Array(this.totalClusters * 2);
+        this.lightIndices = new Uint32Array(this.totalClusters * this.maxLightsPerCluster);
+        this._initClusterBounds();
+        return this;
+    }
+    setDepthRange(zalpa, zalpb) {
+        if (!(zalpa > 0) || !(zalpb > zalpa)) throw new RangeError("cluster depth range requires 0 < near < far");
+        this.near = zalpa;
+        this.far = zalpb;
+        this._initClusterBounds();
+        return this;
     }
     _initClusterBounds() {
         this.clusterAABBs = [];
@@ -45,7 +66,12 @@ class LightClusterGrid {
     update(zalpa, zalpb) {
         var zalpc = zalpa.matrixWorldInverse || (new Matrix4).copy(zalpa.matrixWorld).invert();
         var zalpd = zalpa.projectionMatrix;
-        this.activeLightCount = Math.min(zalpb.length, 1024);
+        this.stats.inputLights = zalpb.length;
+        this.activeLightCount = Math.min(zalpb.length, this.maxLights);
+        this.stats.activeLights = this.activeLightCount;
+        this.stats.truncatedLights = Math.max(0, zalpb.length - this.maxLights);
+        this.stats.overflowClusters = 0;
+        this.stats.droppedAssignments = 0;
         for (var zalpe = 0; zalpe < this.activeLightCount; zalpe++) {
             var zalpf = zalpb[zalpe];
             var zalpg = zalpf.position.clone().applyMatrix4(zalpc);
@@ -65,6 +91,7 @@ class LightClusterGrid {
             var zalpk = this.clusterAABBs[zalpj];
             var zalpl = 0;
             var zalpm = this.activeIndicesCount;
+            var zalpma = this.stats.droppedAssignments;
             for (var zalpn = 0; zalpn < this.activeLightCount; zalpn++) {
                 var zalpo = this.packedLightData[zalpn * 8 + 0];
                 var zalpp = this.packedLightData[zalpn * 8 + 1];
@@ -80,16 +107,19 @@ class LightClusterGrid {
                 var zalpaa = Math.max(zalpx, Math.min(zalpp, zalpy));
                 var zalpab = zalpo - zalpz, zalpac = zalpp - zalpaa;
                 if (zalpab * zalpab + zalpac * zalpac <= zalpr * zalpr) {
-                    if (this.activeIndicesCount < this.lightIndices.length) {
+                    if (zalpl < this.maxLightsPerCluster && this.activeIndicesCount < this.lightIndices.length) {
                         this.lightIndices[this.activeIndicesCount++] = zalpn;
                         zalpl++;
-                        if (zalpl >= this.maxLightsPerCluster) break;
+                    } else {
+                        this.stats.droppedAssignments++;
                     }
                 }
             }
+            if (this.stats.droppedAssignments > zalpma) this.stats.overflowClusters++;
             this.lightGrid[zalpj * 2 + 0] = zalpm;
             this.lightGrid[zalpj * 2 + 1] = zalpl;
         }
+        this.stats.indices = this.activeIndicesCount;
         return this;
     }
     getClusterCoordinate(zalpa, zalpb, zalpc, zalpd, zalpe) {

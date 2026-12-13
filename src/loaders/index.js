@@ -16,6 +16,7 @@ export * from "./AssetLoader.js";
 export * from "./AssetStreamManager.js";
 
 export * from "./FBXLoader.js";
+export * from "./FBXTransform.js";
 
 export * from "./GLTFLoader.js";
 
@@ -73,6 +74,7 @@ export * from "./Font.js";
 
 export * from "./FontLoader.js";
 
+export * from "./MSDFFont.js";
 export * from "./MSDFText.js";
 
 export * from "./SplatPLYLoader.js";

@@ -40,6 +40,45 @@ export class PositionalAudio extends Object3D {
   updateMatrixWorld(force?: boolean): void;
 }
 
+export interface AudioBus { name: string; gain: GainNode; muted: boolean; volume: number; }
+export interface AudioStream {
+  element: HTMLMediaElement;
+  node: MediaElementAudioSourceNode;
+  disposed: boolean;
+  play(): Promise<AudioStream>;
+  pause(): AudioStream;
+  seek(time: number): AudioStream;
+  dispose(): AudioStream;
+}
+export class AudioEngine {
+  context: BaseAudioContext;
+  output: AudioNode;
+  master: GainNode;
+  buses: Map<string, AudioBus>;
+  buffers: Map<string, AudioBuffer>;
+  spatialSystems: Set<any>;
+  streams: Set<AudioStream>;
+  worklets: Set<AudioNode>;
+  disposed: boolean;
+  constructor(options?: { context?: BaseAudioContext; contextOptions?: AudioContextOptions; output?: AudioNode; volume?: number; mediaElementFactory?: (source: string) => HTMLMediaElement; workletNodeFactory?: (context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) => AudioWorkletNode });
+  createBus(name: string, options?: { volume?: number; output?: AudioNode }): AudioBus;
+  getBus(name: string): AudioBus | null;
+  setBusVolume(name: string, volume: number): this;
+  muteBus(name: string, muted?: boolean): this;
+  removeBus(name: string): boolean;
+  setMasterVolume(volume: number): this;
+  resume(): Promise<this>;
+  suspend(): Promise<this>;
+  decode(data: ArrayBuffer | ArrayBufferView, key?: string): Promise<AudioBuffer>;
+  load(url: string, options?: { signal?: AbortSignal; credentials?: RequestCredentials; key?: string }): Promise<AudioBuffer>;
+  createStream(source: string | HTMLMediaElement, options?: { bus?: string; crossOrigin?: string | null; loop?: boolean; preload?: string }): AudioStream;
+  loadWorklet(url: string, options?: WorkletOptions): Promise<this>;
+  createWorklet(name: string, options?: { bus?: string; output?: AudioNode; nodeOptions?: AudioWorkletNodeOptions }): AudioWorkletNode;
+  removeWorklet(node: AudioNode): boolean;
+  createSpatialSystem(options?: any): any;
+  dispose(): this;
+}
+
 export class AudioEnvironment {
   listener: AudioListener;
   reverbNode: ConvolverNode;

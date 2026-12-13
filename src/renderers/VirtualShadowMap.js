@@ -88,10 +88,14 @@ class VirtualShadowMap {
         options = options || {};
         this.device = device && device.device ? device.device : device;
         if (!this.device) throw new Error("VirtualShadowMap requires a WebGPU device or renderer");
-        this.pageSize = Math.max(32, options.pageSize || 128);
+        this.pagePool = options.pagePool || null;
+        this.transmittanceAtlas = options.transmittanceAtlas || null;
+        this.ownsTransmittanceAtlas = options.ownsTransmittanceAtlas === true;
+        this.pageSize = this.pagePool ? this.pagePool.pageSize : Math.max(32, options.pageSize || 128);
+        if (this.pagePool && options.pageSize && options.pageSize !== this.pagePool.pageSize) throw new Error("VirtualShadowMap page size must match the shared page pool");
         this.pagesPerSide = Math.max(4, options.pagesPerSide || 64);
         this.clipLevels = Math.max(1, Math.min(8, options.clipLevels || 4));
-        this.physicalPages = Math.max(1, Math.min(options.physicalPages || 128, this.device.limits && this.device.limits.maxTextureArrayLayers || 256));
+        this.physicalPages = this.pagePool ? this.pagePool.physicalPages : Math.max(1, Math.min(options.physicalPages || 128, this.device.limits && this.device.limits.maxTextureArrayLayers || 256));
         this.baseExtent = options.baseExtent || 32;
         this.depthRange = options.depthRange || 512;
         this.maxPagesPerFrame = options.maxPagesPerFrame || 16;
@@ -107,6 +111,7 @@ class VirtualShadowMap {
         this.frame = 0;
         this.casters = [];
         this.fxomCasters = [];
+        this.casterExtensions = [];
         this.feedbackPipeline = null;
         this.feedbackBindGroup = null;
         this.feedbackDepthView = null;
@@ -126,11 +131,11 @@ class VirtualShadowMap {
     }
     createResources() {
         var device = this.device;
-        this.physicalTexture = device.createTexture({ size: [ this.pageSize, this.pageSize, this.physicalPages ], dimension: "2d", format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-        this.physicalView = this.physicalTexture.createView({ dimension: "2d-array" });
+        this.physicalTexture = this.pagePool ? this.pagePool.texture : device.createTexture({ size: [ this.pageSize, this.pageSize, this.physicalPages ], dimension: "2d", format: "depth32float", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+        this.physicalView = this.pagePool ? this.pagePool.view : this.physicalTexture.createView({ dimension: "2d-array" });
         this.pageTableTexture = device.createTexture({ size: [ this.pagesPerSide, this.pagesPerSide, this.clipLevels ], dimension: "2d", format: "r32uint", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
         this.pageTableView = this.pageTableTexture.createView({ dimension: "2d-array" });
-        this.comparisonSampler = device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
+        this.comparisonSampler = this.pagePool ? this.pagePool.sampler : device.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
         this.feedbackUniform = device.createBuffer({ size: 640, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         this.requestBuffer = device.createBuffer({ size: this.totalVirtualPages * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
         this.weightBuffer = device.createBuffer({ size: this.totalVirtualPages * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
@@ -149,8 +154,26 @@ class VirtualShadowMap {
         return new Vector3(-.5, -1, -.3).normalize();
     }
     configure(camera, light) {
-        var direction = this.resolveLightDirection(light), center = camera && camera.position ? camera.position.clone() : new Vector3, up = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
+        if (light && Array.isArray(light.shadowMatrices) && light.shadowMatrices.length) {
+            this.clipMatrices = light.shadowMatrices.slice(0, this.clipLevels).map(function(matrix) { return matrix.clone ? matrix.clone() : (new Matrix4).fromArray(matrix); });
+            while (this.clipMatrices.length < this.clipLevels) this.clipMatrices.push(this.clipMatrices[this.clipMatrices.length - 1].clone());
+            return this;
+        }
+        var direction = this.resolveLightDirection(light), type = String(light && light.type || "").toLowerCase(), perspective = type.indexOf("spot") >= 0 || light && light.shadowPerspective === true;
         this.clipMatrices.length = 0;
+        if (perspective) {
+            var position = light && light.position ? (light.position.clone ? light.position.clone() : new Vector3(light.position[0], light.position[1], light.position[2])) : new Vector3;
+            var target = light && light.target && light.target.position ? light.target.position : position.clone().add(direction);
+            var spotUp = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0), spotView = (new Matrix4).lookAt(position, target, spotUp).invert();
+            var fieldOfView = light && light.angle !== undefined ? Math.min(179, Math.max(1, light.angle * 360 / Math.PI)) : light && light.shadowFov || 90;
+            for (var spotLevel = 0; spotLevel < this.clipLevels; spotLevel++) {
+                var near = Math.max(.001, light && light.shadowNear || .05), far = Math.max(near + .001, Math.min(this.depthRange, (light && (light.distance || light.shadowFar)) || this.depthRange) * Math.pow(2, spotLevel));
+                var spotProjection = (new Matrix4).makePerspective(fieldOfView, 1, near, far);
+                this.clipMatrices.push((new Matrix4).multiplyMatrices(spotProjection, spotView));
+            }
+            return this;
+        }
+        var center = camera && camera.position ? camera.position.clone() : new Vector3, up = Math.abs(direction.y) > .95 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
         for (var level = 0; level < this.clipLevels; level++) {
             var extent = this.baseExtent * Math.pow(2, level), eye = center.clone().addScaledVector(direction, -this.depthRange * .5);
             var view = (new Matrix4).lookAt(eye, center, up).invert();
@@ -200,15 +223,21 @@ class VirtualShadowMap {
     allocate(page) {
         var existing = this.resident.get(page.id);
         if (existing) { existing.lastUsed = this.frame; existing.weight = page.weight; this.stats.cacheHits++; return existing; }
-        var tile = this.freeTiles.length ? this.freeTiles.pop() : -1;
-        if (tile < 0) {
-            var candidates = Array.from(this.resident.values()).filter(function(entry) { return !entry.pinned; });
-            candidates.sort(function(a, b) { return a.lastUsed - b.lastUsed || a.weight - b.weight || a.id - b.id; });
-            if (!candidates.length) return null;
-            var victim = candidates[0]; tile = victim.tile; this.resident.delete(victim.id); this.tableData[victim.id] = 0; this.stats.evicted++;
+        var tile = -1;
+        if (this.pagePool) { var lease = this.pagePool.allocate(this, page); if (!lease) return null; tile = lease.tile; }
+        else {
+            tile = this.freeTiles.length ? this.freeTiles.pop() : -1;
+            if (tile < 0) {
+                var candidates = Array.from(this.resident.values()).filter(function(entry) { return !entry.pinned; });
+                candidates.sort(function(a, b) { return a.lastUsed - b.lastUsed || a.weight - b.weight || a.id - b.id; });
+                if (!candidates.length) return null;
+                var victim = candidates[0]; tile = victim.tile; this.resident.delete(victim.id); this.tableData[victim.id] = 0; this.stats.evicted++;
+            }
         }
+        if (this.transmittanceAtlas && this.transmittanceAtlas.clearPage) this.transmittanceAtlas.clearPage(tile);
         var entry = Object.assign({}, page, { tile: tile, lastUsed: this.frame, dirty: true, pinned: page.pinned === true }); this.resident.set(page.id, entry); this.tileOwners[tile] = page.id; this.tableData[page.id] = tile + 1; this.stats.allocated++; return entry;
     }
+    onPagePoolEvict(pageId, tile) { var entry = this.resident.get(pageId); if (!entry || entry.tile !== tile) return false; this.resident.delete(pageId); this.tableData[pageId] = 0; this.tileOwners[tile] = -1; this.stats.evicted++; this.flushPageTable(); return true; }
     schedule(requests, maxPages) {
         maxPages = maxPages === undefined ? this.maxPagesPerFrame : Math.max(0, maxPages); var pages = [];
         for (var index = 0; index < requests.length; index++) {
@@ -241,7 +270,7 @@ class VirtualShadowMap {
         });
         this.stats.dirtyPages += count; return count;
     }
-    pin(level, x, y, pinned) { var entry = this.resident.get(this.pageId(level, x, y)); if (!entry) return false; entry.pinned = pinned !== false; return true; }
+    pin(level, x, y, pinned) { var id = this.pageId(level, x, y), entry = this.resident.get(id); if (!entry) return false; entry.pinned = pinned !== false; if (this.pagePool) this.pagePool.pin(this, id, entry.pinned); return true; }
     flushPageTable() {
         var rowBytes = this.pagesPerSide * 4, padded = Math.ceil(rowBytes / 256) * 256;
         for (var level = 0; level < this.clipLevels; level++) {
@@ -254,6 +283,8 @@ class VirtualShadowMap {
     addCaster(object) { if (this.casters.indexOf(object) < 0) this.casters.push(object); return this; }
     addFXOMCaster(fxom) { if (this.fxomCasters.indexOf(fxom) < 0) this.fxomCasters.push(fxom); return this; }
     removeCaster(object) { var index = this.casters.indexOf(object); if (index >= 0) this.casters.splice(index, 1); index = this.fxomCasters.indexOf(object); if (index >= 0) this.fxomCasters.splice(index, 1); return this; }
+    addCasterExtension(extension, owned) { if (!extension || typeof extension.encode !== "function") throw new TypeError("Virtual shadow caster extension requires encode()"); if (!this.casterExtensions.some(function(entry) { return entry.extension === extension; })) this.casterExtensions.push({ extension: extension, owned: owned === true }); return this; }
+    removeCasterExtension(extension) { var index = this.casterExtensions.findIndex(function(entry) { return entry.extension === extension; }); if (index < 0) return false; this.casterExtensions.splice(index, 1); return true; }
     uploadCaster(caster) {
         var geometry = caster.geometry || caster; if (!geometry || !geometry.attributes || !geometry.attributes.position) return null;
         var version = geometry.version || 0;
@@ -286,7 +317,7 @@ class VirtualShadowMap {
         var count = Math.min(pages.length, this.pageUniforms.length), encoder = this.device.createCommandEncoder({ label: "virtual shadow page rendering" });
         for (var index = 0; index < count; index++) {
             var page = pages[index], projection = this.pageProjection(page), matrixData = new Float32Array(16); matrixData.set(projection.elements); this.device.queue.writeBuffer(this.pageUniforms[index], 0, matrixData);
-            var layerView = this.physicalTexture.createView({ dimension: "2d", baseArrayLayer: page.tile, arrayLayerCount: 1 });
+            var layerView = this.pagePool ? this.pagePool.layer(page.tile) : this.physicalTexture.createView({ dimension: "2d", baseArrayLayer: page.tile, arrayLayerCount: 1 });
             var pass = encoder.beginRenderPass({ label: "virtual shadow page", colorAttachments: [], depthStencilAttachment: { view: layerView, depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" } });
             if (this.casters.length) { pass.setPipeline(this.casterPipeline); pass.setBindGroup(0, this.pageBinds[index]); pass.setBindGroup(1, this.modelBind); for (var casterIndex = 0; casterIndex < this.casters.length; casterIndex++) { var record = this.uploadCaster(this.casters[casterIndex]); if (!record) continue; pass.setVertexBuffer(0, record.position); if (record.index) { pass.setIndexBuffer(record.index, "uint32"); pass.drawIndexed(record.count, 1, 0, 0, casterIndex); } else pass.draw(record.count, 1, 0, casterIndex); this.stats.casterDraws++; } }
             for (var fxomIndex = 0; fxomIndex < this.fxomCasters.length; fxomIndex++) {
@@ -301,23 +332,26 @@ class VirtualShadowMap {
                 var fxomPageBind = this.device.createBindGroup({ layout: this.fxomPipeline.getBindGroupLayout(0), entries: [ { binding: 0, resource: { buffer: this.pageUniforms[index] } } ] });
                 pass.setPipeline(this.fxomPipeline); pass.setBindGroup(0, fxomPageBind); pass.setBindGroup(1, fxom.__vsmBind); pass.draw(selectedRecord.indexCount, fxom.instances.length, selectedRecord.indexOffset, 0); this.stats.casterDraws++;
             }
+            for (var extensionIndex = 0; extensionIndex < this.casterExtensions.length; extensionIndex++) this.casterExtensions[extensionIndex].extension.encode(pass, { pageUniform: this.pageUniforms[index], projection: projection, page: page, frame: this.frame, map: this });
             pass.end(); page.dirty = false; page.lastUsed = this.frame; this.stats.rendered++;
         }
-        this.device.queue.submit([ encoder.finish() ]); this.flushPageTable(); return this;
+        this.device.queue.submit([ encoder.finish() ]); if (this.transmittanceAtlas && this.transmittanceAtlas.upload) this.transmittanceAtlas.upload(); this.flushPageTable(); return this;
     }
     async updateFromFeedback(maxPages) { var requests = await this.readFeedback(), pages = this.schedule(requests, maxPages); this.renderPages(pages); return { requests: requests, pages: pages }; }
-    bindings() { return { pageTable: this.pageTableView, physicalPages: this.physicalView, sampler: this.comparisonSampler, clipMatrices: this.clipMatrices }; }
+    bindings() { return { pageTable: this.pageTableView, physicalPages: this.physicalView, sampler: this.comparisonSampler, clipMatrices: this.clipMatrices, transmittance: this.transmittanceAtlas && this.transmittanceAtlas.bindings ? this.transmittanceAtlas.bindings() : null }; }
     sampleWGSL(name) {
         name = name || "virtualShadow";
         return `fn ${name}(world: vec3<f32>, bias: f32) -> f32 { for (var level = 0u; level < ${this.clipLevels}u; level++) { let h = shadowClip[level] * vec4<f32>(world, 1.0); let p = h.xyz / h.w; if (all(abs(p.xy) <= vec2<f32>(1.0))) { let uv = p.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5); let side = ${this.pagesPerSide}u; let page = min(vec2<u32>(uv * f32(side)), vec2<u32>(side - 1u)); let entry = textureLoad(shadowPageTable, vec2<i32>(page), i32(level), 0).r; if (entry != 0u) { let local = fract(uv * f32(side)); return textureSampleCompareLevel(shadowPhysical, shadowSampler, local, i32(entry - 1u), p.z * 0.5 + 0.5 - bias); } } } return 1.0; }`;
     }
-    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, residentPages: this.resident.size, freePages: this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
+    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, sharedPagePool: !!this.pagePool, coloredTransmittance: !!this.transmittanceAtlas, residentPages: this.resident.size, freePages: this.pagePool ? this.pagePool.report().free : this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
     dispose() {
         for (var caster = 0; caster < this.casters.length; caster++) if (this.casters[caster].__vsm) { this.casters[caster].__vsm.position.destroy(); if (this.casters[caster].__vsm.index) this.casters[caster].__vsm.index.destroy(); this.casters[caster].__vsm = null; }
         for (var fxom = 0; fxom < this.fxomCasters.length; fxom++) { if (this.fxomCasters[fxom].__vsmInstances) this.fxomCasters[fxom].__vsmInstances.destroy(); this.fxomCasters[fxom].__vsmInstances = null; this.fxomCasters[fxom].__vsmBind = null; }
         this.casters.length = 0; this.fxomCasters.length = 0;
+        for (var extension = 0; extension < this.casterExtensions.length; extension++) if (this.casterExtensions[extension].owned && this.casterExtensions[extension].extension.dispose) this.casterExtensions[extension].extension.dispose(); this.casterExtensions.length = 0;
         var buffers = [ "feedbackUniform", "requestBuffer", "weightBuffer", "feedbackReadback", "modelBuffer" ]; for (var index = 0; index < buffers.length; index++) if (this[buffers[index]]) this[buffers[index]].destroy();
-        for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
+        for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.pagePool) this.pagePool.releaseOwner(this); else if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
+        if (this.ownsTransmittanceAtlas && this.transmittanceAtlas && this.transmittanceAtlas.dispose) this.transmittanceAtlas.dispose(); this.transmittanceAtlas = null;
         this.physicalTexture = this.pageTableTexture = this.feedbackPipeline = this.casterPipeline = this.fxomPipeline = null; this.resident.clear(); return this;
     }
 }
