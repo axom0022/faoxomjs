@@ -1078,3 +1078,27 @@ export class WebGPUSpectralPathTracingProvider {
   report(): any;
   dispose(): WebGPUSpectralPathTracingProvider;
 }
+
+export const gpuJacobianGradientWGSL: string;
+export class AnalyticPBRGradientProvider {
+  constructor(samples?: any[], options?: { parameterNames?: string[] });
+  setSamples(samples: any[]): AnalyticPBRGradientProvider;
+  renderWithJacobians(parameters?: Record<string, number>, context?: { parameters?: string[] }): { image: Float32Array; jacobians: Record<string, Float32Array>; parameters: string[]; normalization: number };
+  render(parameters?: Record<string, number>, context?: any): Promise<Float32Array>;
+  loss(image: ArrayLike<number>, target: ArrayLike<number>): number;
+  gradient(parameters: Record<string, number>, target: ArrayLike<number>, context?: { parameters?: string[] }): Promise<Record<string, number>>;
+  report(): any;
+}
+export class JacobianDifferentiableProvider {
+  constructor(provider: { renderWithJacobians(parameters: any, context?: any): any }, options?: { reducer?: GPUJacobianGradientReducer });
+  render(parameters: any, context?: any): Promise<Float32Array>;
+  loss(image: ArrayLike<number>, target: ArrayLike<number>): number;
+  gradient(parameters: any, target: ArrayLike<number>, context?: any): Promise<Record<string, number>>;
+  report(): any;
+}
+export class GPUJacobianGradientReducer {
+  constructor(deviceOrRenderer: any);
+  reduce(image: Float32Array, target: Float32Array, jacobians: Record<string, Float32Array>, names?: string[], normalization?: number): Promise<Record<string, number>>;
+  report(): any;
+  dispose(): void;
+}

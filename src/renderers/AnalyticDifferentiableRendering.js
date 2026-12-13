@@ -1,0 +1,64 @@
+function clamp(value,min,max){return Math.max(min,Math.min(max,value));}
+class Dual{constructor(value,gradient){this.value=value;this.gradient=gradient;}static constant(value,count){return new Dual(Number(value)||0,new Float64Array(count));}static variable(value,count,index){const result=Dual.constant(value,count);result.gradient[index]=1;return result;}}
+function add(a,b){const gradient=new Float64Array(a.gradient.length);for(let i=0;i<gradient.length;i++)gradient[i]=a.gradient[i]+b.gradient[i];return new Dual(a.value+b.value,gradient);}
+function sub(a,b){const negative=mul(b,Dual.constant(-1,b.gradient.length));return add(a,negative);}
+function mul(a,b){const gradient=new Float64Array(a.gradient.length);for(let i=0;i<gradient.length;i++)gradient[i]=a.gradient[i]*b.value+b.gradient[i]*a.value;return new Dual(a.value*b.value,gradient);}
+function div(a,b){const denominator=b.value*b.value||1e-30,gradient=new Float64Array(a.gradient.length);for(let i=0;i<gradient.length;i++)gradient[i]=(a.gradient[i]*b.value-b.gradient[i]*a.value)/denominator;return new Dual(a.value/b.value,gradient);}
+function sqrt(a){const value=Math.sqrt(Math.max(1e-20,a.value)),gradient=new Float64Array(a.gradient.length);for(let i=0;i<gradient.length;i++)gradient[i]=a.gradient[i]/(2*value);return new Dual(value,gradient);}
+function pow(a,b){const base=Math.max(1e-12,a.value),value=Math.pow(base,b.value),gradient=new Float64Array(a.gradient.length);for(let i=0;i<gradient.length;i++)gradient[i]=value*(b.gradient[i]*Math.log(base)+b.value*a.gradient[i]/base);return new Dual(value,gradient);}
+function maximum(a,value){return a.value>value?a:Dual.constant(value,a.gradient.length);}
+function vector(values,count,variables,names){return values.map((value,index)=>names&&variables.has(names[index])?Dual.variable(value,count,variables.get(names[index])):Dual.constant(value,count));}
+function dot(a,b){let result=Dual.constant(0,a[0].gradient.length);for(let i=0;i<3;i++)result=add(result,mul(a[i],b[i]));return result;}
+function normalize(a){const length=sqrt(maximum(dot(a,a),1e-20));return a.map(value=>div(value,length));}
+
+class AnalyticPBRGradientProvider {
+  constructor(samples=[],options={}){this.samples=samples;this.parameterNames=options.parameterNames||["baseColorR","baseColorG","baseColorB","lightIntensity","roughness","metallic","exposure","lightDirectionX","lightDirectionY","lightDirectionZ","viewDirectionX","viewDirectionY","viewDirectionZ"];this.stats={renders:0,jacobianPixels:0,gradients:0};}
+  setSamples(samples){this.samples=samples||[];return this;}
+  value(parameters,name,fallback){return parameters[name]===undefined?fallback:Number(parameters[name]);}
+  dual(parameters,name,fallback,count,variables){const value=this.value(parameters,name,fallback);return variables.has(name)?Dual.variable(value,count,variables.get(name)):Dual.constant(value,count);}
+  renderWithJacobians(parameters={},context={}){const names=context.parameters||this.parameterNames,variables=new Map(names.map((name,index)=>[name,index])),count=names.length,image=new Float32Array(this.samples.length*4),jacobians=Object.fromEntries(names.map(name=>[name,new Float32Array(image.length)]));for(let sampleIndex=0;sampleIndex<this.samples.length;sampleIndex++){const sample=this.samples[sampleIndex],normal=normalize(vector(sample.normal||[0,1,0],count,variables)),lightValues=[this.value(parameters,"lightDirectionX",sample.lightDirection?.[0]??0),this.value(parameters,"lightDirectionY",sample.lightDirection?.[1]??1),this.value(parameters,"lightDirectionZ",sample.lightDirection?.[2]??0)],viewValues=[this.value(parameters,"viewDirectionX",sample.viewDirection?.[0]??0),this.value(parameters,"viewDirectionY",sample.viewDirection?.[1]??1),this.value(parameters,"viewDirectionZ",sample.viewDirection?.[2]??1)],light=normalize(vector(lightValues,count,variables,["lightDirectionX","lightDirectionY","lightDirectionZ"])),view=normalize(vector(viewValues,count,variables,["viewDirectionX","viewDirectionY","viewDirectionZ"])),halfVector=normalize(light.map((value,index)=>add(value,view[index]))),ndl=maximum(dot(normal,light),0),ndh=maximum(dot(normal,halfVector),1e-6),roughness=maximum(this.dual(parameters,"roughness",sample.roughness??.5,count,variables),.02),metallic=this.dual(parameters,"metallic",sample.metallic??0,count,variables),intensity=this.dual(parameters,"lightIntensity",sample.lightIntensity??1,count,variables),exposure=this.dual(parameters,"exposure",sample.exposure??1,count,variables),exponent=sub(div(Dual.constant(2,count),mul(roughness,roughness)),Dual.constant(2,count)),specularPower=pow(ndh,exponent),lightColor=sample.lightColor||[1,1,1],base=[this.dual(parameters,"baseColorR",sample.baseColor?.[0]??1,count,variables),this.dual(parameters,"baseColorG",sample.baseColor?.[1]??1,count,variables),this.dual(parameters,"baseColorB",sample.baseColor?.[2]??1,count,variables)];for(let channel=0;channel<3;channel++){const diffuse=div(mul(base[channel],sub(Dual.constant(1,count),metallic)),Dual.constant(Math.PI,count)),f0=add(mul(Dual.constant(.04,count),sub(Dual.constant(1,count),metallic)),mul(base[channel],metallic)),specular=mul(f0,specularPower),radiance=mul(mul(mul(add(diffuse,specular),ndl),intensity),Dual.constant(lightColor[channel]??1,count)),output=mul(radiance,exposure),offset=sampleIndex*4+channel;image[offset]=output.value;for(let parameter=0;parameter<count;parameter++)jacobians[names[parameter]][offset]=output.gradient[parameter];}image[sampleIndex*4+3]=1;}this.stats.renders++;this.stats.jacobianPixels+=this.samples.length;return{image,jacobians,parameters:names,normalization:this.samples.length*3};}
+  async render(parameters,context={}){return this.renderWithJacobians(parameters,context).image;}
+  loss(image,target){let sum=0,count=0;for(let index=0;index<image.length;index++)if((index&3)!==3){const delta=image[index]-(target[index]||0);sum+=delta*delta;count++;}return sum/Math.max(1,count);}
+  async gradient(parameters,target,context={}){const result=this.renderWithJacobians(parameters,context),gradient={},count=result.image.length/4*3;for(const name of result.parameters){let sum=0,jacobian=result.jacobians[name];for(let index=0;index<result.image.length;index++)if((index&3)!==3)sum+=2*(result.image[index]-(target[index]||0))*jacobian[index];gradient[name]=sum/Math.max(1,count);}this.stats.gradients++;return gradient;}
+  report(){return{samples:this.samples.length,parameterNames:this.parameterNames.slice(),stats:{...this.stats},method:"Forward-mode analytic derivatives through normalized lighting and PBR response."};}
+}
+
+class JacobianDifferentiableProvider {
+  constructor(provider,options={}){if(!provider||typeof provider.renderWithJacobians!=="function")throw new TypeError("JacobianDifferentiableProvider requires renderWithJacobians()");this.provider=provider;this.reducer=options.reducer||null;this.stats={renders:0,gradients:0,gpuGradients:0};}
+  async render(parameters,context={}){const result=await this.provider.renderWithJacobians(parameters,context);this.stats.renders++;return result.image;}
+  loss(image,target){if(this.provider.loss)return this.provider.loss(image,target);let sum=0;for(let i=0;i<image.length;i++){const delta=image[i]-(target[i]||0);sum+=delta*delta;}return sum/Math.max(1,image.length);}
+  async gradient(parameters,target,context={}){const result=await this.provider.renderWithJacobians(parameters,context);let gradient;if(this.reducer){gradient=await this.reducer.reduce(result.image,target,result.jacobians,result.parameters,result.normalization);this.stats.gpuGradients++;}else{gradient={};for(const name of result.parameters){let sum=0;const values=result.jacobians[name];for(let i=0;i<result.image.length;i++){const delta=result.image[i]-(target[i]||0);sum+=2*delta*values[i];}gradient[name]=sum/Math.max(1,result.normalization||result.image.length);}}this.stats.gradients++;return gradient;}
+  report(){return{provider:this.provider.report?this.provider.report():null,reducer:this.reducer&&this.reducer.report?this.reducer.report():null,stats:{...this.stats}};}
+}
+
+const gpuJacobianGradientWGSL=`
+struct Parameters { elementCount: u32, parameterCount: u32, workgroups: u32, padding: u32 };
+@group(0) @binding(0) var<uniform> parameters: Parameters;
+@group(0) @binding(1) var<storage, read> rendered: array<f32>;
+@group(0) @binding(2) var<storage, read> target: array<f32>;
+@group(0) @binding(3) var<storage, read> jacobians: array<f32>;
+@group(0) @binding(4) var<storage, read_write> partials: array<f32>;
+var<workgroup> shared: array<f32, 64>;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) global: vec3<u32>, @builtin(local_invocation_id) local: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>) {
+  let parameter = group.y;
+  let index = global.x;
+  var value = 0.0;
+  if (index < parameters.elementCount && parameter < parameters.parameterCount) { value = 2.0 * (rendered[index] - target[index]) * jacobians[parameter * parameters.elementCount + index] / f32(parameters.padding); }
+  shared[local.x] = value;
+  workgroupBarrier();
+  var stride = 32u;
+  loop { if (local.x < stride) { shared[local.x] += shared[local.x + stride]; } workgroupBarrier(); if (stride == 1u) { break; } stride /= 2u; }
+  if (local.x == 0u) { partials[parameter * parameters.workgroups + group.x] = shared[0]; }
+}`;
+
+class GPUJacobianGradientReducer {
+  constructor(deviceOrRenderer){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;if(!this.device)throw new Error("GPUJacobianGradientReducer requires a WebGPU device or renderer");this.pipeline=null;this.buffers=[];this.stats={reductions:0,dispatches:0,uploadedBytes:0,readbacks:0};}
+  usage(name,fallback){return typeof globalThis[name]!=="undefined"?globalThis[name]:fallback;}
+  buffer(size,usage){const value=this.device.createBuffer({size:Math.max(16,size),usage});this.buffers.push(value);return value;}
+  async reduce(image,target,jacobians,names=Object.keys(jacobians),normalization=image.length){const elements=image.length,groups=Math.ceil(elements/64),B=this.usage("GPUBufferUsage",{STORAGE:128,COPY_DST:8,COPY_SRC:4,MAP_READ:1,UNIFORM:64}),rendered=this.buffer(elements*4,B.STORAGE|B.COPY_DST),targetBuffer=this.buffer(elements*4,B.STORAGE|B.COPY_DST),jacobianData=new Float32Array(elements*names.length),jacobianBuffer=this.buffer(jacobianData.byteLength,B.STORAGE|B.COPY_DST),partialBuffer=this.buffer(groups*names.length*4,B.STORAGE|B.COPY_SRC),readback=this.buffer(groups*names.length*4,B.COPY_DST|B.MAP_READ),uniform=this.buffer(16,B.UNIFORM|B.COPY_DST);names.forEach((name,index)=>jacobianData.set(jacobians[name],index*elements));this.device.queue.writeBuffer(rendered,0,image);this.device.queue.writeBuffer(targetBuffer,0,target);this.device.queue.writeBuffer(jacobianBuffer,0,jacobianData);this.device.queue.writeBuffer(uniform,0,new Uint32Array([elements,names.length,groups,Math.max(1,normalization)]));if(!this.pipeline)this.pipeline=this.device.createComputePipeline({layout:"auto",compute:{module:this.device.createShaderModule({code:gpuJacobianGradientWGSL}),entryPoint:"main"}});const bind=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:uniform}},{binding:1,resource:{buffer:rendered}},{binding:2,resource:{buffer:targetBuffer}},{binding:3,resource:{buffer:jacobianBuffer}},{binding:4,resource:{buffer:partialBuffer}}]}),encoder=this.device.createCommandEncoder({label:"analytic gradient reduction"}),pass=encoder.beginComputePass();pass.setPipeline(this.pipeline);pass.setBindGroup(0,bind);pass.dispatchWorkgroups(groups,names.length);pass.end();encoder.copyBufferToBuffer(partialBuffer,0,readback,0,groups*names.length*4);this.device.queue.submit([encoder.finish()]);if(this.device.queue.onSubmittedWorkDone)await this.device.queue.onSubmittedWorkDone();await readback.mapAsync(typeof GPUMapMode!=="undefined"?GPUMapMode.READ:1);const partials=new Float32Array(readback.getMappedRange()),gradient={};for(let parameter=0;parameter<names.length;parameter++){let sum=0;for(let group=0;group<groups;group++)sum+=partials[parameter*groups+group];gradient[names[parameter]]=sum;}readback.unmap();for(const buffer of [rendered,targetBuffer,jacobianBuffer,partialBuffer,readback,uniform]){buffer.destroy();this.buffers.splice(this.buffers.indexOf(buffer),1);}this.stats.reductions++;this.stats.dispatches++;this.stats.uploadedBytes+=image.byteLength+target.byteLength+jacobianData.byteLength+16;this.stats.readbacks++;return gradient;}
+  report(){return{stats:{...this.stats},backend:"WebGPU workgroup reduction with CPU final partial summation"};}
+  dispose(){for(const buffer of this.buffers)if(buffer.destroy)buffer.destroy();this.buffers=[];this.pipeline=null;}
+}
+
+export { AnalyticPBRGradientProvider, GPUJacobianGradientReducer, JacobianDifferentiableProvider, gpuJacobianGradientWGSL };

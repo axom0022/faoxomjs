@@ -202,3 +202,5 @@ export * from "./VirtualShadowTransmittanceAtlas.js";
 export * from "./VirtualGeometryStressCertification.js";
 
 export * from "./WebGPUSpectralPathTracingProvider.js";
+
+export * from "./AnalyticDifferentiableRendering.js";
