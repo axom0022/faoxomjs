@@ -252,3 +252,5 @@ export * from "./NetworkedWorld.js";
 export * from "./RuntimeDelivery.js";
 
 export * from "./SecureMultiplayerTransport.js";
+
+export * from "./IsolatedModSandbox.js";
