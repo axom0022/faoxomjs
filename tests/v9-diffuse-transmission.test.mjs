@@ -21,4 +21,10 @@ const rendererSource = await import("node:fs").then(fs => fs.readFileSync(new UR
 assert.match(rendererSource, /uniform float diffuseTransmission/);
 assert.match(rendererSource, /backNdotL/);
 assert.match(rendererSource, /1\.0-diffuseTrans/);
+const webgpuSource = await import("node:fs").then(fs => fs.readFileSync(new URL("../src/renderers/WebGPURenderer.js", import.meta.url), "utf8"));
+assert.match(webgpuSource, /diffuseTransmission = clamp\(modelData\.extra3\.x/);
+assert.match(webgpuSource, /rawNdl < 0\.0 && diffuseTransmission > 0\.0/);
+assert.match(webgpuSource, /1\.0 - diffuseTransmission/);
+assert.match(webgpuSource, /new Float32Array\(72\)/);
+assert.match(webgpuSource, /material\.diffuseTransmissionColor/);
 console.log("v9 diffuse transmission: ok");
