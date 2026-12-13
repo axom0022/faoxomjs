@@ -89,6 +89,8 @@ class VirtualShadowMap {
         this.device = device && device.device ? device.device : device;
         if (!this.device) throw new Error("VirtualShadowMap requires a WebGPU device or renderer");
         this.pagePool = options.pagePool || null;
+        this.transmittanceAtlas = options.transmittanceAtlas || null;
+        this.ownsTransmittanceAtlas = options.ownsTransmittanceAtlas === true;
         this.pageSize = this.pagePool ? this.pagePool.pageSize : Math.max(32, options.pageSize || 128);
         if (this.pagePool && options.pageSize && options.pageSize !== this.pagePool.pageSize) throw new Error("VirtualShadowMap page size must match the shared page pool");
         this.pagesPerSide = Math.max(4, options.pagesPerSide || 64);
@@ -232,6 +234,7 @@ class VirtualShadowMap {
                 var victim = candidates[0]; tile = victim.tile; this.resident.delete(victim.id); this.tableData[victim.id] = 0; this.stats.evicted++;
             }
         }
+        if (this.transmittanceAtlas && this.transmittanceAtlas.clearPage) this.transmittanceAtlas.clearPage(tile);
         var entry = Object.assign({}, page, { tile: tile, lastUsed: this.frame, dirty: true, pinned: page.pinned === true }); this.resident.set(page.id, entry); this.tileOwners[tile] = page.id; this.tableData[page.id] = tile + 1; this.stats.allocated++; return entry;
     }
     onPagePoolEvict(pageId, tile) { var entry = this.resident.get(pageId); if (!entry || entry.tile !== tile) return false; this.resident.delete(pageId); this.tableData[pageId] = 0; this.tileOwners[tile] = -1; this.stats.evicted++; this.flushPageTable(); return true; }
@@ -332,15 +335,15 @@ class VirtualShadowMap {
             for (var extensionIndex = 0; extensionIndex < this.casterExtensions.length; extensionIndex++) this.casterExtensions[extensionIndex].extension.encode(pass, { pageUniform: this.pageUniforms[index], projection: projection, page: page, frame: this.frame, map: this });
             pass.end(); page.dirty = false; page.lastUsed = this.frame; this.stats.rendered++;
         }
-        this.device.queue.submit([ encoder.finish() ]); this.flushPageTable(); return this;
+        this.device.queue.submit([ encoder.finish() ]); if (this.transmittanceAtlas && this.transmittanceAtlas.upload) this.transmittanceAtlas.upload(); this.flushPageTable(); return this;
     }
     async updateFromFeedback(maxPages) { var requests = await this.readFeedback(), pages = this.schedule(requests, maxPages); this.renderPages(pages); return { requests: requests, pages: pages }; }
-    bindings() { return { pageTable: this.pageTableView, physicalPages: this.physicalView, sampler: this.comparisonSampler, clipMatrices: this.clipMatrices }; }
+    bindings() { return { pageTable: this.pageTableView, physicalPages: this.physicalView, sampler: this.comparisonSampler, clipMatrices: this.clipMatrices, transmittance: this.transmittanceAtlas && this.transmittanceAtlas.bindings ? this.transmittanceAtlas.bindings() : null }; }
     sampleWGSL(name) {
         name = name || "virtualShadow";
         return `fn ${name}(world: vec3<f32>, bias: f32) -> f32 { for (var level = 0u; level < ${this.clipLevels}u; level++) { let h = shadowClip[level] * vec4<f32>(world, 1.0); let p = h.xyz / h.w; if (all(abs(p.xy) <= vec2<f32>(1.0))) { let uv = p.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5); let side = ${this.pagesPerSide}u; let page = min(vec2<u32>(uv * f32(side)), vec2<u32>(side - 1u)); let entry = textureLoad(shadowPageTable, vec2<i32>(page), i32(level), 0).r; if (entry != 0u) { let local = fract(uv * f32(side)); return textureSampleCompareLevel(shadowPhysical, shadowSampler, local, i32(entry - 1u), p.z * 0.5 + 0.5 - bias); } } } return 1.0; }`;
     }
-    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, sharedPagePool: !!this.pagePool, residentPages: this.resident.size, freePages: this.pagePool ? this.pagePool.report().free : this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
+    report() { return { pageSize: this.pageSize, pagesPerSide: this.pagesPerSide, clipLevels: this.clipLevels, physicalPages: this.physicalPages, sharedPagePool: !!this.pagePool, coloredTransmittance: !!this.transmittanceAtlas, residentPages: this.resident.size, freePages: this.pagePool ? this.pagePool.report().free : this.freeTiles.length, stats: Object.assign({}, this.stats) }; }
     dispose() {
         for (var caster = 0; caster < this.casters.length; caster++) if (this.casters[caster].__vsm) { this.casters[caster].__vsm.position.destroy(); if (this.casters[caster].__vsm.index) this.casters[caster].__vsm.index.destroy(); this.casters[caster].__vsm = null; }
         for (var fxom = 0; fxom < this.fxomCasters.length; fxom++) { if (this.fxomCasters[fxom].__vsmInstances) this.fxomCasters[fxom].__vsmInstances.destroy(); this.fxomCasters[fxom].__vsmInstances = null; this.fxomCasters[fxom].__vsmBind = null; }
@@ -348,6 +351,7 @@ class VirtualShadowMap {
         for (var extension = 0; extension < this.casterExtensions.length; extension++) if (this.casterExtensions[extension].owned && this.casterExtensions[extension].extension.dispose) this.casterExtensions[extension].extension.dispose(); this.casterExtensions.length = 0;
         var buffers = [ "feedbackUniform", "requestBuffer", "weightBuffer", "feedbackReadback", "modelBuffer" ]; for (var index = 0; index < buffers.length; index++) if (this[buffers[index]]) this[buffers[index]].destroy();
         for (var page = 0; page < this.pageUniforms.length; page++) this.pageUniforms[page].destroy(); if (this.pagePool) this.pagePool.releaseOwner(this); else if (this.physicalTexture) this.physicalTexture.destroy(); if (this.pageTableTexture) this.pageTableTexture.destroy();
+        if (this.ownsTransmittanceAtlas && this.transmittanceAtlas && this.transmittanceAtlas.dispose) this.transmittanceAtlas.dispose(); this.transmittanceAtlas = null;
         this.physicalTexture = this.pageTableTexture = this.feedbackPipeline = this.casterPipeline = this.fxomPipeline = null; this.resident.clear(); return this;
     }
 }

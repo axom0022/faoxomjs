@@ -196,3 +196,5 @@ export * from "./PointVirtualShadowSeamFilter.js";
 export * from "./GPUDirectionalRadianceCache.js";
 
 export * from "./GlossyDirectionalRadianceCache.js";
+
+export * from "./VirtualShadowTransmittanceAtlas.js";

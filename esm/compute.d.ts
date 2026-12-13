@@ -246,7 +246,7 @@ export class VirtualShadowMap {
   clipMatrices: any[];
   resident: Map<number, any>;
   stats: any;
-  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean; pagePool?: VirtualShadowPhysicalPagePool });
+  constructor(deviceOrRenderer: any, options?: { pageSize?: number; pagesPerSide?: number; clipLevels?: number; physicalPages?: number; baseExtent?: number; depthRange?: number; maxPagesPerFrame?: number; feedbackStride?: number; reverseDepth?: boolean; pagePool?: VirtualShadowPhysicalPagePool; transmittanceAtlas?: VirtualShadowTransmittanceAtlas; ownsTransmittanceAtlas?: boolean });
   configure(camera: any, light?: any): VirtualShadowMap;
   encodeFeedback(encoder: any, cameraDepthView: any, camera: any, light?: any, options?: { width?: number; height?: number; viewportWidth?: number; viewportHeight?: number; feedbackStride?: number; reverseDepth?: boolean; neighborPages?: boolean }): VirtualShadowMap;
   feedback(cameraDepthView: any, camera: any, light?: any, options?: any): VirtualShadowMap;
@@ -261,7 +261,7 @@ export class VirtualShadowMap {
   removeCaster(object: any): VirtualShadowMap;
   addCasterExtension(extension: { encode(pass: any, context: any): any; dispose?(): any }, owned?: boolean): VirtualShadowMap;
   removeCasterExtension(extension: any): boolean;
-  bindings(): { pageTable: any; physicalPages: any; sampler: any; clipMatrices: any[] };
+  bindings(): { pageTable: any; physicalPages: any; sampler: any; clipMatrices: any[]; transmittance: any };
   sampleWGSL(name?: string): string;
   report(): any;
   dispose(): VirtualShadowMap;
@@ -1036,4 +1036,21 @@ export class GlossyProbeRayGenerator {
   constructor(options?: { raysPerProbe?: number; maxDistance?: number; seed?: number });
   generate(cache: GlossyDirectionalRadianceCache, provider: any, options?: { probeStride?: number; cascades?: number[]; maxDistance?: number; environment?: (direction: number[]) => any; environmentColor?: number[]; sharpness?: number }): Promise<any[]>;
   report(): any;
+}
+
+export const virtualShadowTransmittanceWGSL: string;
+export function beerLambertTransmittance(attenuationColor?: any, attenuationDistance?: number, thickness?: number): number[];
+export function materialShadowTransmittance(material?: any, thickness?: number, sampledColor?: any): number[];
+export class VirtualShadowTransmittanceAtlas {
+  readonly pageSize: number; readonly pageCount: number; readonly layerCount: number;
+  constructor(deviceOrRenderer?: any, options?: { pageSize?: number; pageCount?: number; layerCount?: number; mergeEpsilon?: number });
+  read(page: number, x: number, y: number): Array<{ depth: number; transmittance: number[] }>;
+  insert(page: number, x: number, y: number, depth: number, transmittance: any): boolean;
+  insertMaterial(page: number, x: number, y: number, depth: number, material: any, thickness?: number, sampledColor?: any): boolean;
+  clearPage(page: number): boolean;
+  sample(page: number, u: number, v: number, receiverDepth: number, filter?: boolean): number[];
+  upload(pages?: Iterable<number>): number;
+  bindings(layout?: any): any;
+  report(): any;
+  dispose(): VirtualShadowTransmittanceAtlas;
 }
