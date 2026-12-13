@@ -994,3 +994,24 @@ export class PointVirtualShadowSeamFilter {
   uniformData(position: any, matrices: any[], pagesPerSide: number, seamWidth?: number): ArrayBuffer;
   report(): any;
 }
+
+export class DirectionalProbeRayGenerator {
+  constructor(options?: { raysPerProbe?: number; maxDistance?: number; seed?: number });
+  generate(cache: DirectionalRadianceCache, provider: any, options?: { cascades?: number[]; probeStride?: number; onlyValid?: boolean; maxDistance?: number; normalProvider?: (position: number[], cascade: number, probe: number) => any; environment?: (direction: number[]) => any; environmentColor?: number[] }): Promise<any[]>;
+  report(): any;
+}
+export class GPUDirectionalRadianceCache {
+  cache: DirectionalRadianceCache;
+  constructor(deviceOrRenderer: any, options?: { cache?: DirectionalRadianceCache; rayGenerator?: DirectionalProbeRayGenerator; rayOptions?: any; resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; propagationDecay?: number; leakThreshold?: number });
+  syncFromCPU(): GPUDirectionalRadianceCache;
+  encodePropagation(encoder: any, iterations?: number): GPUDirectionalRadianceCache;
+  propagate(iterations?: number): GPUDirectionalRadianceCache;
+  updateFromRays(provider: any, options?: any): Promise<any[]>;
+  configure(center: any): GPUDirectionalRadianceCache;
+  invalidate(bounds: any): number;
+  sample(position: any, normal?: any): number[];
+  bindings(): any;
+  report(): any;
+  dispose(): GPUDirectionalRadianceCache;
+}
+export const gpuDirectionalRadiancePropagationWGSL: string;

@@ -113,7 +113,9 @@ class AdaptiveCinematicPipeline {
       if (frame.camera && frame.camera.position && typeof this.radianceCache.configure === "function") this.radianceCache.configure(frame.camera.position);
       if (frame.radianceInvalidation && typeof this.radianceCache.invalidate === "function") this.radianceCache.invalidate(frame.radianceInvalidation);
       if (frame.radianceSamples && typeof this.radianceCache.inject === "function") for (const sample of frame.radianceSamples) this.radianceCache.inject(sample);
-      if (encoder && typeof this.radianceCache.encode === "function") this.radianceCache.encode(encoder);
+      if (frame.radianceRayProvider && typeof this.radianceCache.updateFromRays === "function") await this.radianceCache.updateFromRays(frame.radianceRayProvider, frame.radianceRayOptions||{});
+      if (encoder && typeof this.radianceCache.encodePropagation === "function") this.radianceCache.encodePropagation(encoder,frame.radiancePropagation===undefined?1:frame.radiancePropagation);
+      else if (encoder && typeof this.radianceCache.encode === "function") this.radianceCache.encode(encoder);
       else if (typeof this.radianceCache.resolve === "function") { this.radianceCache.resolve(); if (typeof this.radianceCache.propagate === "function") this.radianceCache.propagate(frame.radiancePropagation===undefined?1:frame.radiancePropagation); if (typeof this.radianceCache.upload === "function") this.radianceCache.upload(); }
       this.stats.radianceUpdates++;
     }
