@@ -16,14 +16,15 @@ Each invocation launches one path per pixel with deterministic hashed sampling. 
 - next-event light sampling with shadow rays;
 - power-heuristic MIS between light and BSDF sampling;
 - environment lighting;
-- sRGB base-color texture arrays with filtered, repeating UV sampling;
-- triangle barycentric UV interpolation and spherical UV generation;
+- sRGB base-color plus linear normal/roughness texture arrays with filtered, repeating UV sampling;
+- triangle barycentric UV interpolation, UV-derived tangent frames, and spherical UV/tangent generation;
+- tangent-space normal reconstruction and texture-modulated rough reflection lobes;
 - deterministic CPU resampling for mixed texture dimensions;
 - Russian-roulette termination;
 - analytic RGB-to-spectrum basis evaluation;
 - CIE-style observer evaluation and XYZ-to-linear-RGB reconstruction.
 
-Materials, spheres, triangles, BVH nodes, and emissive area-light records are packed into storage buffers. Material base-color maps are deduplicated, bounded by `textureSize`, resampled into a common `rgba8unorm-srgb` 2D-array layout, uploaded with 256-byte row alignment, and sampled with linear repeat filtering. Camera and scene counts use a uniform buffer. Results are written to an `rgba32float` storage buffer that can remain on the GPU through `bindings()` or be copied to a map-readable buffer by `renderSample()` for compatibility with the progressive photo-mode interface.
+Materials, spheres, triangles, BVH nodes, and emissive area-light records are packed into storage buffers. Material base-color, normal, and roughness maps are deduplicated per semantic, bounded by `textureSize`, resampled into common 2D-array layouts, uploaded with 256-byte row alignment, and sampled with linear repeat filtering. Base color uses `rgba8unorm-srgb`; data maps remain linear `rgba8unorm`. Camera and scene counts use a uniform buffer. Results are written to an `rgba32float` storage buffer that can remain on the GPU through `bindings()` or be copied to a map-readable buffer by `renderSample()` for compatibility with the progressive photo-mode interface.
 
 The provider handles resize-driven resource replacement, deterministic sample indices, explicit command encoding, direct submission/readback, diagnostics, and resource disposal.
 
