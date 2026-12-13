@@ -250,3 +250,5 @@ export * from "./WorldSimulation.js";
 export * from "./NetworkedWorld.js";
 
 export * from "./RuntimeDelivery.js";
+
+export * from "./SecureMultiplayerTransport.js";
