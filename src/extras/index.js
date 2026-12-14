@@ -272,3 +272,5 @@ export * from "./AutonomousCertification.js";
 export * from "./HierarchicalAgentRuntime.js";
 
 export * from "./PredictiveStateChannel.js";
+
+export * from "./ReducedFEMFracture.js";

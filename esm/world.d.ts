@@ -382,3 +382,9 @@ export class PredictiveStateChannel {
   constructor(options: { simulate: (state: any, input: any, tick: number) => any; initialState?: any; tick?: number; maximumHistory?: number; genesisProof?: string }); state: any; tick: number; inputs: any[]; snapshots: Map<number, any>; proofs: Map<number, string>; headProof: string; remote: any[]; stats: any;
   input(command: any): any; authoritative(update: { tick: number; state: any; stateHash?: string; proof?: string }): any; packet(baseTick?: number, targetTick?: number): any; receive(packet: any, baseState?: any): any; sampleRemote(tick: number): any; report(): any;
 }
+
+export class ReducedFEMModel { constructor(restPositions: number[][], modes: ArrayLike<number>[]); q: Float64Array; velocity: Float64Array; projectForces(forces: ArrayLike<number>): Float64Array; step(forces: ArrayLike<number>, dt: number, damping?: number): Float64Array; positions(): Float64Array; }
+export class TetrahedralFEMFracture {
+  constructor(options?: { young?: number; poisson?: number; damping?: number; fractureThreshold?: number; gravity?: number[] }); nodes: any[]; tets: any[]; constraints: Set<number>; fractures: any[]; stats: any;
+  addNode(position: number[], mass?: number): number; constrain(index: number, value?: boolean): this; addTetrahedron(indices: number[]): number; forces(): void; step(dt: number, substeps?: number): this; totalEnergy(): { kinetic: number; elastic: number; total: number }; report(): any;
+}
