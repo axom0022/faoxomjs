@@ -1261,3 +1261,8 @@ export class ReSTIRIndirectLighting {
   reset(): this; report(): any;
 }
 export const restirIndirectLightingWGSL: string;
+
+export class NeuralMaterialCodec {
+  constructor(options?: { features?: number; latent?: number }); features: number; latent: number; mean: Float64Array; decoder: Float64Array[]; trained: boolean; stats: any;
+  train(samples: ArrayLike<number>[], options?: { iterations?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
+}

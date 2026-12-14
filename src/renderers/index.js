@@ -176,6 +176,8 @@ export * from "./GPUMemoryVirtualizer.js";
 
 export * from "./ReSTIRIndirectLighting.js";
 
+export * from "./NeuralMaterialCodec.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
