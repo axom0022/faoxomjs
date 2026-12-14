@@ -200,6 +200,8 @@ export * from "./WebGPUPolarizationTransport.js";
 
 export * from "./WebGPUParticipatingMedia.js";
 
+export * from "./WebGPUHybridRenderScheduler.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

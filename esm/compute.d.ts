@@ -1338,3 +1338,10 @@ export class WebGPUParticipatingMedia {
   uploadStates(states: Array<{ origin?: number[]; direction?: number[]; maximumDistance?: number; wavelength?: number; throughput?: number[]; randomState?: number; flags?: number }>, offset?: number): this; setVolume(options: { densityView: any; sampler?: any; minimum?: number[]; maximum?: number[]; sigmaA?: number; sigmaS?: number; majorant?: number; densityScale?: number; anisotropy?: number; emission?: number[] }): this; resetTelemetry(): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; telemetry: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
 }
 export const volumeWavefrontStageWGSL: string;
+
+export class WebGPUHybridRenderScheduler {
+  constructor(deviceOrRenderer: any, options?: { tileSize?: number; rasterThreshold?: number; pathThreshold?: number; hysteresis?: number; weights?: number[]; gaze?: number[] }); device: any; tileSize: number; rasterThreshold: number; pathThreshold: number; hysteresis: number; weights: number[]; gaze: number[]; width: number; height: number; tilesX: number; tilesY: number; tileCount: number; buffers: any; stats: any;
+  resize(width: number, height: number): this; setGaze(x: number, y: number, inner?: number, outer?: number): this; encode(encoder: any, inputs: { width: number; height: number; depthView: any; normalRoughnessView: any; varianceView: any; velocityView: any }, options?: { width?: number; height?: number; gaze?: number[]; rasterThreshold?: number; pathThreshold?: number; hysteresis?: number; weights?: number[] }): this; queue(type: "raster" | "restir" | "path"): { buffer: any; countOffset: number; indicesOffset: number; capacity: number }; indirect(type: "raster" | "restir" | "path"): { buffer: any; offset: number }; report(): any; dispose(): this;
+}
+export const hybridSchedulerClassifyWGSL: string;
+export const hybridSchedulerFinalizeWGSL: string;
