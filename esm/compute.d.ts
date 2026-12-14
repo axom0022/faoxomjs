@@ -1205,3 +1205,17 @@ export class PathGuidingField {
   sample(position: ArrayLike<number> | any, randoms: number[] | (() => number), bsdfSample: Function, bsdfPdf: number | ((direction: number[]) => number)): any;
   report(): any;
 }
+
+export class HenyeyGreensteinPhase { constructor(anisotropy?: number); anisotropy: number; evaluate(cosine: number): number; sample(outgoing: ArrayLike<number> | any, randomA: number, randomB: number): { direction: number[]; pdf: number; cosine: number }; }
+export class DensityGridVolume {
+  constructor(options?: { minimum?: ArrayLike<number>; maximum?: ArrayLike<number>; dimensions?: number[]; density?: ArrayLike<number>; uniformDensity?: number; sigmaA?: number; sigmaS?: number; emission?: ArrayLike<number>; phase?: HenyeyGreensteinPhase; anisotropy?: number; majorant?: number });
+  minimum: number[]; maximum: number[]; dimensions: number[]; density: Float32Array; sigmaA: number; sigmaS: number; sigmaT: number; emission: number[]; phase: HenyeyGreensteinPhase; maximumDensity: number; majorant: number;
+  sampleDensity(position: ArrayLike<number>): number; extinction(position: ArrayLike<number>): number; scattering(position: ArrayLike<number>): number; absorption(position: ArrayLike<number>): number; albedo(position: ArrayLike<number>): number;
+}
+export class ParticipatingMediaIntegrator {
+  constructor(options?: { maximumSteps?: number }); maximumSteps: number; stats: any;
+  transmittance(volume: DensityGridVolume, ray: { origin: number[]; direction: number[] }, distance: number, random?: () => number): number;
+  sample(volume: DensityGridVolume, ray: { origin: number[]; direction: number[] }, maximumDistance: number, random?: () => number): any;
+  report(): any;
+}
+export const participatingMediaWGSL: string;
