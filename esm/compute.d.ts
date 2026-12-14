@@ -1310,3 +1310,11 @@ export class WebGPUPathGuidingField {
 export const pathGuidingTrainWGSL: string;
 export const pathGuidingCommitWGSL: string;
 export function pathGuidingSamplingWGSL(group?: number): string;
+
+export class WebGPUDeepTransparency {
+  constructor(deviceOrRenderer: any, options?: { maxLayers?: number; fragmentCapacity?: number }); device: any; width: number; height: number; maxLayers: number; fragmentCapacity: number; fragmentCount: number; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; uploadFragments(fragments: Array<{ pixel: number; depth: number; alpha?: number; ior?: number; color?: number[]; absorption?: number[]; thickness?: number; normal?: number[]; refractionScale?: number }>): this; encode(encoder: any, inputs: { width: number; height: number; backgroundView: any; sampler?: any; fragmentsBuffer?: any }, options?: { width?: number; height?: number; fragmentCount?: number; refractionScale?: number }): this; fragmentBindings(): { buffer: any; capacity: number; stride: number }; bindings(): { output: any; view: any; width: number; height: number; format: string }; report(): any; dispose(): this;
+}
+export const deepTransparencyClearWGSL: string;
+export const deepTransparencyBuildWGSL: string;
+export const deepTransparencyResolveWGSL: string;

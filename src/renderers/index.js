@@ -192,6 +192,8 @@ export * from "./WebGPUReSTIRIndirectLighting.js";
 
 export * from "./WebGPUPathGuidingField.js";
 
+export * from "./WebGPUDeepTransparency.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
