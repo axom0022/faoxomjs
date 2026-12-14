@@ -1282,3 +1282,9 @@ export class MicropolygonDisplacementTessellator {
   constructor(options?: { pixelSize?: number; maxLevel?: number; displacementRate?: number }); pixelSize: number; maxLevel: number; displacementRate: number; stats: any;
   level(triangle: any, project: (position: number[]) => number[], options?: { displacementPixels?: number }): number; dice(triangle: { positions: any[]; normals?: any[]; uvs?: number[][] }, project: Function, displace?: Function, options?: { displacementPixels?: number }): any; pack(result: any): { vertices: Float32Array; indices: Uint32Array; vertexStride: number }; report(): any;
 }
+
+export class WebGPUNeuralRadianceCache {
+  constructor(deviceOrRenderer: any, model: NeuralRadianceCache, options?: { capacity?: number }); device: any; model: NeuralRadianceCache; capacity: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; updateWeights(): this; encode(encoder: any, samples: any[]): { buffer: any; count: number; stride: number }; infer(samples: any[]): Promise<Float32Array>; bindings(): { output: any; capacity: number; stride: number; format: string }; report(): any; dispose(): this;
+}
+export function neuralCacheInferenceWGSL(inputSize: number, hidden: number): string;

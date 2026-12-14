@@ -184,6 +184,8 @@ export * from "./PolarizationTransport.js";
 
 export * from "./MicropolygonDisplacement.js";
 
+export * from "./WebGPUNeuralRadianceCache.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
