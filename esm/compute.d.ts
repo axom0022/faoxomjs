@@ -1184,3 +1184,24 @@ export class WavefrontPathScheduler {
   report(): any;
 }
 export const wavefrontQueueWGSL: string;
+
+export class DirectionalGuidingDistribution {
+  constructor(options?: { zBins?: number; phiBins?: number; prior?: number });
+  zBins: number; phiBins: number; binCount: number; solidAngle: number; prior: number; training: Float64Array; weights: Float64Array; samples: number; weight: number; alias: LightAliasTable; commits: number;
+  index(direction: ArrayLike<number> | any): number;
+  record(direction: ArrayLike<number> | any, contribution: number | ArrayLike<number>, samplingPdf?: number): boolean;
+  commit(options?: { decay?: number }): this;
+  sample(randomBin: number, randomAlias: number, randomA: number, randomB: number): { direction: number[]; pdf: number; bin: number } | null;
+  pdf(direction: ArrayLike<number> | any): number;
+  entropy(): number; report(): any;
+}
+export class PathGuidingField {
+  constructor(options?: { cellSize?: number; zBins?: number; phiBins?: number; prior?: number; minimumSamples?: number; guidedFraction?: number; maximumCells?: number });
+  cellSize: number; minimumSamples: number; guidedFraction: number; maximumCells: number; cells: Map<string, any>; stats: any;
+  key(position: ArrayLike<number> | any): string;
+  record(position: ArrayLike<number> | any, direction: ArrayLike<number> | any, contribution: number | ArrayLike<number>, samplingPdf?: number): boolean;
+  commit(options?: { decay?: number }): this;
+  pdf(position: ArrayLike<number> | any, direction: ArrayLike<number> | any, bsdfPdf?: number): number;
+  sample(position: ArrayLike<number> | any, randoms: number[] | (() => number), bsdfSample: Function, bsdfPdf: number | ((direction: number[]) => number)): any;
+  report(): any;
+}

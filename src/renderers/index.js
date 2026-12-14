@@ -162,6 +162,8 @@ export * from "./GPULightTree.js";
 
 export * from "./WavefrontPathScheduler.js";
 
+export * from "./PathGuidingField.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
