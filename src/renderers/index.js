@@ -206,6 +206,8 @@ export * from "./WebGPUSpatiotemporalReconstruction.js";
 
 export * from "./WebGPUNeuralMaterialDecoder.js";
 
+export * from "./WebGPULightTreeSampler.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

@@ -1358,3 +1358,10 @@ export class WebGPUNeuralMaterialDecoder {
 }
 export function neuralMaterialDecodeWGSL(features: number, latent: number, words: number): string;
 export function neuralMaterialSamplingWGSL(features: number, latent: number, words: number, group?: number): string;
+
+export class WebGPULightTreeSampler {
+  constructor(deviceOrRenderer: any, tree?: GPULightTree | null, options?: { capacity?: number; maximumDepth?: number; minimumDistance?: number }); device: any; tree: GPULightTree | null; capacity: number; maximumDepth: number; minimumDistance: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; setTree(tree: GPULightTree): this; encode(encoder: any, positions: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>): { buffer: any; count: number; stride: number }; samplingBindGroup(layout: any): any; bindings(): { nodes: any; order: any; lights: any; settings: any; candidates: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export function lightTreeSamplingWGSL(group?: number): string;
+export function lightTreeCandidateWGSL(): string;
