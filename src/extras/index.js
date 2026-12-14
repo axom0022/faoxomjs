@@ -256,3 +256,5 @@ export * from "./SecureMultiplayerTransport.js";
 export * from "./IsolatedModSandbox.js";
 
 export * from "./RealityKernel.js";
+
+export * from "./ContentAddressedAssetGraph.js";
