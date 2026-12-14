@@ -334,3 +334,13 @@ export function realityHash(value: any): string;
 
 export class ProofCarryingAsset { readonly record: any; verify(options: { graph: ContentAddressedAssetGraph; verifySignature?: (proofHash: string, signature: any, record: any) => boolean | Promise<boolean> }): Promise<{ valid: boolean; violations: string[]; contentHash: string; proofHash: string }>; data(): Uint8Array; manifest(): any; }
 export class ContentAddressedAssetGraph { constructor(options?: { crypto?: Crypto; maxBytes?: number }); readonly assets: Map<string, ProofCarryingAsset>; readonly names: Map<string, string>; readonly transforms: Map<string, any>; readonly claims: Map<string, Function>; readonly stats: any; bytes: number; maxBytes: number; digest(value: any): Promise<string>; registerTransform(name: string, definition: { version?: string | number; run: (inputs: Uint8Array[], context: any) => any; validate?: (data: Uint8Array, context: any) => boolean | Promise<boolean>; maxOutputBytes?: number; contentType?: string }): this; registerClaim(name: string, verify: (asset: ProofCarryingAsset, claim: any, options: any) => boolean | Promise<boolean>): this; source(name: string, value: any, options?: any): Promise<ProofCarryingAsset>; resolve(reference: string | ProofCarryingAsset): ProofCarryingAsset; build(name: string, transform: string, dependencies: Array<string | ProofCarryingAsset>, options?: any): Promise<ProofCarryingAsset>; verify(reference: string | ProofCarryingAsset, options?: any): Promise<any>; provenance(reference: string | ProofCarryingAsset): { root: string; nodes: any[] }; evict(reference: string | ProofCarryingAsset): boolean; manifest(): any; report(): any; }
+
+export class GeometryCRDT {
+  constructor(options?: { actor?: string; clock?: number }); actor: string; clock: number; vertices: Map<string, any>; faces: Map<string, any>; operations: Map<string, any>; stats: any;
+  setVertex(id: string, position: ArrayLike<number>, attributes?: any): any; deleteVertex(id: string, options?: { cascade?: boolean }): any[];
+  setFace(id: string, vertices: string[], material?: any, attributes?: any): any; deleteFace(id: string): any;
+  splitEdge(a: string, b: string, newId: string, position?: number[]): any[]; extrudeFace(faceId: string, distance: number, newPrefix?: string): any[];
+  vertex(id: string): any; face(id: string): any; liveVertices(): any[]; liveFaces(): any[];
+  apply(operation: any, local?: boolean): boolean; merge(other: GeometryCRDT | any[]): this; validate(): { valid: boolean; errors: string[]; vertices: number; faces: number };
+  compact(watermark: { counter: number; actor: string }): this; snapshot(): any; restore(snapshot: any): this; report(): any;
+}

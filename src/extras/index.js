@@ -258,3 +258,5 @@ export * from "./IsolatedModSandbox.js";
 export * from "./RealityKernel.js";
 
 export * from "./ContentAddressedAssetGraph.js";
+
+export * from "./GeometryCRDT.js";
