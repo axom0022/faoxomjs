@@ -1302,3 +1302,11 @@ export class WebGPUReSTIRIndirectLighting {
 }
 export const restirIndirectCandidateWGSL: string;
 export const restirIndirectSpatialWGSL: string;
+
+export class WebGPUPathGuidingField {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; zBins?: number; phiBins?: number; cellSize?: number; fixedPointScale?: number; prior?: number; decay?: number; maxProbe?: number; minimumSamples?: number; recordCapacity?: number }); device: any; capacity: number; zBins: number; phiBins: number; bins: number; cellSize: number; minimumSamples: number; recordCapacity: number; buffers: any; stats: any;
+  clear(): this; train(encoder: any, records: Array<{ position: number[]; direction: number[]; contribution: number | number[]; pdf: number }>): this; commit(encoder: any): this; samplingBindGroup(layout: any): any; report(): any; dispose(): this;
+}
+export const pathGuidingTrainWGSL: string;
+export const pathGuidingCommitWGSL: string;
+export function pathGuidingSamplingWGSL(group?: number): string;
