@@ -1427,3 +1427,10 @@ export class WebGPUVirtualMaterialResolver {
   mapTexture(handle: number, layer: number): this; unmapTexture(handle: number): this; encode(encoder: any, queries: Array<{ material: number; uv: ArrayLike<number>; mip?: number; flags?: number; anisotropy?: number }>): { buffer: any; count: number; stride: number }; bindings(): { results: any; queries: any; layers: any; resultStride: number; queryStride: number }; report(): any; dispose(): this;
 }
 export function virtualMaterialWGSL(config: { mipCount: number; mipBases: number[]; halfTexel: string; maxTexel: string }): string;
+
+export class WebGPUFoveatedShadingMap {
+  constructor(deviceOrRenderer: any, options?: { tileSize?: number; innerRadius?: number; middleRadius?: number; motionThreshold?: number; varianceThreshold?: number; saliencyThreshold?: number; lensDistortion?: number }); tileSize: number; width: number; height: number; tilesX: number; tilesY: number; tileCount: number; historyValid: boolean; buffers: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { metrics?: Float32Array; metricsBuffer?: any; width: number; height: number }, options?: { width?: number; height?: number; gaze?: Array<ArrayLike<number>>; aspect?: number }): any; bindings(): { rates: any; fullQueue: any; halfQueue: any; quarterQueue: any; indirect: any; tilesX: number; tilesY: number; tileSize: number }; report(): any; reset(): this; dispose(): this;
+}
+export const foveatedClassifyWGSL: string;
+export const foveatedFinalizeWGSL: string;
