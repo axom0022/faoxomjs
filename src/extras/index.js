@@ -270,3 +270,5 @@ export * from "./FLIPFluidSimulation.js";
 export * from "./AutonomousCertification.js";
 
 export * from "./HierarchicalAgentRuntime.js";
+
+export * from "./PredictiveStateChannel.js";

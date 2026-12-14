@@ -377,3 +377,8 @@ export class HierarchicalAgent {
   addSensor(sensor: AgentSensor | string, options?: any): this; addAction(name: string, definition: { preconditions?: any; effects?: any; cost?: number | Function; run: Function }): this; addMethod(task: string, definition: { condition?: any; subtasks: any[] | Function; cost?: number }): this; observe(world: any, time: number): this; makePlan(goal: string | any): any; tick(world: any, time: number, dt: number): Promise<string>; snapshot(): any;
 }
 export class HierarchicalAgentRuntime { constructor(options?: { fixedDelta?: number; maximumActions?: number }); agents: Map<string, HierarchicalAgent>; time: number; stats: any; add(agent: HierarchicalAgent): this; tick(world: any, dt?: number): Promise<this>; report(): any; }
+
+export class PredictiveStateChannel {
+  constructor(options: { simulate: (state: any, input: any, tick: number) => any; initialState?: any; tick?: number; maximumHistory?: number; genesisProof?: string }); state: any; tick: number; inputs: any[]; snapshots: Map<number, any>; proofs: Map<number, string>; headProof: string; remote: any[]; stats: any;
+  input(command: any): any; authoritative(update: { tick: number; state: any; stateHash?: string; proof?: string }): any; packet(baseTick?: number, targetTick?: number): any; receive(packet: any, baseState?: any): any; sampleRemote(tick: number): any; report(): any;
+}
