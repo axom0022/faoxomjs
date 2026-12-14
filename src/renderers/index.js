@@ -166,6 +166,8 @@ export * from "./PathGuidingField.js";
 
 export * from "./ParticipatingMedia.js";
 
+export * from "./BidirectionalVCM.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

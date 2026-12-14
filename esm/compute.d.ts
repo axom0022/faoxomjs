@@ -1219,3 +1219,14 @@ export class ParticipatingMediaIntegrator {
   report(): any;
 }
 export const participatingMediaWGSL: string;
+
+export class VCMPathVertex { constructor(options?: any); position: number[]; normal: number[]; incoming: number[]; throughput: number[]; forwardPdf: number; reversePdf: number; pathPdf: number; depth: number; delta: boolean; medium: any; data: any; }
+export class VCMVertexMap { constructor(radius?: number); radius: number; cells: Map<string, VCMPathVertex[]>; vertices: VCMPathVertex[]; clear(radius?: number): this; insert(vertex: VCMPathVertex | any): VCMPathVertex; query(position: ArrayLike<number>, radius?: number): Array<{ vertex: VCMPathVertex; distanceSquared: number }>; }
+export class BidirectionalVCMIntegrator {
+  constructor(options?: { radius?: number; alpha?: number; misPower?: number }); radius: number; initialRadius: number; alpha: number; misPower: number; iteration: number; lightPaths: number; map: VCMVertexMap; stats: any;
+  progressiveRadius(iteration?: number): number; buildLightCache(pathCount: number, generateLightPath: Function, random?: () => number): this;
+  connect(cameraVertex: VCMPathVertex, lightVertex: VCMPathVertex, evaluate: Function, visible?: Function): number[]; merge(cameraVertex: VCMPathVertex, evaluate: Function): number[];
+  render(options: { pixels: number; lightPaths?: number; random?: () => number; generateLightPath: Function; generateCameraPath: Function; evaluate: Function; visible?: Function; connectionCandidates?: Function; connections?: boolean; merging?: boolean }): { pixels: Float32Array; radius: number; iteration: number };
+  report(): any;
+}
+export function vcmBalanceWeight(strategyPdf: number, alternatives?: number[], power?: number): number;
