@@ -1392,3 +1392,9 @@ export class WebGPUVCMVertexMerger {
 }
 export const vcmHashBuildWGSL: string;
 export const vcmMergeWGSL: string;
+
+export class WebGPUVCMVertexConnector {
+  constructor(deviceOrRenderer: any, options?: { candidates?: number; mergeRadius?: number }); candidates: number; mergeRadius: number; frame: number; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; frame?: number; mergeRadius?: number; lightPaths?: number }): { buffer: any; count: number; stride: number }; bindings(): { radiance: any; lightVertices: any; cameraVertices: any; radianceStride: number; vertexStride: number }; report(): any; dispose(): this;
+}
+export const vcmVertexConnectionWGSL: string;
