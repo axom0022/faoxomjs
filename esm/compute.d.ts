@@ -1164,3 +1164,23 @@ export class GPULightTree {
   pack(): { nodes: ArrayBuffer; order: Uint32Array };
   report(): any;
 }
+
+export class WavefrontPathStore {
+  constructor(capacity: number);
+  capacity: number; origin: Float64Array; direction: Float64Array; throughput: Float64Array; radiance: Float64Array; wavelength: Float64Array; pixel: Uint32Array; depth: Uint16Array; randomState: Uint32Array; flags: Uint8Array;
+  set(index: number, state: any): this; get(index: number, target?: any): any; update(index: number, state: any): this; pack(): ArrayBuffer;
+}
+export class WavefrontQueue {
+  constructor(capacity: number);
+  capacity: number; indices: Uint32Array; count: number; overflow: number;
+  push(index: number): boolean; clear(): this; values(): Uint32Array; pack(): ArrayBuffer;
+}
+export class WavefrontPathScheduler {
+  constructor(options?: { width?: number; height?: number; samplesPerPixel?: number; maxDepth?: number; rouletteDepth?: number; seed?: number });
+  width: number; height: number; samplesPerPixel: number; maxDepth: number; rouletteDepth: number; capacity: number; store: WavefrontPathStore; queues: Record<string, WavefrontQueue>; accumulation: Float64Array; stats: any;
+  resize(width: number, height: number, samplesPerPixel?: number): this;
+  run(callbacks: { generate(pixel: number, sample: number, random: any, width: number, height: number): any; intersect(state: any, index: number, depth: number): any; shade(state: any, hit: any, random: any, index: number, depth: number): any; miss?(state: any, index: number, depth: number): ArrayLike<number>; visibility?(state: any, shadow: any, index: number, depth: number): boolean }, options?: { reset?: boolean }): { pixels: Float32Array; width: number; height: number; stats: any };
+  gpuBuffers(): { paths: ArrayBuffer; active: ArrayBuffer; next: ArrayBuffer; shadow: ArrayBuffer; capacity: number; pathStride: number; queueHeaderBytes: number };
+  report(): any;
+}
+export const wavefrontQueueWGSL: string;
