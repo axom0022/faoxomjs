@@ -156,6 +156,8 @@ export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";
 
+export * from "./ReSTIRDirectLighting.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

@@ -1119,3 +1119,23 @@ export class VirtualGeometryPathTracingAdapter {
   report(): any;
   dispose(): void;
 }
+
+export class ReSTIRReservoir {
+  sample: any; weightSum: number; selectedTarget: number; sampleCount: number; age: number; source: string;
+  clear(): this;
+  update(sample: any, target: number, proposalPdf: number, random: number, multiplicity?: number, source?: string): boolean;
+  updateWeighted(sample: any, target: number, weight: number, random: number, multiplicity?: number, source?: string): boolean;
+  merge(source: ReSTIRReservoir, targetAtDestination: number, random: number, options?: { jacobian?: number; maxJacobian?: number; maxSampleCount?: number; source?: string }): boolean;
+  normalization(): number;
+  estimate(contribution: number | ArrayLike<number> | ((sample: any) => number | ArrayLike<number>), visibility?: number): number | number[];
+  clone(): ReSTIRReservoir;
+}
+export class ReSTIRReservoirSampler {
+  constructor(options?: { width?: number; height?: number; candidates?: number; spatialRounds?: number; spatialNeighbors?: number; maxTemporalAge?: number; maxHistorySamples?: number; maxSpatialSamples?: number; seed?: number });
+  width: number; height: number; candidates: number; spatialRounds: number; spatialNeighbors: number; maxTemporalAge: number; frameIndex: number; stats: any;
+  resize(width: number, height: number): this;
+  run(surfaces: any[], callbacks: { sample(surface: any, randomA: number, randomB: number, pixel: number, candidate: number): { sample: any; proposalPdf: number; multiplicity?: number } | null; target(sample: any, surface: any, pixel: number): number; contribution?(sample: any, surface: any, pixel: number): number | ArrayLike<number>; reproject?(pixel: number, surface: any, width: number, height: number): number | null; temporalValid?(current: any, history: any, pixel: number, historyPixel: number): boolean; temporalJacobian?(current: any, history: any, sample: any): number; neighbors?(pixel: number, round: number, width: number, height: number): number[]; spatialValid?(current: any, neighbor: any, pixel: number, neighborPixel: number): boolean; spatialJacobian?(current: any, neighbor: any, sample: any): number; visibility?(sample: any, surface: any, pixel: number): boolean }): { reservoirs: ReSTIRReservoir[]; estimates: Array<number | number[]>; frameIndex: number };
+  reset(): this;
+  report(): any;
+}
+export const restirDirectLightingWGSL: string;
