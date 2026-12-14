@@ -370,3 +370,10 @@ export class AutonomousCertification {
   run(context?: any, options?: { checks?: string[] }): Promise<any>; verify(report: any): { valid: boolean; passed: boolean; softwareOnly: boolean }; capture(value: any, metadata?: any): any; compareCaptures(a: any, b: any): any;
   fuzz(options: { seed?: number; iterations?: number; generate: Function; execute: Function; invariant: Function; shrink?: Function }): Promise<any>; bisect<T>(versions: T[], isBad: (version: T) => boolean | Promise<boolean>): Promise<{ firstBad: T; index: number; previous: T | null } | null>; auditScene(scene: any): any; report(): any;
 }
+
+export class AgentSensor { constructor(name: string, options: { sample: Function; interval?: number; range?: number }); name: string; interval: number; range: number; sense(agent: HierarchicalAgent, world: any, time: number): any; }
+export class HierarchicalAgent {
+  constructor(id: string, options?: { state?: any; maximumDepth?: number }); id: string; state: any; beliefs: Map<string, any>; sensors: AgentSensor[]; actions: Map<string, any>; methods: Map<string, any>; plan: any[]; goal: any; status: string; stats: any;
+  addSensor(sensor: AgentSensor | string, options?: any): this; addAction(name: string, definition: { preconditions?: any; effects?: any; cost?: number | Function; run: Function }): this; addMethod(task: string, definition: { condition?: any; subtasks: any[] | Function; cost?: number }): this; observe(world: any, time: number): this; makePlan(goal: string | any): any; tick(world: any, time: number, dt: number): Promise<string>; snapshot(): any;
+}
+export class HierarchicalAgentRuntime { constructor(options?: { fixedDelta?: number; maximumActions?: number }); agents: Map<string, HierarchicalAgent>; time: number; stats: any; add(agent: HierarchicalAgent): this; tick(world: any, dt?: number): Promise<this>; report(): any; }

@@ -268,3 +268,5 @@ export * from "./SemanticSceneCompiler.js";
 export * from "./FLIPFluidSimulation.js";
 
 export * from "./AutonomousCertification.js";
+
+export * from "./HierarchicalAgentRuntime.js";
