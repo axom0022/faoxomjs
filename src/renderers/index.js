@@ -218,6 +218,10 @@ export * from "./WebGPUVCMVertexMerger.js";
 
 export * from "./WebGPUVCMVertexConnector.js";
 
+export * from "./WebGPUDirectLightingPipeline.js";
+
+export * from "./WebGPUVCMPipeline.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

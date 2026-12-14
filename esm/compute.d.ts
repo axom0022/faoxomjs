@@ -1398,3 +1398,14 @@ export class WebGPUVCMVertexConnector {
   encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; frame?: number; mergeRadius?: number; lightPaths?: number }): { buffer: any; count: number; stride: number }; bindings(): { radiance: any; lightVertices: any; cameraVertices: any; radianceStride: number; vertexStride: number }; report(): any; dispose(): this;
 }
 export const vcmVertexConnectionWGSL: string;
+
+export class WebGPUDirectLightingPipeline {
+  constructor(deviceOrRenderer: any, lightTreeSampler: WebGPULightTreeSampler, emissiveSampler: WebGPUEmissiveTriangleSampler, options?: { candidatesPerPixel?: number; [key: string]: any }); candidatesPerPixel: number; mixer: WebGPUDirectLightCandidateMixer; restir: WebGPUReSTIRDirectLighting; frame: number; stats: any;
+  encode(encoder: any, inputs: { points: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>; surfaces: any; width: number; height: number }, options?: { width?: number; height?: number; frame?: number; reprojection?: ArrayLike<number> }): any; reset(): this; bindings(): any; report(): any; dispose(): this;
+}
+
+export class WebGPUVCMPipeline {
+  constructor(deviceOrRenderer: any, options?: { candidates?: number; radius?: number; mergeRadius?: number; alpha?: number; [key: string]: any }); connector: WebGPUVCMVertexConnector; merger: WebGPUVCMVertexMerger; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; radius?: number; lightPaths?: number; origin?: ArrayLike<number> }): { buffer: any; count: number; stride: number; radius: number }; bindings(): { radiance: any; count: number; stride: number }; report(): any; dispose(): this;
+}
+export const vcmCompositeWGSL: string;
