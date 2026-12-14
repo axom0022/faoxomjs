@@ -1245,3 +1245,10 @@ export class PortableShaderIR {
   addFunction(name: string, definition: { parameters?: Array<{ name: string; type: string }>; returnType?: string; instructions?: any[]; return?: any }): any;
   validate(fn: any): boolean; optimize(name: string): any; emit(name: string, backend?: "wgsl" | "glsl"): string; report(): any;
 }
+
+export class GPUMemoryVirtualizer {
+  constructor(adapter: { allocate(size: number, usage: number, label: string): any; free(handle: any): any; upload?(handle: any, offset: number, data: Uint8Array): any; download?(handle: any, offset: number, size: number): any }, options?: { pageSize?: number; budget?: number; keepShadow?: boolean });
+  pageSize: number; budget: number; allocations: Map<string, any>; residentBytes: number; deviceGeneration: number; lost: boolean; stats: any;
+  create(size: number, options?: { id?: string; usage?: number; label?: string; priority?: number; pinned?: boolean; data?: ArrayBufferView }): string; write(id: string, offset: number, data: ArrayBufferView): this; read(id: string, offset?: number, size?: number): Uint8Array;
+  ensureResident(id: string): Promise<any>; evict(id: string): Promise<boolean>; pin(id: string, value?: boolean): this; destroy(id: string): Promise<boolean>; transaction<T>(callback: (memory: GPUMemoryVirtualizer) => T | Promise<T>): Promise<T>; deviceLost(): this; recover(adapter?: any, prewarm?: string[]): Promise<this>; report(): any;
+}
