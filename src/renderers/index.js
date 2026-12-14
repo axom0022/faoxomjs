@@ -186,6 +186,8 @@ export * from "./MicropolygonDisplacement.js";
 
 export * from "./WebGPUNeuralRadianceCache.js";
 
+export * from "./WebGPUWavefrontPipeline.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

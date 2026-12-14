@@ -1288,3 +1288,10 @@ export class WebGPUNeuralRadianceCache {
   ensureCapacity(count: number): this; updateWeights(): this; encode(encoder: any, samples: any[]): { buffer: any; count: number; stride: number }; infer(samples: any[]): Promise<Float32Array>; bindings(): { output: any; capacity: number; stride: number; format: string }; report(): any; dispose(): this;
 }
 export function neuralCacheInferenceWGSL(inputSize: number, hidden: number): string;
+
+export class WebGPUWavefrontPipeline {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; pathWords?: number; payloadWords?: number; workgroupSize?: number; maximumBounces?: number }); device: any; capacity: number; pathWords: number; payloadWords: number; workgroupSize: number; maximumBounces: number; buffers: any; stages: any[]; roleParity: number; stats: any;
+  resize(capacity: number): this; registerStage(name: string, definition: { code: string; prelude?: boolean; entryPoint?: string; input?: string; outputs?: string[]; externalBindGroup?: any }): this; uploadPaths(words: ArrayBufferView, count: number): this; encode(encoder: any, options?: { bounces?: number }): this; activeQueue(): any; bindings(): { paths: any; payloads: any; activeQueue: any; capacity: number; pathStride: number; payloadStride: number }; report(): any; dispose(): this;
+}
+export const wavefrontQueuePreparationWGSL: string;
+export function wavefrontStagePreludeWGSL(pathWords?: number, payloadWords?: number): string;
