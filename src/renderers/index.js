@@ -220,6 +220,8 @@ export * from "./WebGPUVCMVertexConnector.js";
 
 export * from "./WebGPUDirectLightingPipeline.js";
 
+export * from "./WebGPUReSTIRVisibilityPass.js";
+
 export * from "./WebGPUVCMPipeline.js";
 
 export * from "./VirtualGeometryVisibilityPipeline.js";

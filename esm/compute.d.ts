@@ -1409,3 +1409,15 @@ export class WebGPUVCMPipeline {
   encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; radius?: number; lightPaths?: number; origin?: ArrayLike<number> }): { buffer: any; count: number; stride: number; radius: number }; bindings(): { radiance: any; count: number; stride: number }; report(): any; dispose(): this;
 }
 export const vcmCompositeWGSL: string;
+
+export class WebGPUReSTIRVisibilityPass {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number }); capacity: number; buffers: any; frame: number; stats: any;
+  encodeRays(encoder: any, reservoirs: any, surfaces: any, count: number): { buffer: any; count: number; stride: number }; resolve(encoder: any, reservoirs: any, surfaces: any, visibility: any, count: number): { buffer: any; count: number; stride: number }; bindings(): { rays: any; radiance: any; rayStride: number; radianceStride: number; capacity: number }; report(): any; dispose(): this;
+}
+export const restirShadowRayWGSL: string;
+export const restirVisibilityResolveWGSL: string;
+export interface WebGPUDirectLightingPipeline {
+  visibility: WebGPUReSTIRVisibilityPass;
+  encodeShadowRays(encoder: any, surfaces: any): { buffer: any; count: number; stride: number };
+  resolveVisibility(encoder: any, surfaces: any, visibilityBuffer: any): { buffer: any; count: number; stride: number };
+}
