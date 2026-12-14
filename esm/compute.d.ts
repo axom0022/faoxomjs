@@ -1266,3 +1266,9 @@ export class NeuralMaterialCodec {
   constructor(options?: { features?: number; latent?: number }); features: number; latent: number; mean: Float64Array; decoder: Float64Array[]; trained: boolean; stats: any;
   train(samples: ArrayLike<number>[], options?: { iterations?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
 }
+
+export class DeepTransparencyResolver {
+  constructor(width: number, height: number, options?: { maxLayers?: number }); width: number; height: number; maxLayers: number; layers: any[][]; overflow: any[]; stats: any;
+  clear(): this; insert(pixel: number, fragment: { depth: number; color?: ArrayLike<number>; alpha?: number; absorption?: ArrayLike<number>; thickness?: number; ior?: number; normal?: ArrayLike<number>; refractionScale?: number }): boolean; fragmentTransmittance(fragment: any): number[]; resolvePixel(pixel: number, background?: number[], sampleBackground?: Function | null): { color: number[]; transmittance: number[]; layers: number; overflow: boolean }; resolve(background?: number[], sampleBackground?: Function | null): any[]; report(): any;
+}
+export const deepTransparencyWGSL: string;
