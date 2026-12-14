@@ -357,3 +357,9 @@ export class SemanticSceneGraph {
   defineType(name: string, schema?: any): this; schema(type: string): any; create(id: string, type: string, properties?: any): any; set(id: string, name: string, value: any): any; position(id: string, value: number[]): any; relate(from: string, predicate: string, to: string, properties?: any): any; remove(id: string): boolean; query(options?: { type?: string; where?: any; near?: { position: number[]; radius: number } }): any[]; snapshot(): any; restore(snapshot: any): this;
 }
 export class ConstrainedSceneCompiler { constructor(graph: SemanticSceneGraph, options?: { maximumCommands?: number }); graph: SemanticSceneGraph; stats: any; compile(text: string, options?: { atomic?: boolean }): { ok: boolean; outputs: any[]; diagnostics: Array<{ line: number; source: string; message: string }>; version: number; hash: string }; }
+
+export class FLIPFluidSimulation2D {
+  constructor(options?: { width?: number; height?: number; cellSize?: number; density?: number; gravity?: number[]; flipRatio?: number; pressureIterations?: number });
+  width: number; height: number; cellSize: number; density: number; gravity: number[]; flipRatio: number; pressureIterations: number; particles: any[]; u: Float64Array; v: Float64Array; pressure: Float64Array; divergence: Float64Array; fluid: Uint8Array; solid: Uint8Array; stats: any;
+  setSolid(x: number, y: number, value?: boolean): this; addParticle(position: number[], velocity?: number[]): any; particlesToGrid(): void; enforceBoundaries(): void; project(dt: number): void; divergenceNorm(): number; gridToParticles(dt: number): void; step(dt: number, substeps?: number): this; report(): any;
+}

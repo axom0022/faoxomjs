@@ -264,3 +264,5 @@ export * from "./GeometryCRDT.js";
 export * from "./MaterialPointMethod.js";
 
 export * from "./SemanticSceneCompiler.js";
+
+export * from "./FLIPFluidSimulation.js";
