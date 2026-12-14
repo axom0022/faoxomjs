@@ -1139,3 +1139,28 @@ export class ReSTIRReservoirSampler {
   report(): any;
 }
 export const restirDirectLightingWGSL: string;
+
+export class LightAliasTable {
+  constructor(weights?: number[]);
+  count: number; total: number; probability: Float32Array; alias: Uint32Array; pdf: Float64Array;
+  build(weights: number[]): this;
+  sample(randomColumn: number, randomThreshold: number): { index: number; pdf: number } | null;
+  pack(): { probability: Float32Array; alias: Uint32Array; pdf: Float32Array };
+}
+export class EmissiveTriangleSampler {
+  constructor(triangles?: any[], materials?: any[]);
+  triangles: any[]; alias: LightAliasTable;
+  set(triangles: any[], materials?: any[]): this;
+  sample(randomLight: number, randomA: number, randomB: number): { triangle: number; position: number[]; barycentric: number[]; normal: number[]; emission: number[]; areaPdf: number; selectionPdf: number } | null;
+  pack(): { records: Float32Array; indices: Uint32Array; probability: Float32Array; alias: Uint32Array; pdf: Float32Array };
+}
+export class GPULightTree {
+  constructor(lights?: any[], options?: { leafSize?: number; minimumDistance?: number });
+  leafSize: number; minimumDistance: number; nodes: any[]; order: number[]; records: any[]; stats: any;
+  build(lights?: any[]): this;
+  bound(node: any, point: number[]): number;
+  sample(point: number[] | any, randomValues?: number[] | (() => number)): { index: number; light: any; pdf: number; bound: number } | null;
+  refit(lights: any[]): this;
+  pack(): { nodes: ArrayBuffer; order: Uint32Array };
+  report(): any;
+}

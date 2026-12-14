@@ -158,6 +158,8 @@ export * from "./CausalFrameGraph.js";
 
 export * from "./ReSTIRDirectLighting.js";
 
+export * from "./GPULightTree.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
