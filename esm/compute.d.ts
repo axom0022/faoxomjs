@@ -1252,3 +1252,12 @@ export class GPUMemoryVirtualizer {
   create(size: number, options?: { id?: string; usage?: number; label?: string; priority?: number; pinned?: boolean; data?: ArrayBufferView }): string; write(id: string, offset: number, data: ArrayBufferView): this; read(id: string, offset?: number, size?: number): Uint8Array;
   ensureResident(id: string): Promise<any>; evict(id: string): Promise<boolean>; pin(id: string, value?: boolean): this; destroy(id: string): Promise<boolean>; transaction<T>(callback: (memory: GPUMemoryVirtualizer) => T | Promise<T>): Promise<T>; deviceLost(): this; recover(adapter?: any, prewarm?: string[]): Promise<this>; report(): any;
 }
+
+export class ReSTIRIndirectLighting {
+  constructor(options?: { width?: number; height?: number; candidates?: number; spatialNeighbors?: number; maxHistory?: number; maxAge?: number; mode?: "gi" | "reflection"; seed?: number });
+  width: number; height: number; candidates: number; spatialNeighbors: number; maxHistory: number; maxAge: number; mode: string; frame: number; stats: any;
+  resize(width: number, height: number): this; jacobian(sourcePrimary: any, destinationPrimary: any, sample: any): number;
+  run(primary: any[], callbacks: { trace: Function; target: Function; contribution?: Function; shift?: Function; reproject?: Function; neighbors?: Function; visibility?: Function }, options?: { depthThreshold?: number; normalThreshold?: number }): { reservoirs: ReSTIRReservoir[]; estimates: any[]; frame: number; mode: string };
+  reset(): this; report(): any;
+}
+export const restirIndirectLightingWGSL: string;

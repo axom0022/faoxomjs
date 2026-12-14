@@ -174,6 +174,8 @@ export * from "./PortableShaderIR.js";
 
 export * from "./GPUMemoryVirtualizer.js";
 
+export * from "./ReSTIRIndirectLighting.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
