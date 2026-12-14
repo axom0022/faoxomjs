@@ -1272,3 +1272,8 @@ export class DeepTransparencyResolver {
   clear(): this; insert(pixel: number, fragment: { depth: number; color?: ArrayLike<number>; alpha?: number; absorption?: ArrayLike<number>; thickness?: number; ior?: number; normal?: ArrayLike<number>; refractionScale?: number }): boolean; fragmentTransmittance(fragment: any): number[]; resolvePixel(pixel: number, background?: number[], sampleBackground?: Function | null): { color: number[]; transmittance: number[]; layers: number; overflow: boolean }; resolve(background?: number[], sampleBackground?: Function | null): any[]; report(): any;
 }
 export const deepTransparencyWGSL: string;
+
+export class StokesVector { constructor(I?: number, Q?: number, U?: number, V?: number); values: Float64Array; readonly I: number; readonly Q: number; readonly U: number; readonly V: number; clamp(): this; degree(): number; linearDegree(): number; angle(): number; clone(): StokesVector; }
+export class MuellerMatrix { constructor(values?: ArrayLike<number>); values: Float64Array; apply(stokes: StokesVector | ArrayLike<number>): StokesVector; multiply(other: MuellerMatrix): MuellerMatrix; scale(value: number): MuellerMatrix; static rotation(angle: number): MuellerMatrix; static linearPolarizer(angle?: number, transmission?: number): MuellerMatrix; static dielectricReflection(cosine: number, etaIncident?: number, etaTransmit?: number): MuellerMatrix; }
+export class PolarizationSpectrum { constructor(wavelengths?: number[]); wavelengths: Float32Array; stokes: StokesVector[]; apply(matrix: MuellerMatrix | ((wavelength: number, index: number) => MuellerMatrix), referenceAngle?: number): this; intensity(): Float32Array; degree(): Float32Array; report(): any; }
+export const polarizationTransportWGSL: string;
