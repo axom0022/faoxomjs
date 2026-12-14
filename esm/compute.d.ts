@@ -1239,3 +1239,9 @@ export class NeuralRadianceCache {
   pack(): Float32Array; snapshot(): any; restore(snapshot: any): this; report(): any;
 }
 export function neuralRadianceCacheWGSL(inputSize: number, hidden: number): string;
+
+export class PortableShaderIR {
+  functions: Map<string, any>; stats: any;
+  addFunction(name: string, definition: { parameters?: Array<{ name: string; type: string }>; returnType?: string; instructions?: any[]; return?: any }): any;
+  validate(fn: any): boolean; optimize(name: string): any; emit(name: string, backend?: "wgsl" | "glsl"): string; report(): any;
+}
