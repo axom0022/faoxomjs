@@ -1318,3 +1318,11 @@ export class WebGPUDeepTransparency {
 export const deepTransparencyClearWGSL: string;
 export const deepTransparencyBuildWGSL: string;
 export const deepTransparencyResolveWGSL: string;
+
+export class WebGPUMicropolygonDicer {
+  constructor(deviceOrRenderer: any, options?: { patchCapacity?: number; edgeCapacity?: number; vertexCapacity?: number; indexCapacity?: number; maxLevel?: number; pixelSize?: number; relaxationPasses?: number }); device: any; patchCapacity: number; edgeCapacity: number; vertexCapacity: number; indexCapacity: number; maxLevel: number; pixelSize: number; relaxationPasses: number; patchCount: number; buffers: any; stats: any;
+  uploadPatches(patches: Array<{ positions: number[][]; normals?: number[][]; uvs?: number[][]; edges?: number[]; displacementPixels?: number; displacementScale?: number }>): this; encode(encoder: any, inputs: { width: number; height: number; displacementView: any; sampler?: any }, camera: any, options?: { width?: number; height?: number; pixelSize?: number }): this; bindings(): { vertices: any; indices: any; counters: any; vertexCapacity: number; indexCapacity: number; vertexStride: number; indexFormat: string }; report(): any; dispose(): this;
+}
+export const micropolygonEdgeWGSL: string;
+export const micropolygonRelaxWGSL: string;
+export const micropolygonDiceWGSL: string;
