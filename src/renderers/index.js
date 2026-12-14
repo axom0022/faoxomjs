@@ -188,6 +188,8 @@ export * from "./WebGPUNeuralRadianceCache.js";
 
 export * from "./WebGPUWavefrontPipeline.js";
 
+export * from "./WebGPUReSTIRIndirectLighting.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

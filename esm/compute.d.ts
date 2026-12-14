@@ -1295,3 +1295,10 @@ export class WebGPUWavefrontPipeline {
 }
 export const wavefrontQueuePreparationWGSL: string;
 export function wavefrontStagePreludeWGSL(pathWords?: number, payloadWords?: number): string;
+
+export class WebGPUReSTIRIndirectLighting {
+  constructor(deviceOrRenderer: any, options?: { spatialSamples?: number; maxHistory?: number; maxAge?: number }); device: any; width: number; height: number; spatialSamples: number; maxHistory: number; maxAge: number; frame: number; historyValid: boolean; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { width: number; height: number; depthView: any; normalView: any; velocityView?: any; fallbackVelocityView?: any; visibilityView?: any; fallbackVisibilityView?: any; secondaryPositionView: any; secondaryNormalView: any; radianceView: any; proposalPdfView: any }, camera: any, options?: { width?: number; height?: number; mode?: "gi" | "reflection" }): this; reset(): this; bindings(): { output: any; view: any; width: number; height: number; format: string }; report(): any; dispose(): this;
+}
+export const restirIndirectCandidateWGSL: string;
+export const restirIndirectSpatialWGSL: string;
