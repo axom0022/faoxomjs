@@ -212,6 +212,10 @@ export * from "./WebGPUEmissiveTriangleSampler.js";
 
 export * from "./WebGPUDirectLightCandidateMixer.js";
 
+export * from "./WebGPUReSTIRDirectLighting.js";
+
+export * from "./WebGPUVCMVertexMerger.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

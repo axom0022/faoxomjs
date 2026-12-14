@@ -1378,3 +1378,17 @@ export class WebGPUDirectLightCandidateMixer {
   ensureCapacity(count: number): void; encode(encoder: any, points: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>, options?: { frame?: number }): { buffer: any; count: number; stride: number }; bindings(): { points: any; candidates: any; settings: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
 }
 export const directLightCandidateWGSL: string;
+
+export class WebGPUReSTIRDirectLighting {
+  constructor(deviceOrRenderer: any, options?: { candidatesPerPixel?: number; spatialSamples?: number; maxHistory?: number; maxAge?: number; positionThreshold?: number; normalThreshold?: number }); width: number; height: number; frame: number; historyValid: boolean; buffers: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { candidates: any; surfaces: any; width?: number; height?: number }, options?: { width?: number; height?: number; reprojection?: ArrayLike<number> }): this; reset(): this; bindings(): { reservoirs: any; radiance: any; width: number; height: number; reservoirStride: number; radianceStride: number }; report(): any; dispose(): this;
+}
+export const restirDirectInitialWGSL: string;
+export const restirDirectSpatialWGSL: string;
+
+export class WebGPUVCMVertexMerger {
+  constructor(deviceOrRenderer: any, options?: { radius?: number; alpha?: number; normalThreshold?: number; maxChain?: number }); radius: number; alpha: number; iteration: number; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { radius?: number; origin?: ArrayLike<number>; lightPaths?: number }): { buffer: any; count: number; stride: number; radius: number }; bindings(): { lightVertices: any; cameraVertices: any; radiance: any; lightStride: number; cameraStride: number; radianceStride: number }; report(): any; dispose(): this;
+}
+export const vcmHashBuildWGSL: string;
+export const vcmMergeWGSL: string;
