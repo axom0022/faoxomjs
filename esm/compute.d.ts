@@ -1372,3 +1372,9 @@ export class WebGPUEmissiveTriangleSampler {
 }
 export function emissiveTriangleSamplingWGSL(group?: number): string;
 export function emissiveTriangleCandidateWGSL(): string;
+
+export class WebGPUDirectLightCandidateMixer {
+  constructor(deviceOrRenderer: any, lightTreeSampler: WebGPULightTreeSampler, emissiveSampler: WebGPUEmissiveTriangleSampler, options?: { capacity?: number; maximumDepth?: number; minimumDistance?: number }); device: any; lightTreeSampler: WebGPULightTreeSampler; emissiveSampler: WebGPUEmissiveTriangleSampler; capacity: number; maximumDepth: number; minimumDistance: number; frame: number; buffers: any; stats: any;
+  ensureCapacity(count: number): void; encode(encoder: any, points: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>, options?: { frame?: number }): { buffer: any; count: number; stride: number }; bindings(): { points: any; candidates: any; settings: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export const directLightCandidateWGSL: string;
