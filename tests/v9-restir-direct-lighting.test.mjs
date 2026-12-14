@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { ReSTIRReservoir, ReSTIRReservoirSampler, restirDirectLightingWGSL } from "../src/renderers/ReSTIRDirectLighting.js";
+import { restirCandidateWGSL, restirSpatialWGSL } from "../src/renderers/AdvancedLighting.js";
 
 const reservoir=new ReSTIRReservoir;
 reservoir.update({id:0},2,.5,0,1);
@@ -38,5 +39,7 @@ assert.equal(restir.stats.visibilityTests,16);
 const replay=new ReSTIRReservoirSampler({width:8,height:1,candidates:32,spatialRounds:1,spatialNeighbors:1,seed:7});
 assert.deepEqual(replay.run(surfaces,callbacks).estimates,first.estimates);
 assert.match(restirDirectLightingWGSL,/restirMerge/);
+assert.match(restirCandidateWGSL,/acceptedWeight=candidateWeight\*f32\(acceptedCount\)\/f32\(candidateCount\)/);
+assert.match(restirSpatialWGSL,/f32\(acceptedCount\) \/ f32\(max\(neighbor.count,1u\)\)/);
 assert.equal(restir.report().backend,"portable-restir-di-reference");
 console.log("v9 ReSTIR direct lighting: ok");
