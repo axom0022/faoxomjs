@@ -351,3 +351,9 @@ export class MaterialPointMethod3D {
   addParticle(options?: { position?: number[]; velocity?: number[]; mass?: number; volume?: number; deformation?: number[]; affine?: number[]; material?: number }): any;
   step(dt: number, substeps?: number): this; substep(dt: number): void; totalMomentum(): number[]; packParticles(): Float32Array; report(): any;
 }
+
+export class SemanticSceneGraph {
+  types: Map<string, any>; nodes: Map<string, any>; edges: Map<string, any>; version: number; stats: any;
+  defineType(name: string, schema?: any): this; schema(type: string): any; create(id: string, type: string, properties?: any): any; set(id: string, name: string, value: any): any; position(id: string, value: number[]): any; relate(from: string, predicate: string, to: string, properties?: any): any; remove(id: string): boolean; query(options?: { type?: string; where?: any; near?: { position: number[]; radius: number } }): any[]; snapshot(): any; restore(snapshot: any): this;
+}
+export class ConstrainedSceneCompiler { constructor(graph: SemanticSceneGraph, options?: { maximumCommands?: number }); graph: SemanticSceneGraph; stats: any; compile(text: string, options?: { atomic?: boolean }): { ok: boolean; outputs: any[]; diagnostics: Array<{ line: number; source: string; message: string }>; version: number; hash: string }; }
