@@ -1365,3 +1365,10 @@ export class WebGPULightTreeSampler {
 }
 export function lightTreeSamplingWGSL(group?: number): string;
 export function lightTreeCandidateWGSL(): string;
+
+export class WebGPUEmissiveTriangleSampler {
+  constructor(deviceOrRenderer: any, sampler?: EmissiveTriangleSampler | null, options?: { capacity?: number; frame?: number }); device: any; sampler: EmissiveTriangleSampler | null; capacity: number; frame: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; setSampler(sampler: EmissiveTriangleSampler): this; samplingBindGroup(layout: any, includeCandidates?: boolean): any; encode(encoder: any, count: number, options?: { frame?: number }): { buffer: any; count: number; stride: number }; bindings(): { triangles: any; probability: any; aliases: any; sources: any; settings: any; candidates: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export function emissiveTriangleSamplingWGSL(group?: number): string;
+export function emissiveTriangleCandidateWGSL(): string;

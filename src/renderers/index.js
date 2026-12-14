@@ -208,6 +208,8 @@ export * from "./WebGPUNeuralMaterialDecoder.js";
 
 export * from "./WebGPULightTreeSampler.js";
 
+export * from "./WebGPUEmissiveTriangleSampler.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
