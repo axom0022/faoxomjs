@@ -1230,3 +1230,12 @@ export class BidirectionalVCMIntegrator {
   report(): any;
 }
 export function vcmBalanceWeight(strategyPdf: number, alternatives?: number[], power?: number): number;
+
+export class NeuralRadianceCache {
+  constructor(options?: { frequencies?: number; hidden?: number; replayCapacity?: number; learningRate?: number; beta1?: number; beta2?: number; epsilon?: number });
+  frequencies: number; hidden: number; inputSize: number; replayCapacity: number; learningRate: number; layers: any[]; replay: any[]; seen: number; step: number; stats: any;
+  encode(sample: { position: ArrayLike<number>; direction: ArrayLike<number>; normal: ArrayLike<number>; roughness?: number }): Float32Array;
+  query(sample: any): Float32Array; record(sample: any, target: ArrayLike<number>, weight?: number, random?: () => number): this; trainBatch(count?: number, random?: () => number): number;
+  pack(): Float32Array; snapshot(): any; restore(snapshot: any): this; report(): any;
+}
+export function neuralRadianceCacheWGSL(inputSize: number, hidden: number): string;
