@@ -1326,3 +1326,9 @@ export class WebGPUMicropolygonDicer {
 export const micropolygonEdgeWGSL: string;
 export const micropolygonRelaxWGSL: string;
 export const micropolygonDiceWGSL: string;
+
+export class WebGPUPolarizationTransport {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number }); device: any; capacity: number; buffers: any; stage: any; stats: any;
+  uploadStates(states: Array<{ stokes?: StokesVector | ArrayLike<number>; basis?: ArrayLike<number>; referenceAngle?: number; wavelength?: number }>, offset?: number): this; uploadEvents(events: Array<{ type?: "reflection" | "polarizer" | "diffuse" | "retarder" | number; normal?: number[]; direction?: number[]; dispersion?: number; etaIncident?: number; etaTransmit?: number; referenceAngle?: number; transmission?: number }>, offset?: number): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
+}
+export const polarizationWavefrontStageWGSL: string;

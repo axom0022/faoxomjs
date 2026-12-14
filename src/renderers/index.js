@@ -196,6 +196,8 @@ export * from "./WebGPUDeepTransparency.js";
 
 export * from "./WebGPUMicropolygonDicer.js";
 
+export * from "./WebGPUPolarizationTransport.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
