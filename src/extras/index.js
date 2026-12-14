@@ -266,3 +266,5 @@ export * from "./MaterialPointMethod.js";
 export * from "./SemanticSceneCompiler.js";
 
 export * from "./FLIPFluidSimulation.js";
+
+export * from "./AutonomousCertification.js";

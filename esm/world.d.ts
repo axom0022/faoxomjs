@@ -363,3 +363,10 @@ export class FLIPFluidSimulation2D {
   width: number; height: number; cellSize: number; density: number; gravity: number[]; flipRatio: number; pressureIterations: number; particles: any[]; u: Float64Array; v: Float64Array; pressure: Float64Array; divergence: Float64Array; fluid: Uint8Array; solid: Uint8Array; stats: any;
   setSolid(x: number, y: number, value?: boolean): this; addParticle(position: number[], velocity?: number[]): any; particlesToGrid(): void; enforceBoundaries(): void; project(dt: number): void; divergenceNorm(): number; gridToParticles(dt: number): void; step(dt: number, substeps?: number): this; report(): any;
 }
+
+export class AutonomousCertification {
+  constructor(options?: { name?: string }); name: string; checks: Map<string, any>; runs: any[]; stats: any;
+  register(name: string, check: (context: any) => any, options?: { category?: string; severity?: "error" | "warning"; evidence?: string }): this;
+  run(context?: any, options?: { checks?: string[] }): Promise<any>; verify(report: any): { valid: boolean; passed: boolean; softwareOnly: boolean }; capture(value: any, metadata?: any): any; compareCaptures(a: any, b: any): any;
+  fuzz(options: { seed?: number; iterations?: number; generate: Function; execute: Function; invariant: Function; shrink?: Function }): Promise<any>; bisect<T>(versions: T[], isBad: (version: T) => boolean | Promise<boolean>): Promise<{ firstBad: T; index: number; previous: T | null } | null>; auditScene(scene: any): any; report(): any;
+}
