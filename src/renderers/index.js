@@ -204,6 +204,8 @@ export * from "./WebGPUHybridRenderScheduler.js";
 
 export * from "./WebGPUSpatiotemporalReconstruction.js";
 
+export * from "./WebGPUNeuralMaterialDecoder.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

@@ -1351,3 +1351,10 @@ export class WebGPUSpatiotemporalReconstruction {
   resize(width: number, height: number): this; setGaze(x: number, y: number, inner?: number, outer?: number): this; encode(encoder: any, inputs: { width: number; height: number; colorView: any; depthView: any; normalView: any; velocityView: any; reactiveView: any; sampler?: any }, options?: any): this; reset(): this; bindings(): { output: any; view: any; width: number; height: number; format: string; alpha: string }; report(): any; dispose(): this;
 }
 export const spatiotemporalReconstructionWGSL: string;
+
+export class WebGPUNeuralMaterialDecoder {
+  constructor(deviceOrRenderer: any, codec: NeuralMaterialCodec, options?: { capacity?: number }); device: any; codec: NeuralMaterialCodec; capacity: number; words: number; count: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; updateDecoder(): this; upload(packet: { data: Int8Array; scales: Float32Array; count: number; latent: number }): this; encode(encoder: any, count?: number): { buffer: any; count: number; stride: number }; decode(packet: any): Promise<Float32Array>; samplingBindGroup(layout: any): any; bindings(): { latents: any; scales: any; decoder: any; output: any; count: number; latentStride: number; featureStride: number }; report(): any; dispose(): this;
+}
+export function neuralMaterialDecodeWGSL(features: number, latent: number, words: number): string;
+export function neuralMaterialSamplingWGSL(features: number, latent: number, words: number, group?: number): string;
