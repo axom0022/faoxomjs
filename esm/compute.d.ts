@@ -1345,3 +1345,9 @@ export class WebGPUHybridRenderScheduler {
 }
 export const hybridSchedulerClassifyWGSL: string;
 export const hybridSchedulerFinalizeWGSL: string;
+
+export class WebGPUSpatiotemporalReconstruction {
+  constructor(deviceOrRenderer: any, options?: { historyWeight?: number; depthThreshold?: number; normalThreshold?: number; varianceGamma?: number; motionScale?: number; fovealHistory?: number; varianceArtifactScale?: number; gaze?: number[] }); device: any; width: number; height: number; frame: number; historyValid: boolean; historyWeight: number; depthThreshold: number; normalThreshold: number; varianceGamma: number; gaze: number[]; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; setGaze(x: number, y: number, inner?: number, outer?: number): this; encode(encoder: any, inputs: { width: number; height: number; colorView: any; depthView: any; normalView: any; velocityView: any; reactiveView: any; sampler?: any }, options?: any): this; reset(): this; bindings(): { output: any; view: any; width: number; height: number; format: string; alpha: string }; report(): any; dispose(): this;
+}
+export const spatiotemporalReconstructionWGSL: string;
