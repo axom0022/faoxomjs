@@ -1277,3 +1277,8 @@ export class StokesVector { constructor(I?: number, Q?: number, U?: number, V?: 
 export class MuellerMatrix { constructor(values?: ArrayLike<number>); values: Float64Array; apply(stokes: StokesVector | ArrayLike<number>): StokesVector; multiply(other: MuellerMatrix): MuellerMatrix; scale(value: number): MuellerMatrix; static rotation(angle: number): MuellerMatrix; static linearPolarizer(angle?: number, transmission?: number): MuellerMatrix; static dielectricReflection(cosine: number, etaIncident?: number, etaTransmit?: number): MuellerMatrix; }
 export class PolarizationSpectrum { constructor(wavelengths?: number[]); wavelengths: Float32Array; stokes: StokesVector[]; apply(matrix: MuellerMatrix | ((wavelength: number, index: number) => MuellerMatrix), referenceAngle?: number): this; intensity(): Float32Array; degree(): Float32Array; report(): any; }
 export const polarizationTransportWGSL: string;
+
+export class MicropolygonDisplacementTessellator {
+  constructor(options?: { pixelSize?: number; maxLevel?: number; displacementRate?: number }); pixelSize: number; maxLevel: number; displacementRate: number; stats: any;
+  level(triangle: any, project: (position: number[]) => number[], options?: { displacementPixels?: number }): number; dice(triangle: { positions: any[]; normals?: any[]; uvs?: number[][] }, project: Function, displace?: Function, options?: { displacementPixels?: number }): any; pack(result: any): { vertices: Float32Array; indices: Uint32Array; vertexStride: number }; report(): any;
+}
