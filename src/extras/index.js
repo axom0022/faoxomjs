@@ -254,3 +254,5 @@ export * from "./RuntimeDelivery.js";
 export * from "./SecureMultiplayerTransport.js";
 
 export * from "./IsolatedModSandbox.js";
+
+export * from "./RealityKernel.js";
