@@ -1332,3 +1332,9 @@ export class WebGPUPolarizationTransport {
   uploadStates(states: Array<{ stokes?: StokesVector | ArrayLike<number>; basis?: ArrayLike<number>; referenceAngle?: number; wavelength?: number }>, offset?: number): this; uploadEvents(events: Array<{ type?: "reflection" | "polarizer" | "diffuse" | "retarder" | number; normal?: number[]; direction?: number[]; dispersion?: number; etaIncident?: number; etaTransmit?: number; referenceAngle?: number; transmission?: number }>, offset?: number): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
 }
 export const polarizationWavefrontStageWGSL: string;
+
+export class WebGPUParticipatingMedia {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; maximumSteps?: number }); device: any; capacity: number; maximumSteps: number; buffers: any; volume: any; stage: any; stats: any;
+  uploadStates(states: Array<{ origin?: number[]; direction?: number[]; maximumDistance?: number; wavelength?: number; throughput?: number[]; randomState?: number; flags?: number }>, offset?: number): this; setVolume(options: { densityView: any; sampler?: any; minimum?: number[]; maximum?: number[]; sigmaA?: number; sigmaS?: number; majorant?: number; densityScale?: number; anisotropy?: number; emission?: number[] }): this; resetTelemetry(): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; telemetry: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
+}
+export const volumeWavefrontStageWGSL: string;
