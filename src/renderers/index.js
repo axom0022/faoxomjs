@@ -224,6 +224,8 @@ export * from "./WebGPUReSTIRVisibilityPass.js";
 
 export * from "./WebGPUVCMPipeline.js";
 
+export * from "./WebGPUVirtualMaterialResolver.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

@@ -1421,3 +1421,9 @@ export interface WebGPUDirectLightingPipeline {
   encodeShadowRays(encoder: any, surfaces: any): { buffer: any; count: number; stride: number };
   resolveVisibility(encoder: any, surfaces: any, visibilityBuffer: any): { buffer: any; count: number; stride: number };
 }
+
+export class WebGPUVirtualMaterialResolver {
+  constructor(deviceOrRenderer: any, materialTable: BindlessMaterialTable, residency: any, options?: { capacity?: number; handleCapacity?: number }); materialTable: BindlessMaterialTable; residency: any; capacity: number; handleCapacity: number; buffers: any; stats: any;
+  mapTexture(handle: number, layer: number): this; unmapTexture(handle: number): this; encode(encoder: any, queries: Array<{ material: number; uv: ArrayLike<number>; mip?: number; flags?: number; anisotropy?: number }>): { buffer: any; count: number; stride: number }; bindings(): { results: any; queries: any; layers: any; resultStride: number; queryStride: number }; report(): any; dispose(): this;
+}
+export function virtualMaterialWGSL(config: { mipCount: number; mipBases: number[]; halfTexel: string; maxTexel: string }): string;
