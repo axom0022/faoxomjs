@@ -344,3 +344,10 @@ export class GeometryCRDT {
   apply(operation: any, local?: boolean): boolean; merge(other: GeometryCRDT | any[]): this; validate(): { valid: boolean; errors: string[]; vertices: number; faces: number };
   compact(watermark: { counter: number; actor: string }): this; snapshot(): any; restore(snapshot: any): this; report(): any;
 }
+
+export class MaterialPointMethod3D {
+  constructor(options?: { cellSize?: number; gravity?: number[]; young?: number; poisson?: number; bounds?: [number[], number[]]; boundary?: number });
+  cellSize: number; inverseCellSize: number; gravity: number[]; young: number; poisson: number; mu: number; lambda: number; bounds: [number[], number[]]; particles: any[]; grid: Map<string, any>; stats: any;
+  addParticle(options?: { position?: number[]; velocity?: number[]; mass?: number; volume?: number; deformation?: number[]; affine?: number[]; material?: number }): any;
+  step(dt: number, substeps?: number): this; substep(dt: number): void; totalMomentum(): number[]; packParticles(): Float32Array; report(): any;
+}
