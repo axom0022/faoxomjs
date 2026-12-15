@@ -400,3 +400,9 @@ export class WebGPUGeometryCRDTAdapter {
   rebuild(): this; update(): this; encodeNormals(encoder: any): this; bindings(): { positions: any; normals: any; indices: any; materials: any; indirect: any; vertexCount: number; indexCount: number; positionStride: number; normalStride: number; indexFormat: string }; report(): any; dispose(): this;
 }
 export const geometryCRDTNormalsWGSL: string;
+
+export class WebGPUFLIPFluidSimulation2D {
+  constructor(deviceOrRenderer: any, model: FLIPFluidSimulation2D, options?: { capacity?: number; fixedScale?: number }); device: any; model: FLIPFluidSimulation2D; capacity: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; u: any; v: any; pressure: any; fluid: any; particleCount: number; particleStride: number }; report(): any; dispose(): this;
+}
+export const webgpuFLIPWGSL: string;
