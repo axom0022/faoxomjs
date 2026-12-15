@@ -262,6 +262,7 @@ export * from "./ContentAddressedAssetGraph.js";
 export * from "./GeometryCRDT.js";
 
 export * from "./MaterialPointMethod.js";
+export * from "./WebGPUMaterialPointMethod.js";
 
 export * from "./SemanticSceneCompiler.js";
 

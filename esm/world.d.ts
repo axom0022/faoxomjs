@@ -388,3 +388,9 @@ export class TetrahedralFEMFracture {
   constructor(options?: { young?: number; poisson?: number; damping?: number; fractureThreshold?: number; gravity?: number[] }); nodes: any[]; tets: any[]; constraints: Set<number>; fractures: any[]; stats: any;
   addNode(position: number[], mass?: number): number; constrain(index: number, value?: boolean): this; addTetrahedron(indices: number[]): number; forces(): void; step(dt: number, substeps?: number): this; totalEnergy(): { kinetic: number; elastic: number; total: number }; report(): any;
 }
+
+export class WebGPUMaterialPointMethod {
+  constructor(deviceOrRenderer: any, model: MaterialPointMethod3D, options?: { particleCapacity?: number; gridCapacity?: number; maxProbe?: number; fixedScale?: number }); device: any; model: MaterialPointMethod3D; particleCapacity: number; gridCapacity: number; maxProbe: number; fixedScale: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; grid: any; particleCount: number; particleStride: number; gridStride: number }; report(): any; dispose(): this;
+}
+export const webgpuMPMWGSL: string;
