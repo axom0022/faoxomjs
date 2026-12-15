@@ -59737,4 +59737,10 @@ FaoxomJs.ComputePass = FaoxomJs.GPUComputePass;
 
 FaoxomJs.VERSION = "v9";
 
-export default FaoxomJs;
+const FXOMJS = FaoxomJs;
+
+if (typeof globalThis !== "undefined") globalThis.FXOMJS = FXOMJS;
+
+export { FXOMJS };
+
+export default FXOMJS;
