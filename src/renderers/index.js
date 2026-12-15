@@ -232,6 +232,8 @@ export * from "./WebGPUTextureMemoryAdapter.js";
 
 export * from "./PortableShaderProgram.js";
 
+export * from "./NonlinearNeuralMaterialCodec.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

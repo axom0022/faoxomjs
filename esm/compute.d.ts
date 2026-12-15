@@ -1444,3 +1444,8 @@ export class PortableShaderProgram {
   constructor(options?: { stage?: "compute" | "vertex" | "fragment"; workgroupSize?: [number, number, number]; entry?: string }); stage: string; resources: any[]; structs: Map<string, any>; entry: any; stats: any;
   addStruct(name: string, fields: Array<{ name: string; type: string }>): this; addResource(name: string, definition: { kind: "uniform" | "storage" | "texture2d" | "storageTexture2d" | "sampler"; type?: string; group?: number; binding: number; access?: string; format?: string }): this; setEntry(definition: { name?: string; parameters?: any[]; returnType?: string; body?: any[] }): this; validate(): true; emit(backend?: "wgsl" | "glsl"): string; report(): any;
 }
+
+export class NonlinearNeuralMaterialCodec {
+  constructor(options?: { features?: number; hidden?: number; latent?: number }); features: number; hidden: number; latent: number; trained: boolean; parameters: Record<string, Float64Array>; stats: any;
+  train(samples: ArrayLike<number>[], options?: { epochs?: number; learningRate?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number; nonlinear: boolean }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
+}
