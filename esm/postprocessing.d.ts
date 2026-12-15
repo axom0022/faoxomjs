@@ -1,4 +1,5 @@
-import { WebGLRenderer, WebGLRenderTarget, Scene, Camera } from "./core.js";
+import { Scene, Camera } from "./core.js";
+import type { WebGLRenderer, WebGLRenderTarget } from "./renderer-compat.js";
 import { Vector2, Vector3, Color } from "./math.js";
 
 export class Pass {

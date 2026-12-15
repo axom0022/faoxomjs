@@ -217,3 +217,5 @@ export * from "./faoxomfontcreatepaths.js";
 export * from "./faoxomfontcreatepath.js";
 
 export * from "./faoxomgpureadbuffer.js";
+
+export * from "./faoxomnodebuiltin.js";

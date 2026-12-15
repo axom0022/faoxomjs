@@ -627,9 +627,15 @@ class WebGLRenderer {
             var zaugm = zauga.instanceMatrix && zauga.instanceMatrix.array ? zauga.instanceMatrix.array : zauga.instanceMatrices;
             if (!zaugk.instanceBuffer || zauga.instanceNeedsUpdate || zauga.instanceMatrix && zauga.instanceMatrix.needsUpdate) {
                 zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugl);
-                zaugc.bufferData(zaugc.ARRAY_BUFFER, zaugm, zaugc.DYNAMIC_DRAW);
+                var zaugma = zauga.instanceUsage === "static" ? zaugc.STATIC_DRAW : zauga.instanceUsage === "stream" ? zaugc.STREAM_DRAW : zaugc.DYNAMIC_DRAW;
+                var zaugmb = zauga.instanceUpdateRange;
+                if (!zaugk.instanceBuffer || !zaugmb || zaugmb.count <= 0 || zaugmb.count >= zaugm.length || !zaugc.bufferSubData) zaugc.bufferData(zaugc.ARRAY_BUFFER, zaugm, zaugma); else {
+                    var zaugmc = Math.max(0, zaugmb.offset | 0), zaugmd = Math.min(zaugm.length, zaugmc + (zaugmb.count | 0));
+                    zaugc.bufferSubData(zaugc.ARRAY_BUFFER, zaugmc * zaugm.BYTES_PER_ELEMENT, zaugm.subarray(zaugmc, zaugmd));
+                }
                 zaugk.instanceBuffer = zaugl;
                 zauga.instanceNeedsUpdate = false;
+                if (zauga.instanceUpdateRange) zauga.instanceUpdateRange.count = 0;
                 if (zauga.instanceMatrix) zauga.instanceMatrix.needsUpdate = false;
             }
             zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugl);
@@ -1499,7 +1505,7 @@ class WebGLRenderer {
         var zaugb = this.gl, zaugc = zauga ? "__faoxomBasicInstanced" : "__faoxomBasic";
         if (this.programCache[zaugc]) return this.programCache[zaugc];
         var zaugd = zauga ? "attribute vec3 position; attribute vec4 instanceMatrix0; attribute vec4 instanceMatrix1; attribute vec4 instanceMatrix2; attribute vec4 instanceMatrix3; uniform mat4 viewMatrix; uniform mat4 projectionMatrix; void main(){ mat4 model=mat4(instanceMatrix0,instanceMatrix1,instanceMatrix2,instanceMatrix3); gl_Position=projectionMatrix*viewMatrix*model*vec4(position,1.0); }" : "attribute vec3 position; uniform mat4 modelMatrix; uniform mat4 viewMatrix; uniform mat4 projectionMatrix; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }";
-        var zauge = "precision mediump float; uniform vec3 color; uniform float opacity; void main(){ gl_FragColor=vec4(color,opacity); }";
+        var zauge = "precision mediump float; uniform vec3 color; uniform float opacity; uniform int outputEncoding; vec3 linearToSRGB(vec3 v){vec3 low=v*12.92;vec3 high=1.055*pow(max(v,vec3(0.0)),vec3(1.0/2.4))-0.055;return mix(low,high,step(vec3(0.0031308),v));} void main(){vec3 encoded=outputEncoding==1?linearToSRGB(color):color;gl_FragColor=vec4(encoded,opacity);}";
         var zaugf = this.compileShader(zaugb.VERTEX_SHADER, zaugd), zaugg = this.compileShader(zaugb.FRAGMENT_SHADER, zauge);
         if (!zaugf || !zaugg) return null;
         var zaugh = zaugb.createProgram();
@@ -1514,7 +1520,8 @@ class WebGLRenderer {
             viewMatrix: zaugb.getUniformLocation(zaugh, "viewMatrix"),
             projectionMatrix: zaugb.getUniformLocation(zaugh, "projectionMatrix"),
             color: zaugb.getUniformLocation(zaugh, "color"),
-            opacity: zaugb.getUniformLocation(zaugh, "opacity")
+            opacity: zaugb.getUniformLocation(zaugh, "opacity"),
+            outputEncoding: zaugb.getUniformLocation(zaugh, "outputEncoding")
         };
         this.programCache[zaugc] = zaugh;
         return zaugh;
@@ -1550,9 +1557,12 @@ class WebGLRenderer {
             var zaugm = zaugl.instanceBuffer || zaugc.createBuffer();
             if (!zaugl.instanceBuffer || zauga.instanceNeedsUpdate) {
                 zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugm);
-                zaugc.bufferData(zaugc.ARRAY_BUFFER, zauga.instanceMatrices, zaugc.DYNAMIC_DRAW || zaugc.STATIC_DRAW);
+                var zaugma = zauga.instanceMatrices, zaugmb = zauga.instanceUpdateRange;
+                var zaugmc = zauga.instanceUsage === "static" ? zaugc.STATIC_DRAW : zauga.instanceUsage === "stream" ? zaugc.STREAM_DRAW : zaugc.DYNAMIC_DRAW;
+                if (!zaugl.instanceBuffer || !zaugmb || zaugmb.count <= 0 || zaugmb.count >= zaugma.length || !zaugc.bufferSubData) zaugc.bufferData(zaugc.ARRAY_BUFFER, zaugma, zaugmc); else zaugc.bufferSubData(zaugc.ARRAY_BUFFER, zaugmb.offset * zaugma.BYTES_PER_ELEMENT, zaugma.subarray(zaugmb.offset, zaugmb.offset + zaugmb.count));
                 zaugl.instanceBuffer = zaugm;
                 zauga.instanceNeedsUpdate = false;
+                if (zaugmb) zaugmb.count = 0;
             }
             if (zaugk.instanceMesh !== zauga) {
                 zaugc.bindBuffer(zaugc.ARRAY_BUFFER, zaugm);
@@ -1623,6 +1633,11 @@ class WebGLRenderer {
             zaugc.uniform1f(zaugj.uniforms.opacity, zaugd.opacity);
             zaugk.color = zaugd.color;
             zaugk.opacity = zaugd.opacity;
+        }
+        var zaugka = this.outputColorSpace === "srgb" ? 1 : 0;
+        if (zaugk.outputEncoding !== zaugka) {
+            zaugc.uniform1i(zaugj.uniforms.outputEncoding, zaugka);
+            zaugk.outputEncoding = zaugka;
         }
         if (!zaugh && zaugj.uniforms.modelMatrix) zaugc.uniformMatrix4fv(zaugj.uniforms.modelMatrix, false, zauga.matrixWorld.elements);
         var zaugx = zauge.index, zaugy = zauge.drawRange || {
@@ -1751,9 +1766,12 @@ class WebGLRenderer {
             var zaugaa = zaugz.instanceBuffer || zaugf.createBuffer();
             if (!zaugz.instanceBuffer || zauga.instanceNeedsUpdate) {
                 zaugf.bindBuffer(zaugf.ARRAY_BUFFER, zaugaa);
-                zaugf.bufferData(zaugf.ARRAY_BUFFER, zauga.instanceMatrices, zaugf.DYNAMIC_DRAW || zaugf.STATIC_DRAW);
+                var zaugaaa = zauga.instanceMatrices, zaugaab = zauga.instanceUpdateRange;
+                var zaugaac = zauga.instanceUsage === "static" ? zaugf.STATIC_DRAW : zauga.instanceUsage === "stream" ? zaugf.STREAM_DRAW : zaugf.DYNAMIC_DRAW;
+                if (!zaugz.instanceBuffer || !zaugaab || zaugaab.count <= 0 || zaugaab.count >= zaugaaa.length || !zaugf.bufferSubData) zaugf.bufferData(zaugf.ARRAY_BUFFER, zaugaaa, zaugaac); else zaugf.bufferSubData(zaugf.ARRAY_BUFFER, zaugaab.offset * zaugaaa.BYTES_PER_ELEMENT, zaugaaa.subarray(zaugaab.offset, zaugaab.offset + zaugaab.count));
                 zaugz.instanceBuffer = zaugaa;
                 zauga.instanceNeedsUpdate = false;
+                if (zaugaab) zaugaab.count = 0;
             }
             zaugf.bindBuffer(zaugf.ARRAY_BUFFER, zaugaa);
             for (var zaugab = 0; zaugab < 4; zaugab++) {
@@ -2351,6 +2369,30 @@ class WebGLRenderer {
     render(zauga, zaugb) {
         if (this.postProcessing && this.postProcessing.enabled && !this._postProcessingLock) return this.postProcessing.render(zauga, zaugb);
         return this.renderScene(zauga, zaugb, this.currentRenderTarget);
+    }
+    renderDirect(zauga, zaugb, zaugc) {
+        if (!this.gl || !zauga || !zaugb) return this;
+        zaugc = zaugc || {};
+        var zaugd = Array.isArray(zauga) ? zauga : [ zauga ], zauge = this.gl;
+        if (zaugc.updateCamera !== false) zaugb.updateMatrixWorld(false);
+        if (zaugc.updateObjects !== false) for (var zaugf = 0; zaugf < zaugd.length; zaugf++) if (zaugd[zaugf] && zaugd[zaugf].updateMatrixWorld) zaugd[zaugf].updateMatrixWorld(false);
+        var zaugg = this.currentRenderTarget, zaugh = zaugg ? zaugg.msaaFramebuffer || zaugg.framebuffer : null;
+        zauge.bindFramebuffer(zauge.FRAMEBUFFER, zaugh);
+        zauge.viewport(0, 0, zaugg ? zaugg.width : this.canvas.width, zaugg ? zaugg.height : this.canvas.height);
+        this.info.render.calls = 0; this.info.render.triangles = 0; this.info.render.frame++;
+        if (zaugc.clear !== false) {
+            zauge.depthMask(true);
+            if (zaugc.clearColor !== false) this.setClearColor(zaugc.clearColor === undefined ? this.clearColor : zaugc.clearColor, zaugc.clearAlpha === undefined ? this.clearAlpha : zaugc.clearAlpha);
+            zauge.clear(zauge.COLOR_BUFFER_BIT | zauge.DEPTH_BUFFER_BIT);
+        }
+        if (zaugc.resetState) this._basicState = null;
+        for (var zaugi = 0; zaugi < zaugd.length; zaugi++) {
+            var zaugj = zaugd[zaugi];
+            if (!zaugj || zaugj.visible === false || !zaugj.geometry || !zaugj.material) continue;
+            this.draw(zaugj, zaugb, zaugc.lights || [], zaugc.fog || null, zaugc.environment || null);
+        }
+        zauge.depthMask(true);
+        return this;
     }
     renderScene(zauga, zaugb, zaugc) {
         zaugc = zaugc === undefined ? this.currentRenderTarget : zaugc;

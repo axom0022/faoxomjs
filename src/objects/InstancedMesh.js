@@ -14,6 +14,8 @@ class InstancedMesh extends Mesh {
         this.instanceMatrix = new InstancedBufferAtt(this.instanceMatrices, 16);
         this.instanceColor = null;
         this.instanceNeedsUpdate = true;
+        this.instanceUsage = "dynamic";
+        this.instanceUpdateRange = { offset: 0, count: this.instanceMatrices.length };
         for (var zarpd = 0; zarpd < this.capacity; zarpd++) (new Matrix4).toArray(this.instanceMatrices, zarpd * 16);
     }
     setMatrixAt(zarpa, zarpb) {
@@ -21,7 +23,43 @@ class InstancedMesh extends Mesh {
         zarpb.toArray(this.instanceMatrices, zarpa * 16);
         this.instanceMatrix.needsUpdate = true;
         this.instanceMatrix.version++;
+        this.markInstanceRangeDirty(zarpa, 1);
+        return this;
+    }
+    markInstanceRangeDirty(zarpa, zarpb) {
+        zarpa = Math.max(0, Math.floor(zarpa || 0));
+        zarpb = Math.max(0, Math.min(this.capacity - zarpa, Math.floor(zarpb === undefined ? 1 : zarpb)));
+        if (!zarpb) return this;
+        var zarpc = zarpa * 16, zarpd = zarpb * 16, zarpe = this.instanceUpdateRange;
+        if (!this.instanceNeedsUpdate || !zarpe || zarpe.count <= 0) this.instanceUpdateRange = { offset: zarpc, count: zarpd }; else {
+            var zarpf = Math.min(zarpe.offset, zarpc), zarpg = Math.max(zarpe.offset + zarpe.count, zarpc + zarpd);
+            zarpe.offset = zarpf;
+            zarpe.count = zarpg - zarpf;
+        }
         this.instanceNeedsUpdate = true;
+        return this;
+    }
+    setMatricesAt(zarpa, zarpb, zarpc) {
+        zarpa = Math.max(0, Math.floor(zarpa || 0));
+        var zarpd = zarpb && zarpb.array ? zarpb.array : zarpb;
+        if (!zarpd || zarpd.length === undefined) return this;
+        var zarpe = Math.min(this.capacity - zarpa, Math.floor(zarpc === undefined ? zarpd.length / 16 : zarpc));
+        if (zarpe <= 0) return this;
+        this.instanceMatrices.set(zarpd.subarray ? zarpd.subarray(0, zarpe * 16) : Array.prototype.slice.call(zarpd, 0, zarpe * 16), zarpa * 16);
+        this.instanceMatrix.needsUpdate = true;
+        this.instanceMatrix.version++;
+        return this.markInstanceRangeDirty(zarpa, zarpe);
+    }
+    setInstanceUsage(zarpa) {
+        if (zarpa !== "static" && zarpa !== "dynamic" && zarpa !== "stream") throw new Error("Instance usage must be static, dynamic, or stream");
+        this.instanceUsage = zarpa;
+        this.instanceNeedsUpdate = true;
+        this.instanceUpdateRange = { offset: 0, count: this.instanceMatrices.length };
+        return this;
+    }
+    clearInstanceUpdateRange() {
+        this.instanceUpdateRange = { offset: 0, count: 0 };
+        this.instanceNeedsUpdate = false;
         return this;
     }
     setColorAt(zarpa, zarpb) {

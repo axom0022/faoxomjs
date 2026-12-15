@@ -1,4 +1,5 @@
-import { Scene, Camera, WebGLRenderer, Object3D } from "./core.js";
+import { Scene, Camera, Object3D } from "./core.js";
+import type { WebGLRenderer } from "./renderer-compat.js";
 
 export interface FaoxomRoot {
   render(element: any): void;

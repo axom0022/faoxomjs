@@ -5,14 +5,23 @@
   "type": "module",
   "main": "./FaoxomJs.js",
   "module": "./esm/index.js",
-  "types": "./FaoxomJs.d.ts",
+  "types": "./esm/index.d.ts",
   "unpkg": "./dist/faoxom.min.js",
   "jsdelivr": "./dist/faoxom.min.js",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/core/namespace.js",
+    "./src/index.js",
+    "./esm/namespace.js"
+  ],
   "exports": {
     ".": {
-      "types": "./FaoxomJs.d.ts",
+      "types": "./esm/index.d.ts",
       "import": "./esm/index.js",
+      "default": "./FaoxomJs.js"
+    },
+    "./namespace": {
+      "types": "./esm/namespace.d.ts",
+      "import": "./esm/namespace.js",
       "default": "./FaoxomJs.js"
     },
     "./math": {

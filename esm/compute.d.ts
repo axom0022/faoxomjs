@@ -1,4 +1,5 @@
-import { WebGPURenderer, Camera, Scene, ParticleFlowMap } from "./core.js";
+import { Camera, Scene, ParticleFlowMap } from "./core.js";
+import type { WebGPURenderer } from "./renderer-compat.js";
 import { BufferGeometry } from "./geometry.js";
 
 export class FrameProfiler {

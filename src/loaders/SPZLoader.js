@@ -1,3 +1,5 @@
+import { faoxomnodebuiltin } from "../core/faoxomnodebuiltin.js";
+
 import { FileLoader } from "./FileLoader.js";
 
 var zamua = 1347635022;
@@ -30,7 +32,7 @@ async function zamuf(zamua, zamub) {
         return new Uint8Array(await new Response(zamug).arrayBuffer());
     }
     if (typeof process !== "undefined" && process.versions && process.versions.node) {
-        var zamuh = await (import("node:zlib"));
+        var zamuh = await faoxomnodebuiltin("zlib");
         return new Uint8Array(zamuh.gunzipSync(zamua));
     }
     throw new Error("SPZ requires DecompressionStream, Node zlib, or an injected gzipDecompress provider");

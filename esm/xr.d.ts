@@ -1,4 +1,5 @@
-import { WebGLRenderer, Object3D, Scene } from "./core.js";
+import { Object3D, Scene } from "./core.js";
+import type { WebGLRenderer } from "./renderer-compat.js";
 import { DirectionalLight, HemisphereLight } from "./lighting.js";
 import { Vector3, Quaternion } from "./math.js";
 

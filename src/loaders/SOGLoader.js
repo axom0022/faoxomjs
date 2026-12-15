@@ -1,3 +1,5 @@
+import { faoxomnodebuiltin } from "../core/faoxomnodebuiltin.js";
+
 import { FileLoader } from "./FileLoader.js";
 
 var zamta = .28209479177387814;
@@ -10,7 +12,7 @@ async function zamtc(zamta) {
         return new Uint8Array(await new Response(zamtb).arrayBuffer());
     }
     if (typeof process !== "undefined" && process.versions && process.versions.node) {
-        var zamtc = await (import("node:zlib"));
+        var zamtc = await faoxomnodebuiltin("zlib");
         return new Uint8Array(zamtc.inflateRawSync(zamta));
     }
     throw new Error("ZIP deflate entries require DecompressionStream or Node zlib");
@@ -69,7 +71,7 @@ async function zamte(zamta) {
         return new Uint8Array(await new Response(zamtb).arrayBuffer());
     }
     if (typeof process !== "undefined" && process.versions && process.versions.node) {
-        var zamtc = await (import("node:zlib"));
+        var zamtc = await faoxomnodebuiltin("zlib");
         return new Uint8Array(zamtc.inflateSync(zamta));
     }
     throw new Error("PNG decoding requires DecompressionStream or Node zlib");

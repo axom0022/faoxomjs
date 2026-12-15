@@ -1,5 +1,18 @@
-import FaoxomJs from "../src/index.js";
+export * from "./math.js";
+export * from "./core.js";
+export * from "./geometry.js";
+export * from "./materials.js";
+export * from "./textures.js";
+export * from "./lighting.js";
+export * from "./physics.js";
+export * from "./loaders.js";
+export * from "./audio.js";
+export * from "./animation.js";
+export * from "./xr.js";
+export * from "./react.js";
+export * from "./controls.js";
+export * from "./runtime.js";
+export * from "./world.js";
 
-export default FaoxomJs;
-
-export * from "../src/index.js";
+export { BufferAttribute } from "./core.js";
+export { MegaGeometry } from "./geometry.js";

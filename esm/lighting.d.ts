@@ -90,7 +90,6 @@ export class CSM {
   dispose(): void;
 }
 
-export class CascadedShadowMap extends CSM {}
 
 export class LightClusterGrid {
   xClusters: number; yClusters: number; zClusters: number; totalClusters: number; maxLightsPerCluster: number; maxLights: number; near: number; far: number;

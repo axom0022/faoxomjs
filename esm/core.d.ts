@@ -1,7 +1,6 @@
 import { Vector2, Vector3, Quaternion, Euler, Matrix4, Box3, Sphere, Ray, Color } from "./math.js";
 import { BufferGeometry } from "./geometry.js";
 import { Material } from "./materials.js";
-import type { AdvancedLightingPipeline } from "./compute.js";
 
 export class BufferAttribute<TArray extends ArrayLike<number> = ArrayLike<number>> {
   array: TArray;
@@ -317,12 +316,19 @@ export class InstancedMesh<TGeometry extends BufferGeometry = BufferGeometry, TM
   count: number;
   instanceMatrix: { array: Float32Array; needsUpdate: boolean };
   instanceColor: { array: Float32Array; needsUpdate: boolean } | null;
+  instanceMatrices: Float32Array;
+  instanceUsage: "static" | "dynamic" | "stream";
+  instanceUpdateRange: { offset: number; count: number };
   isInstancedMesh: boolean;
   constructor(geometry: TGeometry, material: TMaterial, count: number);
-  getMatrixAt(index: number, matrix: Matrix4): void;
-  setMatrixAt(index: number, matrix: Matrix4): void;
+  getMatrixAt(index: number, matrix?: Matrix4): Matrix4;
+  setMatrixAt(index: number, matrix: Matrix4): this;
+  setMatricesAt(startIndex: number, matrices: Float32Array | { array: Float32Array }, count?: number): this;
+  markInstanceRangeDirty(startIndex: number, count?: number): this;
+  setInstanceUsage(usage: "static" | "dynamic" | "stream"): this;
+  clearInstanceUpdateRange(): this;
   getColorAt(index: number, color: Color): void;
-  setColorAt(index: number, color: Color): void;
+  setColorAt(index: number, color: Color): this;
 }
 
 export class SkinnedMesh<TGeometry extends BufferGeometry = BufferGeometry, TMaterial extends Material | Material[] = Material> extends Mesh<TGeometry, TMaterial> {
@@ -383,183 +389,6 @@ export class LineSegments<TGeometry extends BufferGeometry = BufferGeometry, TMa
   override type: string;
   isLineSegments: boolean;
   constructor(geometry?: TGeometry, material?: TMaterial);
-}
-
-export interface WebGLRendererParameters {
-  canvas?: HTMLCanvasElement | OffscreenCanvas;
-  context?: WebGL2RenderingContext | WebGLRenderingContext;
-  alpha?: boolean;
-  antialias?: boolean;
-  depth?: boolean;
-  stencil?: boolean;
-  premultipliedAlpha?: boolean;
-  preserveDrawingBuffer?: boolean;
-  powerPreference?: string;
-  failIfMajorPerformanceCaveat?: boolean;
-}
-
-export const ShaderChunk: Record<string, string>;
-export function resolveShaderIncludes(source: string, chunks?: Record<string, string>): string;
-
-export class IBLShadowProbe {
-  position: Vector3;
-  staticVisibility: Float32Array;
-  dynamicVisibility: Float32Array;
-  visibility: Float32Array;
-  version: number;
-  dirty: boolean;
-}
-export class IBLShadowSystem {
-  readonly directionCount: number;
-  maxDistance: number;
-  bias: number;
-  dynamicUpdateBudget: number;
-  softness: number;
-  temporalBlend: number;
-  probes: IBLShadowProbe[];
-  stats: { rays: number; staticBakes: number; dynamicUpdates: number };
-  constructor(options?: { directionCount?: number; maxDistance?: number; bias?: number; dynamicUpdateBudget?: number; softness?: number; temporalBlend?: number });
-  addProbe(position: Vector3): IBLShadowProbe;
-  removeProbe(probe: IBLShadowProbe): this;
-  setStaticOccluders(objects?: Object3D[]): this;
-  setDynamicOccluders(objects?: Object3D[]): this;
-  bakeStatic(): this;
-  updateDynamic(budget?: number): number;
-  updateDynamicGPU(rayQuery: { trace(origins: Float32Array, directions: Float32Array, count: number, options: { near: number; far: number }): Promise<ArrayLike<number>> }, budget?: number): Promise<number>;
-  samplePosition(position: Vector3, normal: Vector3, options?: { probeCount?: number; strength?: number; minimum?: number }): number;
-  sample(probe: IBLShadowProbe, normal: Vector3, options?: { strength?: number; minimum?: number }): number;
-  applyToMaterial(probe: IBLShadowProbe, normal: Vector3, material: any, options?: { strength?: number; minimum?: number }): any;
-  invalidateStatic(probe?: IBLShadowProbe | null): this;
-  dispose(): this;
-}
-
-export class OutlineRenderer {
-  renderer: any;
-  thresholdAngle: number;
-  includeInvisible: boolean;
-  deformed: boolean;
-  material: Material;
-  scene: Scene;
-  disposed: boolean;
-  stats: { frames: number; objects: number; geometries: number };
-  constructor(renderer: any, options?: { thresholdAngle?: number; includeInvisible?: boolean; deformed?: boolean; material?: Material; color?: number | string | Color; opacity?: number; depthTest?: boolean; linewidth?: number });
-  geometryFor(geometry: BufferGeometry): BufferGeometry | null;
-  collect(objects: Object3D | Object3D[]): Object3D[];
-  render(scene: Scene, camera: Camera, objects?: Object3D | Object3D[]): this;
-  invalidate(geometry: BufferGeometry): this;
-  dispose(): this;
-}
-
-export class WebGLRenderer {
-  domElement: HTMLCanvasElement;
-  autoClear: boolean;
-  autoClearColor: boolean;
-  autoClearDepth: boolean;
-  autoClearStencil: boolean;
-  shadowMap: { enabled: boolean; type: number; autoUpdate: boolean; needsUpdate: boolean };
-  toneMapping: number;
-  toneMappingExposure: number;
-  outputEncoding: number;
-  info: { render: { calls: number; triangles: number; points: number; lines: number; frame: number }; memory: { geometries: number; textures: number } };
-
-  constructor(parameters?: WebGLRendererParameters);
-  getContext(): WebGL2RenderingContext;
-  getContextAttributes(): any;
-  setPixelRatio(value: number): void;
-  getPixelRatio(): number;
-  setSize(width: number, height: number, updateStyle?: boolean): void;
-  getSize(target: Vector2): Vector2;
-  setDrawingBufferSize(width: number, height: number, pixelRatio: number): void;
-  getDrawingBufferSize(target: Vector2): Vector2;
-  setViewport(x: number, y: number, width: number, height: number): void;
-  setScissor(x: number, y: number, width: number, height: number): void;
-  setScissorTest(boolean: boolean): void;
-  getClearColor(target: Color): Color;
-  setClearColor(color: Color | string | number, alpha?: number): void;
-  getClearAlpha(): number;
-  setClearAlpha(alpha: number): void;
-  clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
-  clearColor(): void;
-  clearDepth(): void;
-  clearStencil(): void;
-  render(scene: Scene, camera: Camera): void;
-  setRenderTarget(renderTarget: WebGLRenderTarget | null): void;
-  getRenderTarget(): WebGLRenderTarget | null;
-  readRenderTargetPixels(renderTarget: WebGLRenderTarget, x: number, y: number, width: number, height: number, buffer: any): void;
-  dispose(): void;
-}
-
-export interface AdvancedLightingRendererOptions {
-  quality?: number | "minimum" | "low" | "medium" | "high" | "ultra";
-  adaptiveQuality?: boolean;
-  qualityOptions?: any;
-  prefix?: string;
-  rayQuery?: any;
-  rayBridge?: any;
-  /** Recreates device-bound ray-query resources after GPU-device recovery. */
-  rayQueryFactory?: (renderer: WebGPURenderer) => any;
-  [key: string]: any;
-}
-
-export class WebGPURenderer {
-  device: any;
-  domElement: HTMLCanvasElement;
-  autoClear: boolean;
-  shadowMap: { enabled: boolean; type: number };
-  info: { render: { calls: number; triangles: number; frame: number } };
-
-  constructor(parameters?: { canvas?: HTMLCanvasElement; antialias?: boolean; alpha?: boolean });
-  init(): Promise<void>;
-  setSize(width: number, height: number, updateStyle?: boolean): void;
-  setPixelRatio(value: number): void;
-  render(scene: Scene, camera: Camera): Promise<void> | void;
-  setAnimationLoop(callback: (time: number) => void): void;
-  setMegaMaterials(records: any[]): WebGPURenderer;
-  megaMaterialCount: number;
-  clusteredLighting: any;
-  advancedLighting: any;
-  advancedLightingFrameGraph: any;
-  advancedLightingQuality: any;
-  setAdvancedLighting(options?: AdvancedLightingRendererOptions | AdvancedLightingPipeline | false): WebGPURenderer;
-  renderAdvancedLighting(inputs: any, camera: any, options?: any): any;
-  renderAdvancedLightingFrameGraph(inputs: any, camera: any, options?: any): any;
-  setAdvancedLightingQuality(level: number | "minimum" | "low" | "medium" | "high" | "ultra"): WebGPURenderer;
-  sampleAdvancedLightingPerformance(metrics: any): WebGPURenderer;
-  getAdvancedLightingOutput(): { texture: any; view: any } | null;
-  restoreAdvancedLighting(): WebGPURenderer;
-  disposeAdvancedLighting(preserveForRecovery?: boolean): WebGPURenderer;
-  advancedLightingRecoveryWarning: string | null;
-  dispose(): void;
-}
-
-export interface RenderTargetOptions {
-  wrapS?: number;
-  wrapT?: number;
-  magFilter?: number;
-  minFilter?: number;
-  format?: number | string;
-  type?: number | string;
-  anisotropy?: number;
-  depthBuffer?: boolean;
-  stencilBuffer?: boolean;
-  depthTexture?: any;
-  samples?: number;
-}
-
-export class WebGLRenderTarget extends EventDispatcher {
-  width: number;
-  height: number;
-  texture: any;
-  depthBuffer: boolean;
-  stencilBuffer: boolean;
-  depthTexture: any;
-  samples: number;
-  isWebGLRenderTarget: boolean;
-  constructor(width: number, height: number, options?: RenderTargetOptions);
-  setSize(width: number, height: number): void;
-  clone(): WebGLRenderTarget;
-  copy(source: WebGLRenderTarget): this;
-  dispose(): void;
 }
 
 export interface Intersection {
@@ -691,3 +520,5 @@ export class OffscreenEngine {
   report(): any;
   terminate(): this;
 }
+
+export function faoxomnodebuiltin(name: string): Promise<Record<string, unknown>>;

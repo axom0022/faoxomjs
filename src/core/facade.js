@@ -792,8 +792,4 @@ FaoxomJs.prototype.createStatsPanel = function(zadma) {
     return new StatsPanel(zadma);
 };
 
-if (typeof module !== "undefined" && module.exports) {
-    module.exports = FaoxomJs;
-}
-
 export { FaoxomJs, faoxommodelmodule };
