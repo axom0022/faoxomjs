@@ -418,3 +418,13 @@ export class WebGPUMultiphysicsCoupler {
   encode(encoder: any, systems: { mpm?: WebGPUMaterialPointMethod; flip?: WebGPUFLIPFluidSimulation2D; fem: WebGPUTetrahedralFEM }): this; bindings(): { impulses: any; capacity: number; stride: number }; report(): any; dispose(): this;
 }
 export const multiphysicsCouplingWGSL: string;
+
+export class RealitySubsystemAdapterSet {
+  constructor(options?: { defaults?: boolean; levels?: Record<string, number>; render?: any; physics?: any; network?: any; simulation?: any }); adapters: Map<string, any>; levels: Record<string, number>; stats: any;
+  register(name: string, adapter: any): this; install(kernel: RealityKernel, levels?: Record<string, number>): this; project(entity: any, subsystem: string): any; synchronize(kernel: RealityKernel, subsystem: string, sink: Function, context?: any): any[]; validate(payload: any, truth: any, context?: any): boolean; report(): any;
+}
+export function installRealitySubsystemAdapters(kernel: RealityKernel, options?: any): RealitySubsystemAdapterSet;
+export function createRealityRenderAdapter(options?: any): any;
+export function createRealityPhysicsAdapter(options?: any): any;
+export function createRealityNetworkAdapter(options?: any): any;
+export function createRealitySimulationAdapter(options?: any): any;
