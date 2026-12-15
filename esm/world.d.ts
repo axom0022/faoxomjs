@@ -406,3 +406,9 @@ export class WebGPUFLIPFluidSimulation2D {
   upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; u: any; v: any; pressure: any; fluid: any; particleCount: number; particleStride: number }; report(): any; dispose(): this;
 }
 export const webgpuFLIPWGSL: string;
+
+export class WebGPUTetrahedralFEM {
+  constructor(deviceOrRenderer: any, model: TetrahedralFEMFracture, options?: { nodeCapacity?: number; tetCapacity?: number; fractureCapacity?: number; fixedScale?: number }); device: any; model: TetrahedralFEMFracture; nodeCapacity: number; tetCapacity: number; fractureCapacity: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { nodes: any; tetrahedra: any; forces: any; fractures: any; nodeCount: number; tetrahedronCount: number; nodeStride: number; tetrahedronStride: number }; report(): any; dispose(): this;
+}
+export const webgpuFEMWGSL: string;

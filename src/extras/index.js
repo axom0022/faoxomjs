@@ -265,6 +265,7 @@ export * from "./MaterialPointMethod.js";
 export * from "./WebGPUMaterialPointMethod.js";
 export * from "./WebGPUGeometryCRDTAdapter.js";
 export * from "./WebGPUFLIPFluidSimulation.js";
+export * from "./WebGPUTetrahedralFEM.js";
 
 export * from "./SemanticSceneCompiler.js";
 
