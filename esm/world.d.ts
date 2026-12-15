@@ -394,3 +394,9 @@ export class WebGPUMaterialPointMethod {
   upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; grid: any; particleCount: number; particleStride: number; gridStride: number }; report(): any; dispose(): this;
 }
 export const webgpuMPMWGSL: string;
+
+export class WebGPUGeometryCRDTAdapter {
+  constructor(deviceOrRenderer: any, graph: GeometryCRDT, options?: { fixedScale?: number }); graph: GeometryCRDT; vertexCount: number; indexCount: number; triangleCount: number; buffers: any; stats: any;
+  rebuild(): this; update(): this; encodeNormals(encoder: any): this; bindings(): { positions: any; normals: any; indices: any; materials: any; indirect: any; vertexCount: number; indexCount: number; positionStride: number; normalStride: number; indexFormat: string }; report(): any; dispose(): this;
+}
+export const geometryCRDTNormalsWGSL: string;
