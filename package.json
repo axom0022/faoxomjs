@@ -140,6 +140,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck",
+    "validate:v9": "node scripts/validate-v9.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
     "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead"
   },

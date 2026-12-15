@@ -326,3 +326,114 @@ export function timingSafeEqual(a: string, b: string): boolean;
 export class IsolatedModInstance { constructor(endpoint: any, manifest: any, options?: { capabilities?: Record<string, (...args: any[]) => any>; maxMessages?: number; maxPacketBytes?: number; timeout?: number }); readonly id: string; readonly state: string; activate(): Promise<any>; call(method: string, args?: any[]): Promise<any>; receive(input: any): Promise<boolean>; onEvent(listener: (type: string, payload: any, instance: IsolatedModInstance) => void): () => boolean; report(): any; dispose(): Promise<void>; terminate(reason?: string): void; }
 export class WorkerModSandbox { constructor(options?: { WorkerClass?: any; workerOptions?: any; capabilities?: Record<string, (...args: any[]) => any>; maxMods?: number; maxMessages?: number; maxPacketBytes?: number; timeout?: number }); load(manifest: any, url: string | URL, options?: any): Promise<{ instance: IsolatedModInstance; result: any }>; get(id: string): IsolatedModInstance | null; unload(id: string): Promise<boolean>; report(): any; dispose(): Promise<void>; }
 export class SandboxedIframeModSandbox { constructor(options?: { document?: Document; capabilities?: Record<string, (...args: any[]) => any>; timeout?: number; maxMessages?: number; maxPacketBytes?: number }); load(manifest: any, url: string | URL, options?: any): Promise<{ instance: IsolatedModInstance; result: any; iframe: HTMLIFrameElement }>; unload(id: string): Promise<boolean>; report(): any; dispose(): Promise<void>; }
+
+export class UncertainValue<T = any> { constructor(mean: T, variance?: T | number, metadata?: any); mean: T; variance: T | number; metadata: any; fuse(other: UncertainValue<T> | T): UncertainValue<T>; confidence(sigma?: number): { minimum: T; maximum: T }; toJSON(): any; }
+export class RealityTransaction { readonly actor: string; command(type: string, payload?: any): RealityTransaction; create(id: string, state?: any, options?: any): RealityTransaction; remove(id: string): RealityTransaction; set(id: string, path: string | string[], value: any): RealityTransaction; delete(id: string, path: string | string[]): RealityTransaction; event(type: string, data?: any, parents?: string[]): RealityTransaction; level(id: string, level: number, context?: any): RealityTransaction; commit(): any; rollback(): false; }
+export class RealityKernel { constructor(options?: { id?: string; seed?: number; tick?: number }); readonly entities: Map<string, any>; readonly events: any[]; transaction(actor?: string, options?: any): RealityTransaction; create(id: string, state?: any, options?: any): any; entity(id: string): any; registerConstraint(name: string, evaluate: (entities: Map<string, any>, context: any) => true | string | void, options?: any): RealityKernel; registerConservation(name: string, measure: (entities: Map<string, any>, kernel: RealityKernel) => number, options?: { tolerance?: number; allow?: (delta: number, transaction: RealityTransaction, entities: Map<string, any>, kernel: RealityKernel) => boolean }): RealityKernel; registerRepresentation(level: number, adapter?: any): RealityKernel; observer(id: string, options?: any): RealityKernel; view(id: string, context?: any): any; observe(entityId: string, path: string | string[], evidence: UncertainValue | any): UncertainValue; advance(steps?: number): RealityKernel; stateHash(): string; snapshot(): any; restore(snapshot: any): RealityKernel; checkpoint(name?: string): any; fork(id?: string): RealityKernel; merge(branch: RealityKernel, options?: any): RealityKernel; counterfactual(variants: any[], simulate: (branch: RealityKernel, variant: any, index: number) => any, score?: (branch: RealityKernel, output: any, variant: any, index: number) => number | Promise<number>): Promise<any[]>; compress(checkpoint?: string | null): any; report(): any; }
+export function realityHash(value: any): string;
+
+export class ProofCarryingAsset { readonly record: any; verify(options: { graph: ContentAddressedAssetGraph; verifySignature?: (proofHash: string, signature: any, record: any) => boolean | Promise<boolean> }): Promise<{ valid: boolean; violations: string[]; contentHash: string; proofHash: string }>; data(): Uint8Array; manifest(): any; }
+export class ContentAddressedAssetGraph { constructor(options?: { crypto?: Crypto; maxBytes?: number }); readonly assets: Map<string, ProofCarryingAsset>; readonly names: Map<string, string>; readonly transforms: Map<string, any>; readonly claims: Map<string, Function>; readonly stats: any; bytes: number; maxBytes: number; digest(value: any): Promise<string>; registerTransform(name: string, definition: { version?: string | number; run: (inputs: Uint8Array[], context: any) => any; validate?: (data: Uint8Array, context: any) => boolean | Promise<boolean>; maxOutputBytes?: number; contentType?: string }): this; registerClaim(name: string, verify: (asset: ProofCarryingAsset, claim: any, options: any) => boolean | Promise<boolean>): this; source(name: string, value: any, options?: any): Promise<ProofCarryingAsset>; resolve(reference: string | ProofCarryingAsset): ProofCarryingAsset; build(name: string, transform: string, dependencies: Array<string | ProofCarryingAsset>, options?: any): Promise<ProofCarryingAsset>; verify(reference: string | ProofCarryingAsset, options?: any): Promise<any>; provenance(reference: string | ProofCarryingAsset): { root: string; nodes: any[] }; evict(reference: string | ProofCarryingAsset): boolean; manifest(): any; report(): any; }
+
+export class GeometryCRDT {
+  constructor(options?: { actor?: string; clock?: number }); actor: string; clock: number; vertices: Map<string, any>; faces: Map<string, any>; operations: Map<string, any>; stats: any;
+  setVertex(id: string, position: ArrayLike<number>, attributes?: any): any; deleteVertex(id: string, options?: { cascade?: boolean }): any[];
+  setFace(id: string, vertices: string[], material?: any, attributes?: any): any; deleteFace(id: string): any;
+  splitEdge(a: string, b: string, newId: string, position?: number[]): any[]; extrudeFace(faceId: string, distance: number, newPrefix?: string): any[];
+  vertex(id: string): any; face(id: string): any; liveVertices(): any[]; liveFaces(): any[];
+  apply(operation: any, local?: boolean): boolean; merge(other: GeometryCRDT | any[]): this; validate(): { valid: boolean; errors: string[]; vertices: number; faces: number };
+  compact(watermark: { counter: number; actor: string }): this; snapshot(): any; restore(snapshot: any): this; report(): any;
+}
+
+export class MaterialPointMethod3D {
+  constructor(options?: { cellSize?: number; gravity?: number[]; young?: number; poisson?: number; bounds?: [number[], number[]]; boundary?: number });
+  cellSize: number; inverseCellSize: number; gravity: number[]; young: number; poisson: number; mu: number; lambda: number; bounds: [number[], number[]]; particles: any[]; grid: Map<string, any>; stats: any;
+  addParticle(options?: { position?: number[]; velocity?: number[]; mass?: number; volume?: number; deformation?: number[]; affine?: number[]; material?: number }): any;
+  step(dt: number, substeps?: number): this; substep(dt: number): void; totalMomentum(): number[]; packParticles(): Float32Array; report(): any;
+}
+
+export class SemanticSceneGraph {
+  types: Map<string, any>; nodes: Map<string, any>; edges: Map<string, any>; version: number; stats: any;
+  defineType(name: string, schema?: any): this; schema(type: string): any; create(id: string, type: string, properties?: any): any; set(id: string, name: string, value: any): any; position(id: string, value: number[]): any; relate(from: string, predicate: string, to: string, properties?: any): any; remove(id: string): boolean; query(options?: { type?: string; where?: any; near?: { position: number[]; radius: number } }): any[]; snapshot(): any; restore(snapshot: any): this;
+}
+export class ConstrainedSceneCompiler { constructor(graph: SemanticSceneGraph, options?: { maximumCommands?: number }); graph: SemanticSceneGraph; stats: any; compile(text: string, options?: { atomic?: boolean }): { ok: boolean; outputs: any[]; diagnostics: Array<{ line: number; source: string; message: string }>; version: number; hash: string }; }
+
+export class FLIPFluidSimulation2D {
+  constructor(options?: { width?: number; height?: number; cellSize?: number; density?: number; gravity?: number[]; flipRatio?: number; pressureIterations?: number });
+  width: number; height: number; cellSize: number; density: number; gravity: number[]; flipRatio: number; pressureIterations: number; particles: any[]; u: Float64Array; v: Float64Array; pressure: Float64Array; divergence: Float64Array; fluid: Uint8Array; solid: Uint8Array; stats: any;
+  setSolid(x: number, y: number, value?: boolean): this; addParticle(position: number[], velocity?: number[]): any; particlesToGrid(): void; enforceBoundaries(): void; project(dt: number): void; divergenceNorm(): number; gridToParticles(dt: number): void; step(dt: number, substeps?: number): this; report(): any;
+}
+
+export class AutonomousCertification {
+  constructor(options?: { name?: string }); name: string; checks: Map<string, any>; runs: any[]; stats: any;
+  register(name: string, check: (context: any) => any, options?: { category?: string; severity?: "error" | "warning"; evidence?: string }): this;
+  run(context?: any, options?: { checks?: string[] }): Promise<any>; verify(report: any): { valid: boolean; passed: boolean; softwareOnly: boolean }; capture(value: any, metadata?: any): any; compareCaptures(a: any, b: any): any;
+  fuzz(options: { seed?: number; iterations?: number; generate: Function; execute: Function; invariant: Function; shrink?: Function }): Promise<any>; bisect<T>(versions: T[], isBad: (version: T) => boolean | Promise<boolean>): Promise<{ firstBad: T; index: number; previous: T | null } | null>; auditScene(scene: any): any; report(): any;
+}
+
+export class AgentSensor { constructor(name: string, options: { sample: Function; interval?: number; range?: number }); name: string; interval: number; range: number; sense(agent: HierarchicalAgent, world: any, time: number): any; }
+export class HierarchicalAgent {
+  constructor(id: string, options?: { state?: any; maximumDepth?: number }); id: string; state: any; beliefs: Map<string, any>; sensors: AgentSensor[]; actions: Map<string, any>; methods: Map<string, any>; plan: any[]; goal: any; status: string; stats: any;
+  addSensor(sensor: AgentSensor | string, options?: any): this; addAction(name: string, definition: { preconditions?: any; effects?: any; cost?: number | Function; run: Function }): this; addMethod(task: string, definition: { condition?: any; subtasks: any[] | Function; cost?: number }): this; observe(world: any, time: number): this; makePlan(goal: string | any): any; tick(world: any, time: number, dt: number): Promise<string>; snapshot(): any;
+}
+export class HierarchicalAgentRuntime { constructor(options?: { fixedDelta?: number; maximumActions?: number }); agents: Map<string, HierarchicalAgent>; time: number; stats: any; add(agent: HierarchicalAgent): this; tick(world: any, dt?: number): Promise<this>; report(): any; }
+
+export class PredictiveStateChannel {
+  constructor(options: { simulate: (state: any, input: any, tick: number) => any; initialState?: any; tick?: number; maximumHistory?: number; genesisProof?: string }); state: any; tick: number; inputs: any[]; snapshots: Map<number, any>; proofs: Map<number, string>; headProof: string; remote: any[]; stats: any;
+  input(command: any): any; authoritative(update: { tick: number; state: any; stateHash?: string; proof?: string }): any; packet(baseTick?: number, targetTick?: number): any; receive(packet: any, baseState?: any): any; sampleRemote(tick: number): any; report(): any;
+}
+
+export class ReducedFEMModel { constructor(restPositions: number[][], modes: ArrayLike<number>[]); q: Float64Array; velocity: Float64Array; projectForces(forces: ArrayLike<number>): Float64Array; step(forces: ArrayLike<number>, dt: number, damping?: number): Float64Array; positions(): Float64Array; }
+export class TetrahedralFEMFracture {
+  constructor(options?: { young?: number; poisson?: number; damping?: number; fractureThreshold?: number; gravity?: number[] }); nodes: any[]; tets: any[]; constraints: Set<number>; fractures: any[]; stats: any;
+  addNode(position: number[], mass?: number): number; constrain(index: number, value?: boolean): this; addTetrahedron(indices: number[]): number; forces(): void; step(dt: number, substeps?: number): this; totalEnergy(): { kinetic: number; elastic: number; total: number }; report(): any;
+}
+
+export class WebGPUMaterialPointMethod {
+  constructor(deviceOrRenderer: any, model: MaterialPointMethod3D, options?: { particleCapacity?: number; gridCapacity?: number; maxProbe?: number; fixedScale?: number }); device: any; model: MaterialPointMethod3D; particleCapacity: number; gridCapacity: number; maxProbe: number; fixedScale: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; grid: any; particleCount: number; particleStride: number; gridStride: number }; report(): any; dispose(): this;
+}
+export const webgpuMPMWGSL: string;
+
+export class WebGPUGeometryCRDTAdapter {
+  constructor(deviceOrRenderer: any, graph: GeometryCRDT, options?: { fixedScale?: number }); graph: GeometryCRDT; vertexCount: number; indexCount: number; triangleCount: number; buffers: any; stats: any;
+  rebuild(): this; update(): this; encodeNormals(encoder: any): this; bindings(): { positions: any; normals: any; indices: any; materials: any; indirect: any; vertexCount: number; indexCount: number; positionStride: number; normalStride: number; indexFormat: string }; report(): any; dispose(): this;
+}
+export const geometryCRDTNormalsWGSL: string;
+
+export class WebGPUFLIPFluidSimulation2D {
+  constructor(deviceOrRenderer: any, model: FLIPFluidSimulation2D, options?: { capacity?: number; fixedScale?: number }); device: any; model: FLIPFluidSimulation2D; capacity: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { particles: any; u: any; v: any; pressure: any; fluid: any; particleCount: number; particleStride: number }; report(): any; dispose(): this;
+}
+export const webgpuFLIPWGSL: string;
+
+export class WebGPUTetrahedralFEM {
+  constructor(deviceOrRenderer: any, model: TetrahedralFEMFracture, options?: { nodeCapacity?: number; tetCapacity?: number; fractureCapacity?: number; fixedScale?: number }); device: any; model: TetrahedralFEMFracture; nodeCapacity: number; tetCapacity: number; fractureCapacity: number; buffers: any; stats: any;
+  upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { nodes: any; tetrahedra: any; forces: any; fractures: any; nodeCount: number; tetrahedronCount: number; nodeStride: number; tetrahedronStride: number }; report(): any; dispose(): this;
+}
+export const webgpuFEMWGSL: string;
+
+export class WebGPUMultiphysicsCoupler {
+  constructor(deviceOrRenderer: any, options?: { radius?: number; strength?: number; fluidPlane?: number; fixedScale?: number; maxNodes?: number }); radius: number; strength: number; fluidPlane: number; maxNodes: number; buffers: any; stats: any;
+  encode(encoder: any, systems: { mpm?: WebGPUMaterialPointMethod; flip?: WebGPUFLIPFluidSimulation2D; fem: WebGPUTetrahedralFEM }): this; bindings(): { impulses: any; capacity: number; stride: number }; report(): any; dispose(): this;
+}
+export const multiphysicsCouplingWGSL: string;
+
+export class RealitySubsystemAdapterSet {
+  constructor(options?: { defaults?: boolean; levels?: Record<string, number>; render?: any; physics?: any; network?: any; simulation?: any }); adapters: Map<string, any>; levels: Record<string, number>; stats: any;
+  register(name: string, adapter: any): this; install(kernel: RealityKernel, levels?: Record<string, number>): this; project(entity: any, subsystem: string): any; synchronize(kernel: RealityKernel, subsystem: string, sink: Function, context?: any): any[]; validate(payload: any, truth: any, context?: any): boolean; report(): any;
+}
+export function installRealitySubsystemAdapters(kernel: RealityKernel, options?: any): RealitySubsystemAdapterSet;
+export function createRealityRenderAdapter(options?: any): any;
+export function createRealityPhysicsAdapter(options?: any): any;
+export function createRealityNetworkAdapter(options?: any): any;
+export function createRealitySimulationAdapter(options?: any): any;
+
+export class SemanticLanguageProposalAdapter {
+  constructor(compiler: ConstrainedSceneCompiler, provider: Function, options?: { maximumCommands?: number; maximumInputLength?: number; allowedCommands?: string[] }); compiler: ConstrainedSceneCompiler; provider: Function; stats: any;
+  propose(text: string, context?: any, options?: { dryRun?: boolean }): Promise<any>; report(): any;
+}
+export class BoundedAgentPolicyAdapter {
+  constructor(provider: Function, options?: { timeout?: number; maximumCandidates?: number; minimumConfidence?: number }); provider: Function; timeout: number; maximumCandidates: number; minimumConfidence: number; stats: any;
+  select(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<any>; chooseGoal(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<{ selected: any; plan: any }>; report(): any;
+}

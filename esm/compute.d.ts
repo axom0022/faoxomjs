@@ -1119,3 +1119,333 @@ export class VirtualGeometryPathTracingAdapter {
   report(): any;
   dispose(): void;
 }
+
+export class ReSTIRReservoir {
+  sample: any; weightSum: number; selectedTarget: number; sampleCount: number; age: number; source: string;
+  clear(): this;
+  update(sample: any, target: number, proposalPdf: number, random: number, multiplicity?: number, source?: string): boolean;
+  updateWeighted(sample: any, target: number, weight: number, random: number, multiplicity?: number, source?: string): boolean;
+  merge(source: ReSTIRReservoir, targetAtDestination: number, random: number, options?: { jacobian?: number; maxJacobian?: number; maxSampleCount?: number; source?: string }): boolean;
+  normalization(): number;
+  estimate(contribution: number | ArrayLike<number> | ((sample: any) => number | ArrayLike<number>), visibility?: number): number | number[];
+  clone(): ReSTIRReservoir;
+}
+export class ReSTIRReservoirSampler {
+  constructor(options?: { width?: number; height?: number; candidates?: number; spatialRounds?: number; spatialNeighbors?: number; maxTemporalAge?: number; maxHistorySamples?: number; maxSpatialSamples?: number; seed?: number });
+  width: number; height: number; candidates: number; spatialRounds: number; spatialNeighbors: number; maxTemporalAge: number; frameIndex: number; stats: any;
+  resize(width: number, height: number): this;
+  run(surfaces: any[], callbacks: { sample(surface: any, randomA: number, randomB: number, pixel: number, candidate: number): { sample: any; proposalPdf: number; multiplicity?: number } | null; target(sample: any, surface: any, pixel: number): number; contribution?(sample: any, surface: any, pixel: number): number | ArrayLike<number>; reproject?(pixel: number, surface: any, width: number, height: number): number | null; temporalValid?(current: any, history: any, pixel: number, historyPixel: number): boolean; temporalJacobian?(current: any, history: any, sample: any): number; neighbors?(pixel: number, round: number, width: number, height: number): number[]; spatialValid?(current: any, neighbor: any, pixel: number, neighborPixel: number): boolean; spatialJacobian?(current: any, neighbor: any, sample: any): number; visibility?(sample: any, surface: any, pixel: number): boolean }): { reservoirs: ReSTIRReservoir[]; estimates: Array<number | number[]>; frameIndex: number };
+  reset(): this;
+  report(): any;
+}
+export const restirDirectLightingWGSL: string;
+
+export class LightAliasTable {
+  constructor(weights?: number[]);
+  count: number; total: number; probability: Float32Array; alias: Uint32Array; pdf: Float64Array;
+  build(weights: number[]): this;
+  sample(randomColumn: number, randomThreshold: number): { index: number; pdf: number } | null;
+  pack(): { probability: Float32Array; alias: Uint32Array; pdf: Float32Array };
+}
+export class EmissiveTriangleSampler {
+  constructor(triangles?: any[], materials?: any[]);
+  triangles: any[]; alias: LightAliasTable;
+  set(triangles: any[], materials?: any[]): this;
+  sample(randomLight: number, randomA: number, randomB: number): { triangle: number; position: number[]; barycentric: number[]; normal: number[]; emission: number[]; areaPdf: number; selectionPdf: number } | null;
+  pack(): { records: Float32Array; indices: Uint32Array; probability: Float32Array; alias: Uint32Array; pdf: Float32Array };
+}
+export class GPULightTree {
+  constructor(lights?: any[], options?: { leafSize?: number; minimumDistance?: number });
+  leafSize: number; minimumDistance: number; nodes: any[]; order: number[]; records: any[]; stats: any;
+  build(lights?: any[]): this;
+  bound(node: any, point: number[]): number;
+  sample(point: number[] | any, randomValues?: number[] | (() => number)): { index: number; light: any; pdf: number; bound: number } | null;
+  refit(lights: any[]): this;
+  pack(): { nodes: ArrayBuffer; order: Uint32Array };
+  report(): any;
+}
+
+export class WavefrontPathStore {
+  constructor(capacity: number);
+  capacity: number; origin: Float64Array; direction: Float64Array; throughput: Float64Array; radiance: Float64Array; wavelength: Float64Array; pixel: Uint32Array; depth: Uint16Array; randomState: Uint32Array; flags: Uint8Array;
+  set(index: number, state: any): this; get(index: number, target?: any): any; update(index: number, state: any): this; pack(): ArrayBuffer;
+}
+export class WavefrontQueue {
+  constructor(capacity: number);
+  capacity: number; indices: Uint32Array; count: number; overflow: number;
+  push(index: number): boolean; clear(): this; values(): Uint32Array; pack(): ArrayBuffer;
+}
+export class WavefrontPathScheduler {
+  constructor(options?: { width?: number; height?: number; samplesPerPixel?: number; maxDepth?: number; rouletteDepth?: number; seed?: number });
+  width: number; height: number; samplesPerPixel: number; maxDepth: number; rouletteDepth: number; capacity: number; store: WavefrontPathStore; queues: Record<string, WavefrontQueue>; accumulation: Float64Array; stats: any;
+  resize(width: number, height: number, samplesPerPixel?: number): this;
+  run(callbacks: { generate(pixel: number, sample: number, random: any, width: number, height: number): any; intersect(state: any, index: number, depth: number): any; shade(state: any, hit: any, random: any, index: number, depth: number): any; miss?(state: any, index: number, depth: number): ArrayLike<number>; visibility?(state: any, shadow: any, index: number, depth: number): boolean }, options?: { reset?: boolean }): { pixels: Float32Array; width: number; height: number; stats: any };
+  gpuBuffers(): { paths: ArrayBuffer; active: ArrayBuffer; next: ArrayBuffer; shadow: ArrayBuffer; capacity: number; pathStride: number; queueHeaderBytes: number };
+  report(): any;
+}
+export const wavefrontQueueWGSL: string;
+
+export class DirectionalGuidingDistribution {
+  constructor(options?: { zBins?: number; phiBins?: number; prior?: number });
+  zBins: number; phiBins: number; binCount: number; solidAngle: number; prior: number; training: Float64Array; weights: Float64Array; samples: number; weight: number; alias: LightAliasTable; commits: number;
+  index(direction: ArrayLike<number> | any): number;
+  record(direction: ArrayLike<number> | any, contribution: number | ArrayLike<number>, samplingPdf?: number): boolean;
+  commit(options?: { decay?: number }): this;
+  sample(randomBin: number, randomAlias: number, randomA: number, randomB: number): { direction: number[]; pdf: number; bin: number } | null;
+  pdf(direction: ArrayLike<number> | any): number;
+  entropy(): number; report(): any;
+}
+export class PathGuidingField {
+  constructor(options?: { cellSize?: number; zBins?: number; phiBins?: number; prior?: number; minimumSamples?: number; guidedFraction?: number; maximumCells?: number });
+  cellSize: number; minimumSamples: number; guidedFraction: number; maximumCells: number; cells: Map<string, any>; stats: any;
+  key(position: ArrayLike<number> | any): string;
+  record(position: ArrayLike<number> | any, direction: ArrayLike<number> | any, contribution: number | ArrayLike<number>, samplingPdf?: number): boolean;
+  commit(options?: { decay?: number }): this;
+  pdf(position: ArrayLike<number> | any, direction: ArrayLike<number> | any, bsdfPdf?: number): number;
+  sample(position: ArrayLike<number> | any, randoms: number[] | (() => number), bsdfSample: Function, bsdfPdf: number | ((direction: number[]) => number)): any;
+  report(): any;
+}
+
+export class HenyeyGreensteinPhase { constructor(anisotropy?: number); anisotropy: number; evaluate(cosine: number): number; sample(outgoing: ArrayLike<number> | any, randomA: number, randomB: number): { direction: number[]; pdf: number; cosine: number }; }
+export class DensityGridVolume {
+  constructor(options?: { minimum?: ArrayLike<number>; maximum?: ArrayLike<number>; dimensions?: number[]; density?: ArrayLike<number>; uniformDensity?: number; sigmaA?: number; sigmaS?: number; emission?: ArrayLike<number>; phase?: HenyeyGreensteinPhase; anisotropy?: number; majorant?: number });
+  minimum: number[]; maximum: number[]; dimensions: number[]; density: Float32Array; sigmaA: number; sigmaS: number; sigmaT: number; emission: number[]; phase: HenyeyGreensteinPhase; maximumDensity: number; majorant: number;
+  sampleDensity(position: ArrayLike<number>): number; extinction(position: ArrayLike<number>): number; scattering(position: ArrayLike<number>): number; absorption(position: ArrayLike<number>): number; albedo(position: ArrayLike<number>): number;
+}
+export class ParticipatingMediaIntegrator {
+  constructor(options?: { maximumSteps?: number }); maximumSteps: number; stats: any;
+  transmittance(volume: DensityGridVolume, ray: { origin: number[]; direction: number[] }, distance: number, random?: () => number): number;
+  sample(volume: DensityGridVolume, ray: { origin: number[]; direction: number[] }, maximumDistance: number, random?: () => number): any;
+  report(): any;
+}
+export const participatingMediaWGSL: string;
+
+export class VCMPathVertex { constructor(options?: any); position: number[]; normal: number[]; incoming: number[]; throughput: number[]; forwardPdf: number; reversePdf: number; pathPdf: number; depth: number; delta: boolean; medium: any; data: any; }
+export class VCMVertexMap { constructor(radius?: number); radius: number; cells: Map<string, VCMPathVertex[]>; vertices: VCMPathVertex[]; clear(radius?: number): this; insert(vertex: VCMPathVertex | any): VCMPathVertex; query(position: ArrayLike<number>, radius?: number): Array<{ vertex: VCMPathVertex; distanceSquared: number }>; }
+export class BidirectionalVCMIntegrator {
+  constructor(options?: { radius?: number; alpha?: number; misPower?: number }); radius: number; initialRadius: number; alpha: number; misPower: number; iteration: number; lightPaths: number; map: VCMVertexMap; stats: any;
+  progressiveRadius(iteration?: number): number; buildLightCache(pathCount: number, generateLightPath: Function, random?: () => number): this;
+  connect(cameraVertex: VCMPathVertex, lightVertex: VCMPathVertex, evaluate: Function, visible?: Function): number[]; merge(cameraVertex: VCMPathVertex, evaluate: Function): number[];
+  render(options: { pixels: number; lightPaths?: number; random?: () => number; generateLightPath: Function; generateCameraPath: Function; evaluate: Function; visible?: Function; connectionCandidates?: Function; connections?: boolean; merging?: boolean }): { pixels: Float32Array; radius: number; iteration: number };
+  report(): any;
+}
+export function vcmBalanceWeight(strategyPdf: number, alternatives?: number[], power?: number): number;
+
+export class NeuralRadianceCache {
+  constructor(options?: { frequencies?: number; hidden?: number; replayCapacity?: number; learningRate?: number; beta1?: number; beta2?: number; epsilon?: number });
+  frequencies: number; hidden: number; inputSize: number; replayCapacity: number; learningRate: number; layers: any[]; replay: any[]; seen: number; step: number; stats: any;
+  encode(sample: { position: ArrayLike<number>; direction: ArrayLike<number>; normal: ArrayLike<number>; roughness?: number }): Float32Array;
+  query(sample: any): Float32Array; record(sample: any, target: ArrayLike<number>, weight?: number, random?: () => number): this; trainBatch(count?: number, random?: () => number): number;
+  pack(): Float32Array; snapshot(): any; restore(snapshot: any): this; report(): any;
+}
+export function neuralRadianceCacheWGSL(inputSize: number, hidden: number): string;
+
+export class PortableShaderIR {
+  functions: Map<string, any>; stats: any;
+  addFunction(name: string, definition: { parameters?: Array<{ name: string; type: string }>; returnType?: string; instructions?: any[]; return?: any }): any;
+  validate(fn: any): boolean; optimize(name: string): any; emit(name: string, backend?: "wgsl" | "glsl"): string; report(): any;
+}
+
+export class GPUMemoryVirtualizer {
+  constructor(adapter: { allocate(size: number, usage: number, label: string): any; free(handle: any): any; upload?(handle: any, offset: number, data: Uint8Array): any; download?(handle: any, offset: number, size: number): any }, options?: { pageSize?: number; budget?: number; keepShadow?: boolean });
+  pageSize: number; budget: number; allocations: Map<string, any>; residentBytes: number; deviceGeneration: number; lost: boolean; stats: any;
+  create(size: number, options?: { id?: string; usage?: number; label?: string; priority?: number; pinned?: boolean; data?: ArrayBufferView }): string; write(id: string, offset: number, data: ArrayBufferView): this; read(id: string, offset?: number, size?: number): Uint8Array;
+  ensureResident(id: string): Promise<any>; evict(id: string): Promise<boolean>; pin(id: string, value?: boolean): this; destroy(id: string): Promise<boolean>; transaction<T>(callback: (memory: GPUMemoryVirtualizer) => T | Promise<T>): Promise<T>; deviceLost(): this; recover(adapter?: any, prewarm?: string[]): Promise<this>; report(): any;
+}
+
+export class ReSTIRIndirectLighting {
+  constructor(options?: { width?: number; height?: number; candidates?: number; spatialNeighbors?: number; maxHistory?: number; maxAge?: number; mode?: "gi" | "reflection"; seed?: number });
+  width: number; height: number; candidates: number; spatialNeighbors: number; maxHistory: number; maxAge: number; mode: string; frame: number; stats: any;
+  resize(width: number, height: number): this; jacobian(sourcePrimary: any, destinationPrimary: any, sample: any): number;
+  run(primary: any[], callbacks: { trace: Function; target: Function; contribution?: Function; shift?: Function; reproject?: Function; neighbors?: Function; visibility?: Function }, options?: { depthThreshold?: number; normalThreshold?: number }): { reservoirs: ReSTIRReservoir[]; estimates: any[]; frame: number; mode: string };
+  reset(): this; report(): any;
+}
+export const restirIndirectLightingWGSL: string;
+
+export class NeuralMaterialCodec {
+  constructor(options?: { features?: number; latent?: number }); features: number; latent: number; mean: Float64Array; decoder: Float64Array[]; trained: boolean; stats: any;
+  train(samples: ArrayLike<number>[], options?: { iterations?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
+}
+
+export class DeepTransparencyResolver {
+  constructor(width: number, height: number, options?: { maxLayers?: number }); width: number; height: number; maxLayers: number; layers: any[][]; overflow: any[]; stats: any;
+  clear(): this; insert(pixel: number, fragment: { depth: number; color?: ArrayLike<number>; alpha?: number; absorption?: ArrayLike<number>; thickness?: number; ior?: number; normal?: ArrayLike<number>; refractionScale?: number }): boolean; fragmentTransmittance(fragment: any): number[]; resolvePixel(pixel: number, background?: number[], sampleBackground?: Function | null): { color: number[]; transmittance: number[]; layers: number; overflow: boolean }; resolve(background?: number[], sampleBackground?: Function | null): any[]; report(): any;
+}
+export const deepTransparencyWGSL: string;
+
+export class StokesVector { constructor(I?: number, Q?: number, U?: number, V?: number); values: Float64Array; readonly I: number; readonly Q: number; readonly U: number; readonly V: number; clamp(): this; degree(): number; linearDegree(): number; angle(): number; clone(): StokesVector; }
+export class MuellerMatrix { constructor(values?: ArrayLike<number>); values: Float64Array; apply(stokes: StokesVector | ArrayLike<number>): StokesVector; multiply(other: MuellerMatrix): MuellerMatrix; scale(value: number): MuellerMatrix; static rotation(angle: number): MuellerMatrix; static linearPolarizer(angle?: number, transmission?: number): MuellerMatrix; static dielectricReflection(cosine: number, etaIncident?: number, etaTransmit?: number): MuellerMatrix; }
+export class PolarizationSpectrum { constructor(wavelengths?: number[]); wavelengths: Float32Array; stokes: StokesVector[]; apply(matrix: MuellerMatrix | ((wavelength: number, index: number) => MuellerMatrix), referenceAngle?: number): this; intensity(): Float32Array; degree(): Float32Array; report(): any; }
+export const polarizationTransportWGSL: string;
+
+export class MicropolygonDisplacementTessellator {
+  constructor(options?: { pixelSize?: number; maxLevel?: number; displacementRate?: number }); pixelSize: number; maxLevel: number; displacementRate: number; stats: any;
+  level(triangle: any, project: (position: number[]) => number[], options?: { displacementPixels?: number }): number; dice(triangle: { positions: any[]; normals?: any[]; uvs?: number[][] }, project: Function, displace?: Function, options?: { displacementPixels?: number }): any; pack(result: any): { vertices: Float32Array; indices: Uint32Array; vertexStride: number }; report(): any;
+}
+
+export class WebGPUNeuralRadianceCache {
+  constructor(deviceOrRenderer: any, model: NeuralRadianceCache, options?: { capacity?: number }); device: any; model: NeuralRadianceCache; capacity: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; updateWeights(): this; encode(encoder: any, samples: any[]): { buffer: any; count: number; stride: number }; infer(samples: any[]): Promise<Float32Array>; bindings(): { output: any; capacity: number; stride: number; format: string }; report(): any; dispose(): this;
+}
+export function neuralCacheInferenceWGSL(inputSize: number, hidden: number): string;
+
+export class WebGPUWavefrontPipeline {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; pathWords?: number; payloadWords?: number; workgroupSize?: number; maximumBounces?: number }); device: any; capacity: number; pathWords: number; payloadWords: number; workgroupSize: number; maximumBounces: number; buffers: any; stages: any[]; roleParity: number; stats: any;
+  resize(capacity: number): this; registerStage(name: string, definition: { code: string; prelude?: boolean; entryPoint?: string; input?: string; outputs?: string[]; externalBindGroup?: any }): this; uploadPaths(words: ArrayBufferView, count: number): this; encode(encoder: any, options?: { bounces?: number }): this; activeQueue(): any; bindings(): { paths: any; payloads: any; activeQueue: any; capacity: number; pathStride: number; payloadStride: number }; report(): any; dispose(): this;
+}
+export const wavefrontQueuePreparationWGSL: string;
+export function wavefrontStagePreludeWGSL(pathWords?: number, payloadWords?: number): string;
+
+export class WebGPUReSTIRIndirectLighting {
+  constructor(deviceOrRenderer: any, options?: { spatialSamples?: number; maxHistory?: number; maxAge?: number }); device: any; width: number; height: number; spatialSamples: number; maxHistory: number; maxAge: number; frame: number; historyValid: boolean; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { width: number; height: number; depthView: any; normalView: any; velocityView?: any; fallbackVelocityView?: any; visibilityView?: any; fallbackVisibilityView?: any; secondaryPositionView: any; secondaryNormalView: any; radianceView: any; proposalPdfView: any }, camera: any, options?: { width?: number; height?: number; mode?: "gi" | "reflection" }): this; reset(): this; bindings(): { output: any; view: any; width: number; height: number; format: string }; report(): any; dispose(): this;
+}
+export const restirIndirectCandidateWGSL: string;
+export const restirIndirectSpatialWGSL: string;
+
+export class WebGPUPathGuidingField {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; zBins?: number; phiBins?: number; cellSize?: number; fixedPointScale?: number; prior?: number; decay?: number; maxProbe?: number; minimumSamples?: number; recordCapacity?: number }); device: any; capacity: number; zBins: number; phiBins: number; bins: number; cellSize: number; minimumSamples: number; recordCapacity: number; buffers: any; stats: any;
+  clear(): this; train(encoder: any, records: Array<{ position: number[]; direction: number[]; contribution: number | number[]; pdf: number }>): this; commit(encoder: any): this; samplingBindGroup(layout: any): any; report(): any; dispose(): this;
+}
+export const pathGuidingTrainWGSL: string;
+export const pathGuidingCommitWGSL: string;
+export function pathGuidingSamplingWGSL(group?: number): string;
+
+export class WebGPUDeepTransparency {
+  constructor(deviceOrRenderer: any, options?: { maxLayers?: number; fragmentCapacity?: number }); device: any; width: number; height: number; maxLayers: number; fragmentCapacity: number; fragmentCount: number; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; uploadFragments(fragments: Array<{ pixel: number; depth: number; alpha?: number; ior?: number; color?: number[]; absorption?: number[]; thickness?: number; normal?: number[]; refractionScale?: number }>): this; encode(encoder: any, inputs: { width: number; height: number; backgroundView: any; sampler?: any; fragmentsBuffer?: any }, options?: { width?: number; height?: number; fragmentCount?: number; refractionScale?: number }): this; fragmentBindings(): { buffer: any; capacity: number; stride: number }; bindings(): { output: any; view: any; width: number; height: number; format: string }; report(): any; dispose(): this;
+}
+export const deepTransparencyClearWGSL: string;
+export const deepTransparencyBuildWGSL: string;
+export const deepTransparencyResolveWGSL: string;
+
+export class WebGPUMicropolygonDicer {
+  constructor(deviceOrRenderer: any, options?: { patchCapacity?: number; edgeCapacity?: number; vertexCapacity?: number; indexCapacity?: number; maxLevel?: number; pixelSize?: number; relaxationPasses?: number }); device: any; patchCapacity: number; edgeCapacity: number; vertexCapacity: number; indexCapacity: number; maxLevel: number; pixelSize: number; relaxationPasses: number; patchCount: number; buffers: any; stats: any;
+  uploadPatches(patches: Array<{ positions: number[][]; normals?: number[][]; uvs?: number[][]; edges?: number[]; displacementPixels?: number; displacementScale?: number }>): this; encode(encoder: any, inputs: { width: number; height: number; displacementView: any; sampler?: any }, camera: any, options?: { width?: number; height?: number; pixelSize?: number }): this; bindings(): { vertices: any; indices: any; counters: any; vertexCapacity: number; indexCapacity: number; vertexStride: number; indexFormat: string }; report(): any; dispose(): this;
+}
+export const micropolygonEdgeWGSL: string;
+export const micropolygonRelaxWGSL: string;
+export const micropolygonDiceWGSL: string;
+
+export class WebGPUPolarizationTransport {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number }); device: any; capacity: number; buffers: any; stage: any; stats: any;
+  uploadStates(states: Array<{ stokes?: StokesVector | ArrayLike<number>; basis?: ArrayLike<number>; referenceAngle?: number; wavelength?: number }>, offset?: number): this; uploadEvents(events: Array<{ type?: "reflection" | "polarizer" | "diffuse" | "retarder" | number; normal?: number[]; direction?: number[]; dispersion?: number; etaIncident?: number; etaTransmit?: number; referenceAngle?: number; transmission?: number }>, offset?: number): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
+}
+export const polarizationWavefrontStageWGSL: string;
+
+export class WebGPUParticipatingMedia {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number; maximumSteps?: number }); device: any; capacity: number; maximumSteps: number; buffers: any; volume: any; stage: any; stats: any;
+  uploadStates(states: Array<{ origin?: number[]; direction?: number[]; maximumDistance?: number; wavelength?: number; throughput?: number[]; randomState?: number; flags?: number }>, offset?: number): this; setVolume(options: { densityView: any; sampler?: any; minimum?: number[]; maximum?: number[]; sigmaA?: number; sigmaS?: number; majorant?: number; densityScale?: number; anisotropy?: number; emission?: number[] }): this; resetTelemetry(): this; attach(wavefront: WebGPUWavefrontPipeline, options?: { name?: string; input?: string; outputs?: string[] }): this; bindings(): { states: any; events: any; telemetry: any; capacity: number; stateStride: number; eventStride: number }; report(): any; dispose(): this;
+}
+export const volumeWavefrontStageWGSL: string;
+
+export class WebGPUHybridRenderScheduler {
+  constructor(deviceOrRenderer: any, options?: { tileSize?: number; rasterThreshold?: number; pathThreshold?: number; hysteresis?: number; weights?: number[]; gaze?: number[] }); device: any; tileSize: number; rasterThreshold: number; pathThreshold: number; hysteresis: number; weights: number[]; gaze: number[]; width: number; height: number; tilesX: number; tilesY: number; tileCount: number; buffers: any; stats: any;
+  resize(width: number, height: number): this; setGaze(x: number, y: number, inner?: number, outer?: number): this; encode(encoder: any, inputs: { width: number; height: number; depthView: any; normalRoughnessView: any; varianceView: any; velocityView: any }, options?: { width?: number; height?: number; gaze?: number[]; rasterThreshold?: number; pathThreshold?: number; hysteresis?: number; weights?: number[] }): this; queue(type: "raster" | "restir" | "path"): { buffer: any; countOffset: number; indicesOffset: number; capacity: number }; indirect(type: "raster" | "restir" | "path"): { buffer: any; offset: number }; report(): any; dispose(): this;
+}
+export const hybridSchedulerClassifyWGSL: string;
+export const hybridSchedulerFinalizeWGSL: string;
+
+export class WebGPUSpatiotemporalReconstruction {
+  constructor(deviceOrRenderer: any, options?: { historyWeight?: number; depthThreshold?: number; normalThreshold?: number; varianceGamma?: number; motionScale?: number; fovealHistory?: number; varianceArtifactScale?: number; gaze?: number[] }); device: any; width: number; height: number; frame: number; historyValid: boolean; historyWeight: number; depthThreshold: number; normalThreshold: number; varianceGamma: number; gaze: number[]; buffers: any; textures: any; outputTexture: any; outputView: any; stats: any;
+  resize(width: number, height: number): this; setGaze(x: number, y: number, inner?: number, outer?: number): this; encode(encoder: any, inputs: { width: number; height: number; colorView: any; depthView: any; normalView: any; velocityView: any; reactiveView: any; sampler?: any }, options?: any): this; reset(): this; bindings(): { output: any; view: any; width: number; height: number; format: string; alpha: string }; report(): any; dispose(): this;
+}
+export const spatiotemporalReconstructionWGSL: string;
+
+export class WebGPUNeuralMaterialDecoder {
+  constructor(deviceOrRenderer: any, codec: NeuralMaterialCodec, options?: { capacity?: number }); device: any; codec: NeuralMaterialCodec; capacity: number; words: number; count: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; updateDecoder(): this; upload(packet: { data: Int8Array; scales: Float32Array; count: number; latent: number }): this; encode(encoder: any, count?: number): { buffer: any; count: number; stride: number }; decode(packet: any): Promise<Float32Array>; samplingBindGroup(layout: any): any; bindings(): { latents: any; scales: any; decoder: any; output: any; count: number; latentStride: number; featureStride: number }; report(): any; dispose(): this;
+}
+export function neuralMaterialDecodeWGSL(features: number, latent: number, words: number): string;
+export function neuralMaterialSamplingWGSL(features: number, latent: number, words: number, group?: number): string;
+
+export class WebGPULightTreeSampler {
+  constructor(deviceOrRenderer: any, tree?: GPULightTree | null, options?: { capacity?: number; maximumDepth?: number; minimumDistance?: number }); device: any; tree: GPULightTree | null; capacity: number; maximumDepth: number; minimumDistance: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; setTree(tree: GPULightTree): this; encode(encoder: any, positions: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>): { buffer: any; count: number; stride: number }; samplingBindGroup(layout: any): any; bindings(): { nodes: any; order: any; lights: any; settings: any; candidates: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export function lightTreeSamplingWGSL(group?: number): string;
+export function lightTreeCandidateWGSL(): string;
+
+export class WebGPUEmissiveTriangleSampler {
+  constructor(deviceOrRenderer: any, sampler?: EmissiveTriangleSampler | null, options?: { capacity?: number; frame?: number }); device: any; sampler: EmissiveTriangleSampler | null; capacity: number; frame: number; buffers: any; stats: any;
+  ensureCapacity(count: number): this; setSampler(sampler: EmissiveTriangleSampler): this; samplingBindGroup(layout: any, includeCandidates?: boolean): any; encode(encoder: any, count: number, options?: { frame?: number }): { buffer: any; count: number; stride: number }; bindings(): { triangles: any; probability: any; aliases: any; sources: any; settings: any; candidates: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export function emissiveTriangleSamplingWGSL(group?: number): string;
+export function emissiveTriangleCandidateWGSL(): string;
+
+export class WebGPUDirectLightCandidateMixer {
+  constructor(deviceOrRenderer: any, lightTreeSampler: WebGPULightTreeSampler, emissiveSampler: WebGPUEmissiveTriangleSampler, options?: { capacity?: number; maximumDepth?: number; minimumDistance?: number }); device: any; lightTreeSampler: WebGPULightTreeSampler; emissiveSampler: WebGPUEmissiveTriangleSampler; capacity: number; maximumDepth: number; minimumDistance: number; frame: number; buffers: any; stats: any;
+  ensureCapacity(count: number): void; encode(encoder: any, points: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>, options?: { frame?: number }): { buffer: any; count: number; stride: number }; bindings(): { points: any; candidates: any; settings: any; capacity: number; candidateStride: number }; report(): any; dispose(): this;
+}
+export const directLightCandidateWGSL: string;
+
+export class WebGPUReSTIRDirectLighting {
+  constructor(deviceOrRenderer: any, options?: { candidatesPerPixel?: number; spatialSamples?: number; maxHistory?: number; maxAge?: number; positionThreshold?: number; normalThreshold?: number }); width: number; height: number; frame: number; historyValid: boolean; buffers: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { candidates: any; surfaces: any; width?: number; height?: number }, options?: { width?: number; height?: number; reprojection?: ArrayLike<number> }): this; reset(): this; bindings(): { reservoirs: any; radiance: any; width: number; height: number; reservoirStride: number; radianceStride: number }; report(): any; dispose(): this;
+}
+export const restirDirectInitialWGSL: string;
+export const restirDirectSpatialWGSL: string;
+
+export class WebGPUVCMVertexMerger {
+  constructor(deviceOrRenderer: any, options?: { radius?: number; alpha?: number; normalThreshold?: number; maxChain?: number }); radius: number; alpha: number; iteration: number; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { radius?: number; origin?: ArrayLike<number>; lightPaths?: number }): { buffer: any; count: number; stride: number; radius: number }; bindings(): { lightVertices: any; cameraVertices: any; radiance: any; lightStride: number; cameraStride: number; radianceStride: number }; report(): any; dispose(): this;
+}
+export const vcmHashBuildWGSL: string;
+export const vcmMergeWGSL: string;
+
+export class WebGPUVCMVertexConnector {
+  constructor(deviceOrRenderer: any, options?: { candidates?: number; mergeRadius?: number }); candidates: number; mergeRadius: number; frame: number; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; frame?: number; mergeRadius?: number; lightPaths?: number }): { buffer: any; count: number; stride: number }; bindings(): { radiance: any; lightVertices: any; cameraVertices: any; radianceStride: number; vertexStride: number }; report(): any; dispose(): this;
+}
+export const vcmVertexConnectionWGSL: string;
+
+export class WebGPUDirectLightingPipeline {
+  constructor(deviceOrRenderer: any, lightTreeSampler: WebGPULightTreeSampler, emissiveSampler: WebGPUEmissiveTriangleSampler, options?: { candidatesPerPixel?: number; [key: string]: any }); candidatesPerPixel: number; mixer: WebGPUDirectLightCandidateMixer; restir: WebGPUReSTIRDirectLighting; frame: number; stats: any;
+  encode(encoder: any, inputs: { points: Array<ArrayLike<number> | { position: ArrayLike<number>; random?: number }>; surfaces: any; width: number; height: number }, options?: { width?: number; height?: number; frame?: number; reprojection?: ArrayLike<number> }): any; reset(): this; bindings(): any; report(): any; dispose(): this;
+}
+
+export class WebGPUVCMPipeline {
+  constructor(deviceOrRenderer: any, options?: { candidates?: number; radius?: number; mergeRadius?: number; alpha?: number; [key: string]: any }); connector: WebGPUVCMVertexConnector; merger: WebGPUVCMVertexMerger; buffers: any; stats: any;
+  encode(encoder: any, lightVertices: any[], cameraVertices: any[], options?: { visibility?: ArrayLike<number>; radius?: number; lightPaths?: number; origin?: ArrayLike<number> }): { buffer: any; count: number; stride: number; radius: number }; bindings(): { radiance: any; count: number; stride: number }; report(): any; dispose(): this;
+}
+export const vcmCompositeWGSL: string;
+
+export class WebGPUReSTIRVisibilityPass {
+  constructor(deviceOrRenderer: any, options?: { capacity?: number }); capacity: number; buffers: any; frame: number; stats: any;
+  encodeRays(encoder: any, reservoirs: any, surfaces: any, count: number): { buffer: any; count: number; stride: number }; resolve(encoder: any, reservoirs: any, surfaces: any, visibility: any, count: number): { buffer: any; count: number; stride: number }; bindings(): { rays: any; radiance: any; rayStride: number; radianceStride: number; capacity: number }; report(): any; dispose(): this;
+}
+export const restirShadowRayWGSL: string;
+export const restirVisibilityResolveWGSL: string;
+export interface WebGPUDirectLightingPipeline {
+  visibility: WebGPUReSTIRVisibilityPass;
+  encodeShadowRays(encoder: any, surfaces: any): { buffer: any; count: number; stride: number };
+  resolveVisibility(encoder: any, surfaces: any, visibilityBuffer: any): { buffer: any; count: number; stride: number };
+}
+
+export class WebGPUVirtualMaterialResolver {
+  constructor(deviceOrRenderer: any, materialTable: BindlessMaterialTable, residency: any, options?: { capacity?: number; handleCapacity?: number }); materialTable: BindlessMaterialTable; residency: any; capacity: number; handleCapacity: number; buffers: any; stats: any;
+  mapTexture(handle: number, layer: number): this; unmapTexture(handle: number): this; encode(encoder: any, queries: Array<{ material: number; uv: ArrayLike<number>; mip?: number; flags?: number; anisotropy?: number }>): { buffer: any; count: number; stride: number }; bindings(): { results: any; queries: any; layers: any; resultStride: number; queryStride: number }; report(): any; dispose(): this;
+}
+export function virtualMaterialWGSL(config: { mipCount: number; mipBases: number[]; halfTexel: string; maxTexel: string }): string;
+
+export class WebGPUFoveatedShadingMap {
+  constructor(deviceOrRenderer: any, options?: { tileSize?: number; innerRadius?: number; middleRadius?: number; motionThreshold?: number; varianceThreshold?: number; saliencyThreshold?: number; lensDistortion?: number }); tileSize: number; width: number; height: number; tilesX: number; tilesY: number; tileCount: number; historyValid: boolean; buffers: any; stats: any;
+  resize(width: number, height: number): this; encode(encoder: any, inputs: { metrics?: Float32Array; metricsBuffer?: any; width: number; height: number }, options?: { width?: number; height?: number; gaze?: Array<ArrayLike<number>>; aspect?: number }): any; bindings(): { rates: any; fullQueue: any; halfQueue: any; quarterQueue: any; indirect: any; tilesX: number; tilesY: number; tileSize: number }; report(): any; reset(): this; dispose(): this;
+}
+export const foveatedClassifyWGSL: string;
+export const foveatedFinalizeWGSL: string;
+
+export class WebGPUTextureMemoryAdapter {
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; format?: string; bytesPerPixel?: number }); width: number; height: number; format: string; bytesPerPixel: number; byteLength: number; allocationSize: number; stats: any;
+  allocate(size: number, usage?: number, label?: string): Promise<any>; upload(handle: any, offset: number, data: ArrayBufferView): Promise<void>; download(handle: any, offset: number, size: number): Promise<Uint8Array>; free(handle: any): Promise<boolean>; createVirtualizer(options?: { budget?: number; residentTiles?: number; keepShadow?: boolean }): GPUMemoryVirtualizer; report(): any; dispose(): Promise<this>;
+}
+
+export class PortableShaderProgram {
+  constructor(options?: { stage?: "compute" | "vertex" | "fragment"; workgroupSize?: [number, number, number]; entry?: string }); stage: string; resources: any[]; structs: Map<string, any>; entry: any; stats: any;
+  addStruct(name: string, fields: Array<{ name: string; type: string }>): this; addResource(name: string, definition: { kind: "uniform" | "storage" | "texture2d" | "storageTexture2d" | "sampler"; type?: string; group?: number; binding: number; access?: string; format?: string }): this; setEntry(definition: { name?: string; parameters?: any[]; returnType?: string; body?: any[] }): this; validate(): true; emit(backend?: "wgsl" | "glsl"): string; report(): any;
+}
+
+export class NonlinearNeuralMaterialCodec {
+  constructor(options?: { features?: number; hidden?: number; latent?: number }); features: number; hidden: number; latent: number; trained: boolean; parameters: Record<string, Float64Array>; stats: any;
+  train(samples: ArrayLike<number>[], options?: { epochs?: number; learningRate?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number; nonlinear: boolean }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
+}

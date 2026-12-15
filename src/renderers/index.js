@@ -156,6 +156,84 @@ export * from "./BindlessMaterialTable.js";
 
 export * from "./CausalFrameGraph.js";
 
+export * from "./ReSTIRDirectLighting.js";
+
+export * from "./GPULightTree.js";
+
+export * from "./WavefrontPathScheduler.js";
+
+export * from "./PathGuidingField.js";
+
+export * from "./ParticipatingMedia.js";
+
+export * from "./BidirectionalVCM.js";
+
+export * from "./NeuralRadianceCache.js";
+
+export * from "./PortableShaderIR.js";
+
+export * from "./GPUMemoryVirtualizer.js";
+
+export * from "./ReSTIRIndirectLighting.js";
+
+export * from "./NeuralMaterialCodec.js";
+
+export * from "./DeepTransparency.js";
+
+export * from "./PolarizationTransport.js";
+
+export * from "./MicropolygonDisplacement.js";
+
+export * from "./WebGPUNeuralRadianceCache.js";
+
+export * from "./WebGPUWavefrontPipeline.js";
+
+export * from "./WebGPUReSTIRIndirectLighting.js";
+
+export * from "./WebGPUPathGuidingField.js";
+
+export * from "./WebGPUDeepTransparency.js";
+
+export * from "./WebGPUMicropolygonDicer.js";
+
+export * from "./WebGPUPolarizationTransport.js";
+
+export * from "./WebGPUParticipatingMedia.js";
+
+export * from "./WebGPUHybridRenderScheduler.js";
+
+export * from "./WebGPUSpatiotemporalReconstruction.js";
+
+export * from "./WebGPUNeuralMaterialDecoder.js";
+
+export * from "./WebGPULightTreeSampler.js";
+
+export * from "./WebGPUEmissiveTriangleSampler.js";
+
+export * from "./WebGPUDirectLightCandidateMixer.js";
+
+export * from "./WebGPUReSTIRDirectLighting.js";
+
+export * from "./WebGPUVCMVertexMerger.js";
+
+export * from "./WebGPUVCMVertexConnector.js";
+
+export * from "./WebGPUDirectLightingPipeline.js";
+
+export * from "./WebGPUReSTIRVisibilityPass.js";
+
+export * from "./WebGPUVCMPipeline.js";
+
+export * from "./WebGPUVirtualMaterialResolver.js";
+
+export * from "./WebGPUFoveatedShadingMap.js";
+
+export * from "./WebGPUTextureMemoryAdapter.js";
+
+export * from "./PortableShaderProgram.js";
+
+export * from "./NonlinearNeuralMaterialCodec.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";

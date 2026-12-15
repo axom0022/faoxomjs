@@ -254,3 +254,30 @@ export * from "./RuntimeDelivery.js";
 export * from "./SecureMultiplayerTransport.js";
 
 export * from "./IsolatedModSandbox.js";
+
+export * from "./RealityKernel.js";
+
+export * from "./ContentAddressedAssetGraph.js";
+
+export * from "./GeometryCRDT.js";
+
+export * from "./MaterialPointMethod.js";
+export * from "./WebGPUMaterialPointMethod.js";
+export * from "./WebGPUGeometryCRDTAdapter.js";
+export * from "./WebGPUFLIPFluidSimulation.js";
+export * from "./WebGPUTetrahedralFEM.js";
+export * from "./WebGPUMultiphysicsCoupler.js";
+export * from "./RealityRepresentationAdapters.js";
+export * from "./ConstrainedProposalAdapters.js";
+
+export * from "./SemanticSceneCompiler.js";
+
+export * from "./FLIPFluidSimulation.js";
+
+export * from "./AutonomousCertification.js";
+
+export * from "./HierarchicalAgentRuntime.js";
+
+export * from "./PredictiveStateChannel.js";
+
+export * from "./ReducedFEMFracture.js";

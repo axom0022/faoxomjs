@@ -1,5 +1,6 @@
 import { Group, Scene, Object3D, Mesh } from "./core.js";
 import { BufferGeometry } from "./geometry.js";
+import { Matrix4 } from "./math.js";
 
 export interface StreamedAssetLevel { id?: string | number; quality?: number; url?: string; bytes?: number; range?: [number, number]; decode?: (buffer: ArrayBuffer, context: any) => any | Promise<any>; metadata?: any; }
 export class AssetStreamManager {
@@ -213,3 +214,9 @@ export class MSDFText extends Mesh {
 }
 
 export const FAOX_VERSION: number;
+
+export class FBXAxisSystem {
+  constructor(globalSettings?: any, options?: { targetMetersPerUnit?: number }); upAxis: number; upSign: number; frontAxis: number; frontSign: number; coordAxis: number; coordSign: number; unitScaleFactor: number; metersPerUnit: number; targetMetersPerUnit: number; scale: number; determinant: number; matrix: Matrix4;
+  transformPosition(value: ArrayLike<number>): number[]; apply(root: Object3D): Object3D; report(): any;
+}
+export function applyFBXAxisSystem(globalSettings: any, root: Object3D, options?: { targetMetersPerUnit?: number }): Object3D;

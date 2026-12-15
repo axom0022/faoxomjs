@@ -407,3 +407,6 @@ export class MegaGeometry {
   materialIndexOfTriangle(triIndex: number): number;
   dispose(): void;
 }
+
+export function deformedPosition(object: any, index: number, target?: Vector3): Vector3;
+export function createDeformedGeometry(object: any, target?: BufferGeometry): BufferGeometry;
