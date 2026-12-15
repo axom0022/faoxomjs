@@ -63,10 +63,14 @@ for (var zalhi = 0; zalhi < zalhh.length; zalhi++) {
     if (!FAOXOM[zalhj]) FAOXOM[zalhj] = FaoxomJs[zalhj];
 }
 
+var FXOMJS = FAOXOM;
+
 if (typeof window !== "undefined") {
+    window.FXOMJS = FXOMJS;
     window.FAOXOM = FAOXOM;
     window.FaoxomJs = FaoxomJs;
 } else if (typeof globalThis !== "undefined") {
+    globalThis.FXOMJS = FXOMJS;
     globalThis.FAOXOM = FAOXOM;
 }
 
@@ -102,6 +106,6 @@ export * from "./math/index.js";
 
 export * from "./geometries/index.js";
 
-export { FaoxomJs, FAOXOM };
+export { FaoxomJs, FAOXOM, FXOMJS };
 
-export default FAOXOM;
+export default FXOMJS;
