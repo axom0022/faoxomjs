@@ -53,3 +53,5 @@ export * from "./TextGeometry.js";
 export * from "./MeshDecimator.js";
 
 export * from "./VirtualGeometryStreamer.js";
+
+export * from "./DeformedGeometry.js";
