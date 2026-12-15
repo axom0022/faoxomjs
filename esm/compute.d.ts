@@ -1439,3 +1439,8 @@ export class WebGPUTextureMemoryAdapter {
   constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; format?: string; bytesPerPixel?: number }); width: number; height: number; format: string; bytesPerPixel: number; byteLength: number; allocationSize: number; stats: any;
   allocate(size: number, usage?: number, label?: string): Promise<any>; upload(handle: any, offset: number, data: ArrayBufferView): Promise<void>; download(handle: any, offset: number, size: number): Promise<Uint8Array>; free(handle: any): Promise<boolean>; createVirtualizer(options?: { budget?: number; residentTiles?: number; keepShadow?: boolean }): GPUMemoryVirtualizer; report(): any; dispose(): Promise<this>;
 }
+
+export class PortableShaderProgram {
+  constructor(options?: { stage?: "compute" | "vertex" | "fragment"; workgroupSize?: [number, number, number]; entry?: string }); stage: string; resources: any[]; structs: Map<string, any>; entry: any; stats: any;
+  addStruct(name: string, fields: Array<{ name: string; type: string }>): this; addResource(name: string, definition: { kind: "uniform" | "storage" | "texture2d" | "storageTexture2d" | "sampler"; type?: string; group?: number; binding: number; access?: string; format?: string }): this; setEntry(definition: { name?: string; parameters?: any[]; returnType?: string; body?: any[] }): this; validate(): true; emit(backend?: "wgsl" | "glsl"): string; report(): any;
+}
