@@ -268,6 +268,7 @@ export * from "./WebGPUFLIPFluidSimulation.js";
 export * from "./WebGPUTetrahedralFEM.js";
 export * from "./WebGPUMultiphysicsCoupler.js";
 export * from "./RealityRepresentationAdapters.js";
+export * from "./ConstrainedProposalAdapters.js";
 
 export * from "./SemanticSceneCompiler.js";
 

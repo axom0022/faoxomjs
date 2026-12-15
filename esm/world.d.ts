@@ -428,3 +428,12 @@ export function createRealityRenderAdapter(options?: any): any;
 export function createRealityPhysicsAdapter(options?: any): any;
 export function createRealityNetworkAdapter(options?: any): any;
 export function createRealitySimulationAdapter(options?: any): any;
+
+export class SemanticLanguageProposalAdapter {
+  constructor(compiler: ConstrainedSceneCompiler, provider: Function, options?: { maximumCommands?: number; maximumInputLength?: number; allowedCommands?: string[] }); compiler: ConstrainedSceneCompiler; provider: Function; stats: any;
+  propose(text: string, context?: any, options?: { dryRun?: boolean }): Promise<any>; report(): any;
+}
+export class BoundedAgentPolicyAdapter {
+  constructor(provider: Function, options?: { timeout?: number; maximumCandidates?: number; minimumConfidence?: number }); provider: Function; timeout: number; maximumCandidates: number; minimumConfidence: number; stats: any;
+  select(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<any>; chooseGoal(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<{ selected: any; plan: any }>; report(): any;
+}
