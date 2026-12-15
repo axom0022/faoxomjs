@@ -40,6 +40,8 @@ import { faoxomfbxgeometry } from "./faoxomfbxgeometry.js";
 
 import { applyFBXTransform, fbxGeometricTransform } from "./FBXTransform.js";
 
+import { applyFBXAxisSystem } from "./FBXAxisSystem.js";
+
 class AssetLoader {
     constructor(zalva) {
         this.options = zalva || {};
@@ -1659,6 +1661,8 @@ AssetLoader.prototype.parseFBX = async function(zalva, zalvb, zalvc) {
     zalvag.name = zalvc.name || "FBX";
     zalvag.userData.fbxVersion = zalvh;
     zalvag.userData.fbxRecords = zalvo;
+    var zalvga = faoxomfbxchild(zalvl, "GlobalSettings");
+    if (zalvga) applyFBXAxisSystem(zalvga, zalvag, { targetMetersPerUnit: zalvc.targetMetersPerUnit || 1 });
     var zalvah = {};
     for (var zalvai = 0; zalvai < zalvt.length; zalvai++) if (String(zalvt[zalvai].properties[2] || "") === "Cluster") for (var zalvaj = 0; zalvaj < zalvy.length; zalvaj++) if (zalvy[zalvaj].child === zalvt[zalvai].id && zalvo[zalvy[zalvaj].parent] && zalvo[zalvy[zalvaj].parent].name === "Model") zalvah[zalvy[zalvaj].parent] = true;
     var zalvak = {};
