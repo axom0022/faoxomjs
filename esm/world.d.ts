@@ -412,3 +412,9 @@ export class WebGPUTetrahedralFEM {
   upload(): this; encode(encoder: any, dt: number, substeps?: number): this; bindings(): { nodes: any; tetrahedra: any; forces: any; fractures: any; nodeCount: number; tetrahedronCount: number; nodeStride: number; tetrahedronStride: number }; report(): any; dispose(): this;
 }
 export const webgpuFEMWGSL: string;
+
+export class WebGPUMultiphysicsCoupler {
+  constructor(deviceOrRenderer: any, options?: { radius?: number; strength?: number; fluidPlane?: number; fixedScale?: number; maxNodes?: number }); radius: number; strength: number; fluidPlane: number; maxNodes: number; buffers: any; stats: any;
+  encode(encoder: any, systems: { mpm?: WebGPUMaterialPointMethod; flip?: WebGPUFLIPFluidSimulation2D; fem: WebGPUTetrahedralFEM }): this; bindings(): { impulses: any; capacity: number; stride: number }; report(): any; dispose(): this;
+}
+export const multiphysicsCouplingWGSL: string;
