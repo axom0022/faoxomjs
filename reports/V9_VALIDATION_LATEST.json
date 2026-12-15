@@ -1,0 +1,714 @@
+{
+  "summary": {
+    "format": "faoxom-v9-validation-1",
+    "version": "9.0.0",
+    "tests": {
+      "total": 99,
+      "passed": 99,
+      "failed": []
+    },
+    "typecheck": true,
+    "diffIntegrity": true,
+    "assetHashes": {
+      "tests/fixtures/fbx/deformation-reference.json": "7ac355906cc61d0e19b60f2cc8d6b5e7faefbfc61867a577c18ee20b5add8178",
+      "tests/goldens/fbx-skinned-outline.svg": "7f525add5f5f9b6f76055b7c3e5c389db6687bd616033e1f10eca2ad5e2e7b91"
+    },
+    "durationMs": 9908,
+    "ok": true
+  },
+  "results": [
+    {
+      "test": "v9-adaptive-cinematic-pipeline.test.mjs",
+      "ok": true,
+      "durationMs": 50,
+      "output": "v9 adaptive cinematic pipeline: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-analytic-differentiable-rendering.test.mjs",
+      "ok": true,
+      "durationMs": 56,
+      "output": "v9 analytic differentiable rendering: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-audio-engine.test.mjs",
+      "ok": true,
+      "durationMs": 114,
+      "output": "v9 audio engine: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-autonomous-certification.test.mjs",
+      "ok": true,
+      "durationMs": 36,
+      "output": "v9 autonomous certification: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-autonomous-rendering.test.mjs",
+      "ok": true,
+      "durationMs": 44,
+      "output": "v9 autonomous rendering: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-bidirectional-vcm.test.mjs",
+      "ok": true,
+      "durationMs": 33,
+      "output": "v9 bidirectional VCM: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-browser-path-tracer.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 browser path tracer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-clustered-lighting.test.mjs",
+      "ok": true,
+      "durationMs": 134,
+      "output": "v9 clustered lighting: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-colored-shadow-transmittance.test.mjs",
+      "ok": true,
+      "durationMs": 88,
+      "output": "v9 colored shadow transmittance: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-compat-foundations.test.mjs",
+      "ok": true,
+      "durationMs": 237,
+      "output": "v9 compatibility foundations: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-constrained-proposal-adapters.test.mjs",
+      "ok": true,
+      "durationMs": 39,
+      "output": "v9 constrained proposal adapters: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-content-addressed-assets.test.mjs",
+      "ok": true,
+      "durationMs": 42,
+      "output": "v9 content-addressed assets: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-deep-transparency.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 deep transparency: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-deformation-property-validation.test.mjs",
+      "ok": true,
+      "durationMs": 158,
+      "output": "v9 deformation property validation: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-diffuse-transmission.test.mjs",
+      "ok": true,
+      "durationMs": 266,
+      "output": "v9 diffuse transmission: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-directional-radiance-cache.test.mjs",
+      "ok": true,
+      "durationMs": 41,
+      "output": "v9 directional radiance cache: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-fbx-axis-system.test.mjs",
+      "ok": true,
+      "durationMs": 123,
+      "output": "v9 FBX axis system: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-fbx-binary-parser.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 FBX binary parser: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-fbx-deformation-goldens.test.mjs",
+      "ok": true,
+      "durationMs": 141,
+      "output": "v9 FBX deformation and outline goldens: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-fbx-transforms.test.mjs",
+      "ok": true,
+      "durationMs": 125,
+      "output": "v9 FBX transforms: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-flip-fluid.test.mjs",
+      "ok": true,
+      "durationMs": 40,
+      "output": "v9 FLIP/APIC fluid: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-floating-origin.test.mjs",
+      "ok": true,
+      "durationMs": 99,
+      "output": "v9 floating origin integration: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-frame-graph.test.mjs",
+      "ok": true,
+      "durationMs": 33,
+      "output": "v9 frame graph: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-geometry-crdt.test.mjs",
+      "ok": true,
+      "durationMs": 44,
+      "output": "v9 geometry CRDT: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-geospatial-camera.test.mjs",
+      "ok": true,
+      "durationMs": 114,
+      "output": "v9 geospatial camera: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-geospatial-provider.test.mjs",
+      "ok": true,
+      "durationMs": 31,
+      "output": "v9 geospatial provider: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-glossy-directional-radiance.test.mjs",
+      "ok": true,
+      "durationMs": 42,
+      "output": "v9 glossy directional radiance: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-gpu-directional-radiance.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 GPU directional radiance: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-gpu-light-tree.test.mjs",
+      "ok": true,
+      "durationMs": 30,
+      "output": "v9 GPU light tree: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-gpu-memory-virtualizer.test.mjs",
+      "ok": true,
+      "durationMs": 32,
+      "output": "v9 GPU memory virtualizer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-gpu-particle-flow.test.mjs",
+      "ok": true,
+      "durationMs": 106,
+      "output": "v9 GPU particle flow: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-havok-adapter.test.mjs",
+      "ok": true,
+      "durationMs": 123,
+      "output": "v9 Havok adapter: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-hierarchical-agents.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 hierarchical agents: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-isolated-mod-sandbox.test.mjs",
+      "ok": true,
+      "durationMs": 43,
+      "output": "v9 isolated mod sandbox: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-material-point-method.test.mjs",
+      "ok": true,
+      "durationMs": 35,
+      "output": "v9 material point method: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-micropolygon-displacement.test.mjs",
+      "ok": true,
+      "durationMs": 26,
+      "output": "v9 micropolygon displacement: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-msdf-text.test.mjs",
+      "ok": true,
+      "durationMs": 153,
+      "output": "v9 MSDF text: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-networked-world.test.mjs",
+      "ok": true,
+      "durationMs": 44,
+      "output": "v9 networked world: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-neural-material-codec.test.mjs",
+      "ok": true,
+      "durationMs": 42,
+      "output": "v9 neural material codec: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-neural-radiance-cache.test.mjs",
+      "ok": true,
+      "durationMs": 102,
+      "output": "v9 neural radiance cache: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-nonlinear-material-codec.test.mjs",
+      "ok": true,
+      "durationMs": 191,
+      "output": "v9 nonlinear material codec: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-openpbr-ibl.test.mjs",
+      "ok": true,
+      "durationMs": 120,
+      "output": "v9 OpenPBR, CSS color, and IBL shadows: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-outline-renderer.test.mjs",
+      "ok": true,
+      "durationMs": 136,
+      "output": "v9 outline renderer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-participating-media.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 participating media: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-particle-flow-map.test.mjs",
+      "ok": true,
+      "durationMs": 146,
+      "output": "v9 particle flow map: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-path-guiding.test.mjs",
+      "ok": true,
+      "durationMs": 36,
+      "output": "v9 path guiding: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-performance-fastpaths.test.mjs",
+      "ok": true,
+      "durationMs": 276,
+      "output": "v9 performance fast paths: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-physics-contract.test.mjs",
+      "ok": true,
+      "durationMs": 145,
+      "output": "v9 physics contract: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-point-shadow-seams.test.mjs",
+      "ok": true,
+      "durationMs": 83,
+      "output": "v9 point shadow seams: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-polarization-transport.test.mjs",
+      "ok": true,
+      "durationMs": 39,
+      "output": "v9 polarization transport: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-portable-shader-ir.test.mjs",
+      "ok": true,
+      "durationMs": 38,
+      "output": "v9 portable shader IR: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-portable-shader-program.test.mjs",
+      "ok": true,
+      "durationMs": 32,
+      "output": "v9 portable shader program: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-predictive-state-channel.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 predictive state channel: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-reality-kernel.test.mjs",
+      "ok": true,
+      "durationMs": 45,
+      "output": "v9 reality kernel: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-reality-representation-adapters.test.mjs",
+      "ok": true,
+      "durationMs": 36,
+      "output": "v9 reality representation adapters: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-reduced-fem-fracture.test.mjs",
+      "ok": true,
+      "durationMs": 35,
+      "output": "v9 reduced FEM fracture: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-restir-direct-lighting.test.mjs",
+      "ok": true,
+      "durationMs": 141,
+      "output": "v9 ReSTIR direct lighting: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-restir-indirect-lighting.test.mjs",
+      "ok": true,
+      "durationMs": 49,
+      "output": "v9 ReSTIR indirect lighting: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-runtime-delivery.test.mjs",
+      "ok": true,
+      "durationMs": 63,
+      "output": "v9 runtime delivery: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-secure-multiplayer.test.mjs",
+      "ok": true,
+      "durationMs": 79,
+      "output": "v9 secure multiplayer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-semantic-scene-compiler.test.mjs",
+      "ok": true,
+      "durationMs": 39,
+      "output": "v9 semantic scene compiler: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-shader-compat.test.mjs",
+      "ok": true,
+      "durationMs": 258,
+      "output": "v9 shader compatibility: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-spectral-path-tracer.test.mjs",
+      "ok": true,
+      "durationMs": 54,
+      "output": "v9 spectral path tracer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-spz-v4-adapter.test.mjs",
+      "ok": true,
+      "durationMs": 106,
+      "output": "v9 SPZ v4 adapter: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-virtual-geometry-path-tracing.test.mjs",
+      "ok": true,
+      "durationMs": 38,
+      "output": "v9 virtual geometry path tracing integration: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-virtual-geometry-stress.test.mjs",
+      "ok": true,
+      "durationMs": 1158,
+      "output": "v9 virtual geometry stress certification: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-virtual-shadow-alpha-casters.test.mjs",
+      "ok": true,
+      "durationMs": 72,
+      "output": "v9 virtual shadow alpha casters: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-virtual-shadow-lights.test.mjs",
+      "ok": true,
+      "durationMs": 85,
+      "output": "v9 virtual shadow lights: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-virtual-shadow-page-pool.test.mjs",
+      "ok": true,
+      "durationMs": 77,
+      "output": "v9 virtual shadow page pool: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-wavefront-path-scheduler.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 wavefront path scheduler: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-deep-transparency.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 WebGPU deep transparency: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-direct-light-mixer.test.mjs",
+      "ok": true,
+      "durationMs": 35,
+      "output": "v9 WebGPU direct light mixer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-emissive-triangles.test.mjs",
+      "ok": true,
+      "durationMs": 36,
+      "output": "v9 WebGPU emissive triangles: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-fem.test.mjs",
+      "ok": true,
+      "durationMs": 33,
+      "output": "v9 WebGPU FEM: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-flip.test.mjs",
+      "ok": true,
+      "durationMs": 39,
+      "output": "v9 WebGPU FLIP: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-foveated-shading.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 WebGPU foveated shading: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-geometry-crdt.test.mjs",
+      "ok": true,
+      "durationMs": 47,
+      "output": "v9 WebGPU geometry CRDT: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-hybrid-render-scheduler.test.mjs",
+      "ok": true,
+      "durationMs": 38,
+      "output": "v9 WebGPU hybrid render scheduler: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-light-tree.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 WebGPU light tree: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-micropolygon-dicer.test.mjs",
+      "ok": true,
+      "durationMs": 38,
+      "output": "v9 WebGPU micropolygon dicer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-mpm.test.mjs",
+      "ok": true,
+      "durationMs": 39,
+      "output": "v9 WebGPU MPM: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-multiphysics.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 WebGPU multiphysics: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-neural-material-decoder.test.mjs",
+      "ok": true,
+      "durationMs": 41,
+      "output": "v9 WebGPU neural material decoder: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-neural-radiance-cache.test.mjs",
+      "ok": true,
+      "durationMs": 32,
+      "output": "v9 WebGPU neural radiance cache: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-participating-media.test.mjs",
+      "ok": true,
+      "durationMs": 30,
+      "output": "v9 WebGPU participating media: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-path-guiding.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 WebGPU path guiding: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-polarization-transport.test.mjs",
+      "ok": true,
+      "durationMs": 40,
+      "output": "v9 WebGPU polarization transport: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-rendering-pipelines.test.mjs",
+      "ok": true,
+      "durationMs": 40,
+      "output": "v9 WebGPU rendering pipelines: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-restir-direct.test.mjs",
+      "ok": true,
+      "durationMs": 26,
+      "output": "v9 WebGPU ReSTIR direct: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-restir-indirect.test.mjs",
+      "ok": true,
+      "durationMs": 70,
+      "output": "v9 WebGPU ReSTIR indirect: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-restir-visibility.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 WebGPU ReSTIR visibility: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-spatiotemporal-reconstruction.test.mjs",
+      "ok": true,
+      "durationMs": 41,
+      "output": "v9 WebGPU spatiotemporal reconstruction: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-spectral-path-tracer.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 WebGPU spectral path tracer: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-texture-memory.test.mjs",
+      "ok": true,
+      "durationMs": 37,
+      "output": "v9 WebGPU texture memory: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-vcm-connector.test.mjs",
+      "ok": true,
+      "durationMs": 34,
+      "output": "v9 WebGPU VCM connector: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-vcm-merger.test.mjs",
+      "ok": true,
+      "durationMs": 29,
+      "output": "v9 WebGPU VCM merger: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-virtual-materials.test.mjs",
+      "ok": true,
+      "durationMs": 38,
+      "output": "v9 WebGPU virtual materials: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-webgpu-wavefront-pipeline.test.mjs",
+      "ok": true,
+      "durationMs": 27,
+      "output": "v9 WebGPU wavefront pipeline: ok",
+      "error": ""
+    },
+    {
+      "test": "v9-world-simulation.test.mjs",
+      "ok": true,
+      "durationMs": 47,
+      "output": "v9 world simulation: ok",
+      "error": ""
+    }
+  ]
+}
