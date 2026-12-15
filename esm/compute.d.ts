@@ -1434,3 +1434,8 @@ export class WebGPUFoveatedShadingMap {
 }
 export const foveatedClassifyWGSL: string;
 export const foveatedFinalizeWGSL: string;
+
+export class WebGPUTextureMemoryAdapter {
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; format?: string; bytesPerPixel?: number }); width: number; height: number; format: string; bytesPerPixel: number; byteLength: number; allocationSize: number; stats: any;
+  allocate(size: number, usage?: number, label?: string): Promise<any>; upload(handle: any, offset: number, data: ArrayBufferView): Promise<void>; download(handle: any, offset: number, size: number): Promise<Uint8Array>; free(handle: any): Promise<boolean>; createVirtualizer(options?: { budget?: number; residentTiles?: number; keepShadow?: boolean }): GPUMemoryVirtualizer; report(): any; dispose(): Promise<this>;
+}

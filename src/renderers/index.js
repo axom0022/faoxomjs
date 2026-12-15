@@ -228,6 +228,8 @@ export * from "./WebGPUVirtualMaterialResolver.js";
 
 export * from "./WebGPUFoveatedShadingMap.js";
 
+export * from "./WebGPUTextureMemoryAdapter.js";
+
 export * from "./VirtualGeometryVisibilityPipeline.js";
 
 export * from "./VirtualGeometryGPUHierarchy.js";
