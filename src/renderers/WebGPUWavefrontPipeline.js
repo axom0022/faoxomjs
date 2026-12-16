@@ -18,7 +18,7 @@ struct PayloadRecord { words:array<u32,${payloadWords}> };
 @group(0) @binding(3) var<storage,read_write> paths:array<PathRecord>;
 @group(0) @binding(4) var<storage,read_write> payloads:array<PayloadRecord>;
 @group(0) @binding(5) var<uniform> wavefrontSettings:vec4<u32>;
-fn enqueue(queue:ptr<storage,read_write,Queue>,pathIndex:u32)->bool{let destination=atomicAdd(&(*queue).count,1u);if(destination>=(*queue).capacity){atomicAdd(&(*queue).overflow,1u);return false;}(*queue).indices[destination]=pathIndex;return true;}
+fn enqueue(queue:ptr<storage,Queue,read_write>,pathIndex:u32)->bool{let destination=atomicAdd(&(*queue).count,1u);if(destination>=(*queue).capacity){atomicAdd(&(*queue).overflow,1u);return false;}(*queue).indices[destination]=pathIndex;return true;}
 fn invocationPath(invocation:u32)->u32{return inputQueue.indices[invocation];}
 `;}
 class WebGPUWavefrontPipeline {

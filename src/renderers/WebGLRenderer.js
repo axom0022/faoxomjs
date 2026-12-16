@@ -68,6 +68,7 @@ class WebGLRenderer {
         this.postProcessing = null;
         this.occlusionCuller = new OcclusionCuller(this);
         this._postProcessingLock = false;
+        this._contextOptions = Object.assign({}, zauga);
         this.info = {
             render: {
                 calls: 0,
@@ -101,6 +102,29 @@ class WebGLRenderer {
         }
         if (this.gl && typeof window !== "undefined") window._faoxomGL = this.gl;
         if (this.canvas.clientWidth || this.canvas.clientHeight) this.setSize(this.canvas.clientWidth || 1, this.canvas.clientHeight || 1, false);
+    }
+    invalidateGpuState() {
+        this.programCache = {};
+        this.bufferCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this.instanceBufferCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this.textureCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this.cubeTextureCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this.staticSceneCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this.autoBatchCache = {};
+        this.instanceExtension = undefined;
+        this.anisotropyExtension = undefined;
+        this.shadowProgram = null;
+        this.pointShadowProgram = null;
+        this.currentRenderTarget = null;
+        this._maxCombinedTextureUnits = undefined;
+        if (this.occlusionCuller && this.occlusionCuller.reset) this.occlusionCuller.reset();
+        return this;
+    }
+    async recover() {
+        this.invalidateGpuState();
+        this.initContext(this._contextOptions || {});
+        this.setSize(this.width, this.height, false);
+        return this;
     }
     createRenderTarget(zauga, zaugb, zaugc) {
         zaugc = Object.assign({}, zaugc || {}, {
