@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "9.0.0",
+  "version": "10.0.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./FaoxomJs.js",
@@ -149,7 +149,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck",
-    "validate:v9": "node scripts/validate-v9.mjs",
+    "validate:v10": "node scripts/validate-v10.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
     "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead"
   },

@@ -1,3 +1,5 @@
+export declare const VERSION: "v10";
+
 export * from "./math.js";
 export * from "./core.js";
 export * from "./geometry.js";
