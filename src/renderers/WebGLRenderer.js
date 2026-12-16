@@ -1481,7 +1481,7 @@ class WebGLRenderer {
     collect(zauga, zaugb) {
         if (zauga.matrixAutoUpdate === false && this.staticSceneCache) {
             var zaugc = this.staticSceneCache.get(zauga);
-            var zaugd = this.computeStaticSignature(zauga, zaugb);
+            var zaugd = zauga.userData && zauga.userData.static === true ? 0 : this.computeStaticSignature(zauga, zaugb);
             if (zaugc && zaugc.camera === zaugb && zaugc.signature === zaugd) {
                 this.renderQueue = zaugc.queue;
                 return this.renderQueue;
@@ -1529,7 +1529,7 @@ class WebGLRenderer {
         var zaugb = this.gl, zaugc = zauga ? "__faoxomBasicInstanced" : "__faoxomBasic";
         if (this.programCache[zaugc]) return this.programCache[zaugc];
         var zaugd = zauga ? "attribute vec3 position; attribute vec4 instanceMatrix0; attribute vec4 instanceMatrix1; attribute vec4 instanceMatrix2; attribute vec4 instanceMatrix3; uniform mat4 viewMatrix; uniform mat4 projectionMatrix; void main(){ mat4 model=mat4(instanceMatrix0,instanceMatrix1,instanceMatrix2,instanceMatrix3); gl_Position=projectionMatrix*viewMatrix*model*vec4(position,1.0); }" : "attribute vec3 position; uniform mat4 modelMatrix; uniform mat4 viewMatrix; uniform mat4 projectionMatrix; void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.0); }";
-        var zauge = "precision mediump float; uniform vec3 color; uniform float opacity; uniform int outputEncoding; vec3 linearToSRGB(vec3 v){vec3 low=v*12.92;vec3 high=1.055*pow(max(v,vec3(0.0)),vec3(1.0/2.4))-0.055;return mix(low,high,step(vec3(0.0031308),v));} void main(){vec3 encoded=outputEncoding==1?linearToSRGB(color):color;gl_FragColor=vec4(encoded,opacity);}";
+        var zauge = "precision mediump float; uniform vec3 color; uniform float opacity; void main(){gl_FragColor=vec4(color,opacity);}";
         var zaugf = this.compileShader(zaugb.VERTEX_SHADER, zaugd), zaugg = this.compileShader(zaugb.FRAGMENT_SHADER, zauge);
         if (!zaugf || !zaugg) return null;
         var zaugh = zaugb.createProgram();
@@ -1561,7 +1561,8 @@ class WebGLRenderer {
             zaugk.geometry = null;
             zaugk.camera = null;
         }
-        if (zaugk.camera !== zaugb) {
+        var zaugka = zaugb.matrixAutoUpdate === false && zaugb.userData && zaugb.userData.static === true;
+        if (zaugk.camera !== zaugb || !zaugka) {
             zaugc.uniformMatrix4fv(zaugj.uniforms.viewMatrix, false, zaugb.matrixWorldInverse.elements);
             zaugc.uniformMatrix4fv(zaugj.uniforms.projectionMatrix, false, zaugb.projectionMatrix.elements);
             zaugk.camera = zaugb;
@@ -1652,18 +1653,46 @@ class WebGLRenderer {
             }
             zaugk.side = zaugw;
         }
-        if (zaugk.color !== zaugd.color || zaugk.opacity !== zaugd.opacity) {
-            zaugc.uniform3f(zaugj.uniforms.color, zaugd.color.r, zaugd.color.g, zaugd.color.b);
+        var zaugkb = this.outputColorSpace === "srgb", zaugkc, zaugkd, zaugke;
+        if (zaugd._faoxomBasicColorSpace === zaugkb && zaugd._faoxomBasicColorR === zaugd.color.r && zaugd._faoxomBasicColorG === zaugd.color.g && zaugd._faoxomBasicColorB === zaugd.color.b) {
+            zaugkc = zaugd._faoxomBasicUploadR;
+            zaugkd = zaugd._faoxomBasicUploadG;
+            zaugke = zaugd._faoxomBasicUploadB;
+        } else {
+            zaugkc = zaugd.color.r;
+            zaugkd = zaugd.color.g;
+            zaugke = zaugd.color.b;
+            zaugd._faoxomBasicColorSpace = zaugkb;
+            zaugd._faoxomBasicColorR = zaugkc;
+            zaugd._faoxomBasicColorG = zaugkd;
+            zaugd._faoxomBasicColorB = zaugke;
+            if (zaugkb) {
+                zaugkc = zaugkc <= .0031308 ? zaugkc * 12.92 : 1.055 * Math.pow(Math.max(0, zaugkc), 1 / 2.4) - .055;
+                zaugkd = zaugkd <= .0031308 ? zaugkd * 12.92 : 1.055 * Math.pow(Math.max(0, zaugkd), 1 / 2.4) - .055;
+                zaugke = zaugke <= .0031308 ? zaugke * 12.92 : 1.055 * Math.pow(Math.max(0, zaugke), 1 / 2.4) - .055;
+            }
+            zaugd._faoxomBasicUploadR = zaugkc;
+            zaugd._faoxomBasicUploadG = zaugkd;
+            zaugd._faoxomBasicUploadB = zaugke;
+        }
+        if (zaugk.color !== zaugd.color || zaugk.colorR !== zaugkc || zaugk.colorG !== zaugkd || zaugk.colorB !== zaugke || zaugk.opacity !== zaugd.opacity) {
+            zaugc.uniform3f(zaugj.uniforms.color, zaugkc, zaugkd, zaugke);
             zaugc.uniform1f(zaugj.uniforms.opacity, zaugd.opacity);
             zaugk.color = zaugd.color;
+            zaugk.colorR = zaugkc;
+            zaugk.colorG = zaugkd;
+            zaugk.colorB = zaugke;
             zaugk.opacity = zaugd.opacity;
         }
-        var zaugka = this.outputColorSpace === "srgb" ? 1 : 0;
-        if (zaugk.outputEncoding !== zaugka) {
-            zaugc.uniform1i(zaugj.uniforms.outputEncoding, zaugka);
-            zaugk.outputEncoding = zaugka;
+        if (!zaugh && zaugj.uniforms.modelMatrix) {
+            var zaugkf = zauga._faoxomMatrixUpload, zaugkg = !zaugkf;
+            if (zaugkg) zaugkf = zauga._faoxomMatrixUpload = new Float32Array(16);
+            if (zaugkg || zauga.matrixAutoUpdate !== false || zauga._faoxomMatrixUploadVersion !== zauga._transformVersion) {
+                zaugkf.set(zauga.matrixWorld.elements);
+                zauga._faoxomMatrixUploadVersion = zauga._transformVersion;
+            }
+            zaugc.uniformMatrix4fv(zaugj.uniforms.modelMatrix, false, zaugkf);
         }
-        if (!zaugh && zaugj.uniforms.modelMatrix) zaugc.uniformMatrix4fv(zaugj.uniforms.modelMatrix, false, zauga.matrixWorld.elements);
         var zaugx = zauge.index, zaugy = zauge.drawRange || {
             start: 0,
             count: Infinity
@@ -2453,6 +2482,7 @@ class WebGLRenderer {
         this.info.render.triangles = 0;
         this.info.render.frame++;
         zaugf.depthMask(true);
+        if (this._basicState) this._basicState.depthWrite = true;
         this.setClearColor(zauga.background && zauga.background.color ? zauga.background.color : this.clearColor, zauga.background && zauga.background.alpha !== undefined ? zauga.background.alpha : this.clearAlpha);
         if (this.autoClear && (!zaugc || zaugc.clear !== false)) zaugf.clear(zaugf.COLOR_BUFFER_BIT | zaugf.DEPTH_BUFFER_BIT);
         var zaugm = zaugd && zauga._faoxomStaticLights ? zauga._faoxomStaticLights : [];
@@ -2477,7 +2507,7 @@ class WebGLRenderer {
             zaugf.viewport(zaugl ? zaugl.x : 0, zaugl ? zaugl.y : 0, zaugh, zaugi);
             this.setClearColor(zauga.background && zauga.background.color ? zauga.background.color : this.clearColor, zauga.background && zauga.background.alpha !== undefined ? zauga.background.alpha : this.clearAlpha);
         }
-        this._basicState = null;
+        if (this.shadowMap.enabled) this._basicState = null;
         var zaugo = this.collect(zauga, zaugb);
         var zaugp = zauga.fog;
         for (var zaugq = 0; zaugq < zaugo.length; zaugq++) {
@@ -2491,6 +2521,7 @@ class WebGLRenderer {
             this.draw(zaugr, zaugb, zaugm, zaugp, zauga.environment);
         }
         zaugf.depthMask(true);
+        if (this._basicState) this._basicState.depthWrite = true;
     }
     forgetGeometry(zauga) {
         var zaugb = this.gl;
