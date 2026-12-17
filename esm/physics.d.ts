@@ -126,12 +126,20 @@ export class TriMeshCollider {
 }
 
 export class CCDSolver {
-  static checkContinuousCollision(bodyA: RigidBody, bodyB: RigidBody, dt: number): { hit: boolean; timeOfImpact: number; normal: Vector3; point: Vector3 };
+  static sweepSphere(sphere: { center: Vector3; radius: number }, velocity: Vector3, collider: any, dt: number): { hit: boolean; toi: number; point?: Vector3 };
 }
+
+export function sweptAABB(bodyA: RigidBody, bodyB: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3 } | null;
+export function sweptPlane(body: RigidBody, plane: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3 } | null;
 
 export class Constraint {
   bodyA: RigidBody;
   bodyB: RigidBody;
+  enabled: boolean;
+  stiffness: number;
+  damping: number;
+  breakForce: number;
+  lastForce: number;
   constructor(bodyA: RigidBody, bodyB: RigidBody);
   solve(dt: number): void;
 }
@@ -139,24 +147,39 @@ export class Constraint {
 export class DistanceJoint extends Constraint {
   distance: number;
   constructor(bodyA: RigidBody, bodyB: RigidBody, distance?: number);
+  solve(dt: number): void;
 }
 
 export class HingeJoint extends Constraint {
   axis: Vector3;
   anchorA: Vector3;
   anchorB: Vector3;
+  localAxisA: Vector3;
+  localAxisB: Vector3;
+  minAngle: number;
+  maxAngle: number;
+  motorSpeed: number;
+  maxTorque: number;
   constructor(bodyA: RigidBody, bodyB: RigidBody, axis?: Vector3, anchorA?: Vector3, anchorB?: Vector3);
+  solve(dt: number): void;
 }
 
 export class BallAndSocketJoint extends Constraint {
   anchorA: Vector3;
   anchorB: Vector3;
   constructor(bodyA: RigidBody, bodyB: RigidBody, anchorA?: Vector3, anchorB?: Vector3);
+  solve(dt: number): void;
 }
 
 export class SliderJoint extends Constraint {
   axis: Vector3;
-  constructor(bodyA: RigidBody, bodyB: RigidBody, axis?: Vector3);
+  localAxis: Vector3;
+  minLimit: number;
+  maxLimit: number;
+  motorSpeed: number;
+  maxForce: number;
+  constructor(bodyA: RigidBody, bodyB: RigidBody, axis?: Vector3, minLimit?: number, maxLimit?: number);
+  solve(dt: number): void;
 }
 
 export class SpringJoint extends Constraint {
@@ -164,6 +187,7 @@ export class SpringJoint extends Constraint {
   stiffness: number;
   damping: number;
   constructor(bodyA: RigidBody, bodyB: RigidBody, restLength?: number, stiffness?: number, damping?: number);
+  solve(dt: number): void;
 }
 
 export class RagdollChain {
@@ -275,7 +299,7 @@ export class PhysicsWorld {
   manifolds: ContactManifoldCache;
   islandBuilder: PhysicsIslandBuilder;
   islands: PhysicsIsland[];
-  stats: { steps: number; bodies: number; broadphasePairs: number; narrowphaseTests: number; contacts: number; manifolds: number; islands: number; sleeping: number; stepMs: number };
+  stats: { steps: number; bodies: number; broadphasePairs: number; narrowphaseTests: number; contacts: number; manifolds: number; islands: number; activeIslands: number; sleeping: number; stepMs: number };
   onCollisionStart: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionStay: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionEnd: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;

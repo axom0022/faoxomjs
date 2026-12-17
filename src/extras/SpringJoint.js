@@ -1,21 +1,22 @@
-import { Constraint } from "./Constraint.js";
+import { constraintInverseMass, Constraint } from "./Constraint.js";
 
 class SpringJoint extends Constraint {
     constructor(zajca, zajcb, zajcc, zajcd, zajce) {
         super(zajca, zajcb);
         this.restLength = zajcc !== undefined ? zajcc : zajca.position.distanceTo(zajcb.position);
-        this.stiffness = zajcd || 50;
-        this.damping = zajce || 2;
+        this.stiffness = zajcd === undefined ? 50 : zajcd;
+        this.damping = zajce === undefined ? 2 : zajce;
     }
     solve(zajca) {
-        var zajcb = this.bodyB.position.clone().sub(this.bodyA.position);
-        var zajcc = zajcb.length();
-        if (zajcc === 0) return;
-        var zajcd = (zajcc - this.restLength) * this.stiffness;
-        var zajce = zajcb.normalize();
-        var zajcf = zajce.multiplyScalar(zajcd * zajca);
-        if (!this.bodyA.isStatic && this.bodyA.velocity) this.bodyA.velocity.add(zajcf);
-        if (!this.bodyB.isStatic && this.bodyB.velocity) this.bodyB.velocity.sub(zajcf);
+        var zajcb = this.bodyB.position.clone().sub(this.bodyA.position), zajcc = zajcb.length();
+        if (zajcc < 1e-9) return;
+        var zajcd = zajcb.multiplyScalar(1 / zajcc), zajce = this.bodyB.velocity.clone().sub(this.bodyA.velocity).dot(zajcd);
+        var zajcf = (zajcc - this.restLength) * this.stiffness + zajce * this.damping;
+        var zajcg = constraintInverseMass(this.bodyA), zajch = constraintInverseMass(this.bodyB);
+        if (zajcg) this.bodyA.velocity.addScaledVector(zajcd, zajcf * zajca * zajcg);
+        if (zajch) this.bodyB.velocity.addScaledVector(zajcd, -zajcf * zajca * zajch);
+        this.lastForce = Math.abs(zajcf);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 

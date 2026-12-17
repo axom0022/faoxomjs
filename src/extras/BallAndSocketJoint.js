@@ -1,14 +1,17 @@
-import { Constraint } from "./Constraint.js";
+import { Constraint, constraintLocalPoint, constraintWorldPoint, solvePointConstraint } from "./Constraint.js";
 
 class BallAndSocketJoint extends Constraint {
-    constructor(zagka, zagkb, zagkc) {
+    constructor(zagka, zagkb, zagkc, zagkd) {
         super(zagka, zagkb);
-        this.anchor = zagkc || zagka.position.clone();
+        var worldA = zagkc || zagka.position, worldB = zagkd || worldA;
+        this.anchorA = constraintLocalPoint(zagka, worldA);
+        this.anchorB = constraintLocalPoint(zagkb, worldB);
     }
     solve(zagka) {
-        var zagkb = this.anchor;
-        if (!this.bodyA.isStatic) this.bodyA.position.copy(zagkb);
-        if (!this.bodyB.isStatic) this.bodyB.position.copy(zagkb);
+        var zagkb = constraintWorldPoint(this.bodyA, this.anchorA), zagkc = constraintWorldPoint(this.bodyB, this.anchorB);
+        var zagkd = solvePointConstraint(this.bodyA, this.bodyB, zagkb, zagkc, this.stiffness);
+        this.lastForce = zagkd / Math.max(zagka, 1e-6);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 

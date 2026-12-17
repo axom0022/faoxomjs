@@ -25472,7 +25472,7 @@ class PhysicsIslandBuilder {
         for (var constraintIndex = 0; constraintIndex < constraints.length; constraintIndex++) { var constraint = constraints[constraintIndex], bodyA = constraint.bodyA || constraint.a, bodyB = constraint.bodyB || constraint.b, ca = indexByBody.get(bodyA), cb = indexByBody.get(bodyB); if (ca !== undefined && cb !== undefined) this.union(ca, cb); }
         for (var bodyIndex = 0; bodyIndex < count; bodyIndex++) { if (bodies[bodyIndex].isStatic) continue; var root = this.find(bodyIndex), island = islands.get(root); if (!island) { island = { id: root, bodies: [], pairs: [], constraints: [], sleeping: true }; islands.set(root, island); } island.bodies.push(bodies[bodyIndex]); if (!bodies[bodyIndex].sleeping) island.sleeping = false; }
         for (var p = 0; p < pairs.length; p++) { var pa = indexByBody.get(pairs[p][0]), pb = indexByBody.get(pairs[p][1]), dynamic = pa !== undefined && !bodies[pa].isStatic ? pa : pb; if (dynamic !== undefined) { var pairIsland = islands.get(this.find(dynamic)); if (pairIsland) pairIsland.pairs.push(pairs[p]); } }
-        for (var c = 0; c < constraints.length; c++) { var source = constraints[c].bodyA || constraints[c].a, sourceIndex = indexByBody.get(source); if (sourceIndex !== undefined) { var constraintIsland = islands.get(this.find(sourceIndex)); if (constraintIsland) constraintIsland.constraints.push(constraints[c]); } }
+        for (var c = 0; c < constraints.length; c++) { var constraintBodyA = constraints[c].bodyA || constraints[c].a, constraintBodyB = constraints[c].bodyB || constraints[c].b, sourceIndex = indexByBody.get(constraintBodyA); if (sourceIndex === undefined || bodies[sourceIndex].isStatic) sourceIndex = indexByBody.get(constraintBodyB); if (sourceIndex !== undefined) { var constraintIsland = islands.get(this.find(sourceIndex)); if (constraintIsland) constraintIsland.constraints.push(constraints[c]); } }
         return Array.from(islands.values()).sort(function(a, b) { return a.id - b.id; });
     }
 }
@@ -25508,7 +25508,7 @@ class PhysicsWorld {
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
         this.islands = [];
-        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, sleeping: 0, stepMs: 0 };
+        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, activeIslands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
@@ -25596,10 +25596,16 @@ class PhysicsWorld {
         this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
         this.stats.broadphasePairs = this._stepPairs.length;
         this.stats.islands = this.islands.length;
+        this.stats.activeIslands = 0;
+        for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;
         this.stats.narrowphaseTests = 0;
-        for (var zaikh = 0; zaikh < this.iterations; zaikh++) {
-            for (var zaiki = 0; zaiki < this.constraints.length; zaiki++) this.constraints[zaiki].solve(zaika);
-            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs, zaikh);
+        for (var zaiki = 0; zaiki < this.iterations; zaiki++) {
+            for (var zaikj = 0; zaikj < this.islands.length; zaikj++) {
+                var zaikja = this.islands[zaikj];
+                if (zaikja.sleeping) { if (zaiki === 0) this.resolveCollisions(false, zaikja.pairs, zaiki); continue; }
+                for (var zaikjb = 0; zaikjb < zaikja.constraints.length; zaikjb++) if (zaikja.constraints[zaikjb].enabled !== false) zaikja.constraints[zaikjb].solve(zaika);
+                this.resolveCollisions(zaiki === this.iterations - 1, zaikja.pairs, zaiki);
+            }
         }
         this._stepPairs = null;
         this.manifolds.endFrame();
@@ -25635,25 +25641,21 @@ class PhysicsWorld {
         for (var zaika = 0; zaika < this.bodies.length; zaika++) {
             var zaikb = this.bodies[zaika];
             if (!zaikb.ccd || zaikb.isStatic || zaikb.previousPosition.distanceTo(zaikb.position) < zaikb.ccdMotionThreshold) continue;
-            var zaikc = (new Vector3).subVectors(zaikb.position, zaikb.previousPosition);
-            var zaikd = zaikc.length();
-            if (!zaikd) continue;
-            var zaike = new Ray(zaikb.previousPosition, zaikc);
-            for (var zaikf = 0; zaikf < this.bodies.length; zaikf++) {
-                var zaikg = this.bodies[zaikf];
-                if (zaikg === zaikb || !zaikg.isStatic) continue;
-                var zaikh = zaikg.shape.getAABB(zaikg.position, null, zaikg.rotation);
-                var zaiki = faoxomshapeextents(zaikb.shape);
-                zaikh.min.sub(zaiki);
-                zaikh.max.add(zaiki);
-                var zaikj = zaike.intersectBox(zaikh);
-                if (zaikj && zaikb.previousPosition.distanceTo(zaikj) <= zaikd) {
-                    zaikb.position.copy(zaikj);
-                    zaikb.velocity.multiplyScalar(.1);
-                    zaikb.syncObject();
-                    break;
-                }
+            var zaikc = null, zaikd = null;
+            for (var zaike = 0; zaike < this.bodies.length; zaike++) {
+                var zaikf = this.bodies[zaike];
+                if (zaikf === zaikb || zaikf.isSensor) continue;
+                if (((zaikb.collisionMask >>> 0) & (zaikf.collisionGroup >>> 0)) === 0 || ((zaikf.collisionMask >>> 0) & (zaikb.collisionGroup >>> 0)) === 0) continue;
+                var zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
+                if (zaikg && (!zaikc || zaikg.toi < zaikc.toi)) { zaikc = zaikg; zaikd = zaikf; }
             }
+            if (!zaikc) continue;
+            var zaikh = (new Vector3).subVectors(zaikb.position, zaikb.previousPosition);
+            zaikb.position.copy(zaikb.previousPosition).addScaledVector(zaikh, Math.max(0, zaikc.toi - 1e-4));
+            var zaiki = zaikd && !zaikd.isStatic ? zaikd.velocity : new Vector3;
+            var zaikj = zaikb.velocity.clone().sub(zaiki).dot(zaikc.normal);
+            if (zaikj < 0) zaikb.velocity.addScaledVector(zaikc.normal, -zaikj);
+            zaikb.syncObject();
         }
     }
     collectPotentialPairs() {
@@ -25738,7 +25740,7 @@ class PhysicsWorld {
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
             if (zaikd.isStatic && zaike.isStatic) continue;
-            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); continue; }
+            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); var zaikda = this.contactKey(zaikd, zaike), zaikdb = this._activeContacts.get(zaikda); if (zaikdb) this._stepContacts.set(zaikda, zaikdb); continue; }
             if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
@@ -41036,11 +41038,79 @@ class CCDSolver {
 }
 
 
+function constraintInverseMass(body) { return !body || body.isStatic || body.isKinematic ? 0 : body.inverseMass; }
+
+function constraintWorldPoint(body, local, target) { return (target || new Vector3).copy(local).applyQuaternion(body.rotation).add(body.position); }
+
+function constraintLocalPoint(body, world, target) { return (target || new Vector3).subVectors(world, body.position).applyQuaternion(body.rotation.clone().invert()); }
+
+function solvePointConstraint(bodyA, bodyB, pointA, pointB, stiffness) {
+    var inverseA = constraintInverseMass(bodyA), inverseB = constraintInverseMass(bodyB), total = inverseA + inverseB;
+    if (!total) return 0;
+    var error = (new Vector3).subVectors(pointB, pointA), length = error.length();
+    if (length < 1e-9) return 0;
+    error.multiplyScalar((stiffness === undefined ? 1 : stiffness) / total);
+    if (inverseA) bodyA.position.addScaledVector(error, inverseA);
+    if (inverseB) bodyB.position.addScaledVector(error, -inverseB);
+    return length;
+}
+
+function sweptAABB(bodyA, bodyB, margin) {
+    margin = margin || 0;
+    var previousA = bodyA.previousPosition || bodyA.position;
+    var previousB = bodyB.previousPosition || bodyB.position;
+    var movementA = (new Vector3).subVectors(bodyA.position, previousA);
+    var movementB = bodyB.isStatic ? new Vector3 : (new Vector3).subVectors(bodyB.position, previousB);
+    var relative = movementA.sub(movementB);
+    if (relative.lengthSq() < 1e-16) return null;
+    var a = bodyA.shape.getAABB(previousA, null, bodyA.previousRotation || bodyA.rotation);
+    var b = bodyB.shape.getAABB(previousB, null, bodyB.previousRotation || bodyB.rotation);
+    var entry = -Infinity, exit = Infinity, axis = -1, sign = 0;
+    for (var index = 0; index < 3; index++) {
+        var key = index === 0 ? "x" : index === 1 ? "y" : "z";
+        var velocity = relative[key];
+        var expandedMin = b.min[key] - (a.max[key] - previousA[key]) - margin;
+        var expandedMax = b.max[key] + (previousA[key] - a.min[key]) + margin;
+        if (Math.abs(velocity) < 1e-12) {
+            if (previousA[key] < expandedMin || previousA[key] > expandedMax) return null;
+            continue;
+        }
+        var first = (expandedMin - previousA[key]) / velocity;
+        var second = (expandedMax - previousA[key]) / velocity;
+        var axisSign = -1;
+        if (first > second) { var swap = first; first = second; second = swap; axisSign = 1; }
+        if (first > entry) { entry = first; axis = index; sign = axisSign; }
+        if (second < exit) exit = second;
+        if (entry > exit) return null;
+    }
+    if (entry < 0 || entry > 1 || exit < 0) return null;
+    var normal = new Vector3;
+    if (axis === 0) normal.x = sign; else if (axis === 1) normal.y = sign; else normal.z = sign;
+    return { toi: entry, normal: normal, relativeMotion: relative };
+}
+
+function sweptPlane(body, plane, margin) {
+    var normal = (plane.shape.normal ? plane.shape.normal.clone() : new Vector3(0, 1, 0)).normalize().applyQuaternion(plane.rotation);
+    var origin = plane.position.clone().addScaledVector(normal, plane.shape.constant || 0);
+    var extents = faoxomshapeextents(body.shape);
+    var radius = Math.abs(normal.x) * extents.x + Math.abs(normal.y) * extents.y + Math.abs(normal.z) * extents.z + (margin || 0);
+    var previous = body.previousPosition || body.position;
+    var previousDistance = previous.clone().sub(origin).dot(normal) - radius;
+    var currentDistance = body.position.clone().sub(origin).dot(normal) - radius;
+    if (previousDistance <= 0 || currentDistance > 0 || previousDistance === currentDistance) return null;
+    var toi = previousDistance / (previousDistance - currentDistance);
+    return toi >= 0 && toi <= 1 ? { toi: toi, normal: normal, relativeMotion: body.position.clone().sub(previous) } : null;
+}
+
 class Constraint {
     constructor(zagsa, zagsb) {
         this.bodyA = zagsa;
         this.bodyB = zagsb;
         this.enabled = true;
+        this.stiffness = 1;
+        this.damping = 0;
+        this.breakForce = Infinity;
+        this.lastForce = 0;
     }
     solve(zagsa) {}
 }
@@ -41051,48 +41121,72 @@ class DistanceJoint extends Constraint {
         super(zahca, zahcb);
         this.distance = zahcc !== undefined ? zahcc : zahca.position.distanceTo(zahcb.position);
         this.stiffness = 1;
+        this.damping = .1;
     }
     solve(zahca) {
-        var zahcb = this.bodyB.position.clone().sub(this.bodyA.position);
-        var zahcc = zahcb.length();
-        if (zahcc === 0) return;
-        var zahcd = (zahcc - this.distance) / zahcc;
-        var zahce = zahcb.multiplyScalar(zahcd * .5 * this.stiffness);
-        if (!this.bodyA.isStatic) this.bodyA.position.add(zahce);
-        if (!this.bodyB.isStatic) this.bodyB.position.sub(zahce);
+        var zahcb = this.bodyB.position.clone().sub(this.bodyA.position), zahcc = zahcb.length();
+        if (zahcc < 1e-9) return;
+        var zahcd = constraintInverseMass(this.bodyA), zahce = constraintInverseMass(this.bodyB), zahcf = zahcd + zahce;
+        if (!zahcf) return;
+        var zahcg = zahcc - this.distance, zahch = zahcb.multiplyScalar(1 / zahcc);
+        var zahci = zahcg * this.stiffness / zahcf;
+        if (zahcd) this.bodyA.position.addScaledVector(zahch, zahci * zahcd);
+        if (zahce) this.bodyB.position.addScaledVector(zahch, -zahci * zahce);
+        var zahcj = this.bodyB.velocity.clone().sub(this.bodyA.velocity).dot(zahch), zahck = zahcj * this.damping / zahcf;
+        if (zahcd) this.bodyA.velocity.addScaledVector(zahch, zahck * zahcd);
+        if (zahce) this.bodyB.velocity.addScaledVector(zahch, -zahck * zahce);
+        this.lastForce = Math.abs(zahci) / Math.max(zahca, 1e-6);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 
 
 class HingeJoint extends Constraint {
-    constructor(zahua, zahub, zahuc, zahud) {
+    constructor(zahua, zahub, zahuc, zahud, zahue) {
         super(zahua, zahub);
-        this.axis = zahuc || new Vector3(0, 1, 0);
-        this.anchor = zahud || zahua.position.clone();
-        this.minAngle = -Math.PI / 2;
-        this.maxAngle = Math.PI / 2;
+        this.axis = zahuc ? zahuc.clone().normalize() : new Vector3(0, 1, 0);
+        var anchorA = zahud || zahua.position, anchorB = zahue || anchorA;
+        this.anchorA = constraintLocalPoint(zahua, anchorA);
+        this.anchorB = constraintLocalPoint(zahub, anchorB);
+        this.localAxisA = this.axis.clone().applyQuaternion(zahua.rotation.clone().invert());
+        this.localAxisB = this.axis.clone().applyQuaternion(zahub.rotation.clone().invert());
+        this.minAngle = -Infinity;
+        this.maxAngle = Infinity;
         this.motorSpeed = 0;
         this.maxTorque = 0;
     }
     solve(zahua) {
-        if (!this.bodyA.isStatic && !this.bodyB.isStatic) {
-            var zahub = this.bodyA.position.clone().sub(this.anchor);
-            this.bodyA.position.sub(zahub.multiplyScalar(.5));
-            this.bodyB.position.add(zahub.multiplyScalar(.5));
+        var zahub = constraintWorldPoint(this.bodyA, this.anchorA), zahuc = constraintWorldPoint(this.bodyB, this.anchorB);
+        var zahud = solvePointConstraint(this.bodyA, this.bodyB, zahub, zahuc, this.stiffness);
+        var zahue = this.localAxisA.clone().applyQuaternion(this.bodyA.rotation).normalize(), zahuf = this.localAxisB.clone().applyQuaternion(this.bodyB.rotation).normalize();
+        var zahug = (new Vector3).crossVectors(zahuf, zahue), zahuh = constraintInverseMass(this.bodyA), zahui = constraintInverseMass(this.bodyB), zahuj = zahuh + zahui;
+        if (zahuj && zahug.lengthSq() > 1e-12) {
+            if (zahuh) this.bodyA.angularVelocity.addScaledVector(zahug, -this.stiffness * zahuh / Math.max(zahua, 1e-6) / zahuj);
+            if (zahui) this.bodyB.angularVelocity.addScaledVector(zahug, this.stiffness * zahui / Math.max(zahua, 1e-6) / zahuj);
         }
+        if (zahuj && this.maxTorque > 0) {
+            var zahuk = this.bodyB.angularVelocity.clone().sub(this.bodyA.angularVelocity).dot(zahue), zahul = Math.max(-this.maxTorque * zahua, Math.min(this.maxTorque * zahua, (this.motorSpeed - zahuk) / zahuj));
+            if (zahuh) this.bodyA.angularVelocity.addScaledVector(zahue, -zahul * zahuh);
+            if (zahui) this.bodyB.angularVelocity.addScaledVector(zahue, zahul * zahui);
+        }
+        this.lastForce = zahud / Math.max(zahua, 1e-6);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 
 
 class BallAndSocketJoint extends Constraint {
-    constructor(zagka, zagkb, zagkc) {
+    constructor(zagka, zagkb, zagkc, zagkd) {
         super(zagka, zagkb);
-        this.anchor = zagkc || zagka.position.clone();
+        var worldA = zagkc || zagka.position, worldB = zagkd || worldA;
+        this.anchorA = constraintLocalPoint(zagka, worldA);
+        this.anchorB = constraintLocalPoint(zagkb, worldB);
     }
     solve(zagka) {
-        var zagkb = this.anchor;
-        if (!this.bodyA.isStatic) this.bodyA.position.copy(zagkb);
-        if (!this.bodyB.isStatic) this.bodyB.position.copy(zagkb);
+        var zagkb = constraintWorldPoint(this.bodyA, this.anchorA), zagkc = constraintWorldPoint(this.bodyB, this.anchorB);
+        var zagkd = solvePointConstraint(this.bodyA, this.bodyB, zagkb, zagkc, this.stiffness);
+        this.lastForce = zagkd / Math.max(zagka, 1e-6);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 
@@ -41101,15 +41195,30 @@ class SliderJoint extends Constraint {
     constructor(zaiya, zaiyb, zaiyc, zaiyd, zaiye) {
         super(zaiya, zaiyb);
         this.axis = zaiyc ? zaiyc.clone().normalize() : new Vector3(1, 0, 0);
+        this.localAxis = this.axis.clone().applyQuaternion(zaiya.rotation.clone().invert());
+        this.reference = zaiyb.position.clone().sub(zaiya.position);
         this.minLimit = zaiyd !== undefined ? zaiyd : -1;
         this.maxLimit = zaiye !== undefined ? zaiye : 1;
+        this.motorSpeed = 0;
+        this.maxForce = 0;
     }
     solve(zaiya) {
-        var zaiyb = this.bodyB.position.clone().sub(this.bodyA.position);
-        var zaiyc = zaiyb.dot(this.axis);
-        var zaiyd = Math.max(this.minLimit, Math.min(this.maxLimit, zaiyc));
-        var zaiye = this.bodyA.position.clone().add(this.axis.clone().multiplyScalar(zaiyd));
-        if (!this.bodyB.isStatic) this.bodyB.position.copy(zaiye);
+        var zaiyb = this.localAxis.clone().applyQuaternion(this.bodyA.rotation).normalize();
+        var zaiyc = this.bodyB.position.clone().sub(this.bodyA.position), zaiyd = zaiyc.dot(zaiyb);
+        var zaiye = zaiyc.clone().addScaledVector(zaiyb, -zaiyd);
+        var zaiyf = Math.max(this.minLimit, Math.min(this.maxLimit, zaiyd)), zaiyg = zaiyd - zaiyf;
+        zaiye.addScaledVector(zaiyb, zaiyg);
+        var zaiyh = constraintInverseMass(this.bodyA), zaiyi = constraintInverseMass(this.bodyB), zaiyj = zaiyh + zaiyi;
+        if (!zaiyj) return;
+        if (zaiyh) this.bodyA.position.addScaledVector(zaiye, zaiyh * this.stiffness / zaiyj);
+        if (zaiyi) this.bodyB.position.addScaledVector(zaiye, -zaiyi * this.stiffness / zaiyj);
+        if (this.maxForce > 0) {
+            var zaiyk = this.bodyB.velocity.clone().sub(this.bodyA.velocity).dot(zaiyb), zaiyl = Math.max(-this.maxForce * zaiya, Math.min(this.maxForce * zaiya, (this.motorSpeed - zaiyk) / zaiyj));
+            if (zaiyh) this.bodyA.velocity.addScaledVector(zaiyb, -zaiyl * zaiyh);
+            if (zaiyi) this.bodyB.velocity.addScaledVector(zaiyb, zaiyl * zaiyi);
+        }
+        this.lastForce = zaiye.length() / Math.max(zaiya, 1e-6);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 
@@ -41118,18 +41227,19 @@ class SpringJoint extends Constraint {
     constructor(zajca, zajcb, zajcc, zajcd, zajce) {
         super(zajca, zajcb);
         this.restLength = zajcc !== undefined ? zajcc : zajca.position.distanceTo(zajcb.position);
-        this.stiffness = zajcd || 50;
-        this.damping = zajce || 2;
+        this.stiffness = zajcd === undefined ? 50 : zajcd;
+        this.damping = zajce === undefined ? 2 : zajce;
     }
     solve(zajca) {
-        var zajcb = this.bodyB.position.clone().sub(this.bodyA.position);
-        var zajcc = zajcb.length();
-        if (zajcc === 0) return;
-        var zajcd = (zajcc - this.restLength) * this.stiffness;
-        var zajce = zajcb.normalize();
-        var zajcf = zajce.multiplyScalar(zajcd * zajca);
-        if (!this.bodyA.isStatic && this.bodyA.velocity) this.bodyA.velocity.add(zajcf);
-        if (!this.bodyB.isStatic && this.bodyB.velocity) this.bodyB.velocity.sub(zajcf);
+        var zajcb = this.bodyB.position.clone().sub(this.bodyA.position), zajcc = zajcb.length();
+        if (zajcc < 1e-9) return;
+        var zajcd = zajcb.multiplyScalar(1 / zajcc), zajce = this.bodyB.velocity.clone().sub(this.bodyA.velocity).dot(zajcd);
+        var zajcf = (zajcc - this.restLength) * this.stiffness + zajce * this.damping;
+        var zajcg = constraintInverseMass(this.bodyA), zajch = constraintInverseMass(this.bodyB);
+        if (zajcg) this.bodyA.velocity.addScaledVector(zajcd, zajcf * zajca * zajcg);
+        if (zajch) this.bodyB.velocity.addScaledVector(zajcd, -zajcf * zajca * zajch);
+        this.lastForce = Math.abs(zajcf);
+        if (this.lastForce > this.breakForce) this.enabled = false;
     }
 }
 
@@ -59557,6 +59667,10 @@ FaoxomJs.PersistentContactManifold = PersistentContactManifold;
 FaoxomJs.ContactManifoldCache = ContactManifoldCache;
 
 FaoxomJs.PhysicsIslandBuilder = PhysicsIslandBuilder;
+
+FaoxomJs.sweptAABB = sweptAABB;
+
+FaoxomJs.sweptPlane = sweptPlane;
 
 FaoxomJs.PhysicsWorld = PhysicsWorld;
 FaoxomJs.PHYSICS_REFERENCE_ENGINES = PHYSICS_REFERENCE_ENGINES;

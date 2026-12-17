@@ -4,6 +4,7 @@ import { Ray, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
 
 import { faoxomcollisioncontact } from "./faoxomcollisioncontact.js";
 import { ContactManifoldCache } from "./ContactManifold.js";
+import { sweptAABB, sweptPlane } from "./ContinuousCollision.js";
 import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
 
 class PhysicsWorld {
@@ -37,7 +38,7 @@ class PhysicsWorld {
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
         this.islands = [];
-        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, sleeping: 0, stepMs: 0 };
+        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, activeIslands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
@@ -125,10 +126,16 @@ class PhysicsWorld {
         this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
         this.stats.broadphasePairs = this._stepPairs.length;
         this.stats.islands = this.islands.length;
+        this.stats.activeIslands = 0;
+        for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;
         this.stats.narrowphaseTests = 0;
-        for (var zaikh = 0; zaikh < this.iterations; zaikh++) {
-            for (var zaiki = 0; zaiki < this.constraints.length; zaiki++) this.constraints[zaiki].solve(zaika);
-            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs, zaikh);
+        for (var zaiki = 0; zaiki < this.iterations; zaiki++) {
+            for (var zaikj = 0; zaikj < this.islands.length; zaikj++) {
+                var zaikja = this.islands[zaikj];
+                if (zaikja.sleeping) { if (zaiki === 0) this.resolveCollisions(false, zaikja.pairs, zaiki); continue; }
+                for (var zaikjb = 0; zaikjb < zaikja.constraints.length; zaikjb++) if (zaikja.constraints[zaikjb].enabled !== false) zaikja.constraints[zaikjb].solve(zaika);
+                this.resolveCollisions(zaiki === this.iterations - 1, zaikja.pairs, zaiki);
+            }
         }
         this._stepPairs = null;
         this.manifolds.endFrame();
@@ -164,25 +171,21 @@ class PhysicsWorld {
         for (var zaika = 0; zaika < this.bodies.length; zaika++) {
             var zaikb = this.bodies[zaika];
             if (!zaikb.ccd || zaikb.isStatic || zaikb.previousPosition.distanceTo(zaikb.position) < zaikb.ccdMotionThreshold) continue;
-            var zaikc = (new Vector3).subVectors(zaikb.position, zaikb.previousPosition);
-            var zaikd = zaikc.length();
-            if (!zaikd) continue;
-            var zaike = new Ray(zaikb.previousPosition, zaikc);
-            for (var zaikf = 0; zaikf < this.bodies.length; zaikf++) {
-                var zaikg = this.bodies[zaikf];
-                if (zaikg === zaikb || !zaikg.isStatic) continue;
-                var zaikh = zaikg.shape.getAABB(zaikg.position, null, zaikg.rotation);
-                var zaiki = faoxomshapeextents(zaikb.shape);
-                zaikh.min.sub(zaiki);
-                zaikh.max.add(zaiki);
-                var zaikj = zaike.intersectBox(zaikh);
-                if (zaikj && zaikb.previousPosition.distanceTo(zaikj) <= zaikd) {
-                    zaikb.position.copy(zaikj);
-                    zaikb.velocity.multiplyScalar(.1);
-                    zaikb.syncObject();
-                    break;
-                }
+            var zaikc = null, zaikd = null;
+            for (var zaike = 0; zaike < this.bodies.length; zaike++) {
+                var zaikf = this.bodies[zaike];
+                if (zaikf === zaikb || zaikf.isSensor) continue;
+                if (((zaikb.collisionMask >>> 0) & (zaikf.collisionGroup >>> 0)) === 0 || ((zaikf.collisionMask >>> 0) & (zaikb.collisionGroup >>> 0)) === 0) continue;
+                var zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
+                if (zaikg && (!zaikc || zaikg.toi < zaikc.toi)) { zaikc = zaikg; zaikd = zaikf; }
             }
+            if (!zaikc) continue;
+            var zaikh = (new Vector3).subVectors(zaikb.position, zaikb.previousPosition);
+            zaikb.position.copy(zaikb.previousPosition).addScaledVector(zaikh, Math.max(0, zaikc.toi - 1e-4));
+            var zaiki = zaikd && !zaikd.isStatic ? zaikd.velocity : new Vector3;
+            var zaikj = zaikb.velocity.clone().sub(zaiki).dot(zaikc.normal);
+            if (zaikj < 0) zaikb.velocity.addScaledVector(zaikc.normal, -zaikj);
+            zaikb.syncObject();
         }
     }
     collectPotentialPairs() {
@@ -267,7 +270,7 @@ class PhysicsWorld {
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
             if (zaikd.isStatic && zaike.isStatic) continue;
-            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); continue; }
+            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); var zaikda = this.contactKey(zaikd, zaike), zaikdb = this._activeContacts.get(zaikda); if (zaikdb) this._stepContacts.set(zaikda, zaikdb); continue; }
             if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
