@@ -160,6 +160,7 @@
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
     "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead",
     "benchmark:physics:stack": "node benchmarks/cross-engine-rigid-stack.mjs",
+    "matrix:physics:21": "node benchmarks/faoxom-21-workload-matrix.mjs --require-internal-pass",
     "benchmark:physics:memory": "node benchmarks/cross-engine-memory.mjs",
     "certify:physics:stack": "node benchmarks/certify-cross-engine-stack.mjs --require-lead",
     "benchmark:physics:sparse-sleep": "node benchmarks/cross-engine-sparse-sleep.mjs",
