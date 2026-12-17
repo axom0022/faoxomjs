@@ -162,6 +162,8 @@
     "benchmark:physics:stack": "node benchmarks/cross-engine-rigid-stack.mjs",
     "benchmark:physics:memory": "node benchmarks/cross-engine-memory.mjs",
     "certify:physics:stack": "node benchmarks/certify-cross-engine-stack.mjs --require-lead",
+    "benchmark:physics:sparse-sleep": "node benchmarks/cross-engine-sparse-sleep.mjs",
+    "certify:physics:sparse-sleep": "node benchmarks/certify-cross-engine-sparse-sleep.mjs --require-lead",
     "validate:physics": "node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
     "validate:physics:threaded-wasm": "node scripts/validate-physxom-threaded-wasm.mjs",
     "validate:physics:native": "node scripts/validate-physxom-native.mjs",
