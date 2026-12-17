@@ -26081,6 +26081,40 @@ async function loadPhysXomWasmBytes(options) {
     return response.arrayBuffer();
 }
 
+const PHYSXOM_THREADS_WASM = new Uint8Array([ 0, 97, 115, 109, 1, 0, 0, 0, 1, 14, 1, 96, 10, 127, 127, 127, 127, 127, 127, 125, 125, 125, 125, 0, 2, 18, 1, 3, 101, 110, 118, 6, 109, 101, 109, 111, 114, 121, 2, 3, 1, 255, 255, 3, 3, 2, 1, 0, 7, 22, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 9, 105, 110, 116, 101, 103, 114, 97, 116, 101, 0, 0, 10, 215, 1, 1, 212, 1, 1, 3, 127, 32, 4, 33, 10, 2, 64, 3, 64, 32, 10, 32, 5, 79, 13, 1, 32, 2, 32, 10, 106, 45, 0, 0, 69, 4, 64, 5, 32, 3, 32, 10, 106, 45, 0, 0, 65, 1, 70, 4, 64, 32, 0, 32, 10, 65, 12, 108, 106, 33, 11, 32, 1, 32, 10, 65, 12, 108, 106, 33, 12, 32, 12, 32, 12, 42, 2, 0, 32, 7, 32, 6, 148, 146, 56, 2, 0, 32, 12, 65, 4, 106, 32, 12, 65, 4, 106, 42, 2, 0, 32, 8, 32, 6, 148, 146, 56, 2, 0, 32, 12, 65, 8, 106, 32, 12, 65, 8, 106, 42, 2, 0, 32, 9, 32, 6, 148, 146, 56, 2, 0, 32, 11, 32, 11, 42, 2, 0, 32, 12, 42, 2, 0, 32, 6, 148, 146, 56, 2, 0, 32, 11, 65, 4, 106, 32, 11, 65, 4, 106, 42, 2, 0, 32, 12, 65, 4, 106, 42, 2, 0, 32, 6, 148, 146, 56, 2, 0, 32, 11, 65, 8, 106, 32, 11, 65, 8, 106, 42, 2, 0, 32, 12, 65, 8, 106, 42, 2, 0, 32, 6, 148, 146, 56, 2, 0, 11, 11, 32, 10, 65, 1, 106, 33, 10, 12, 0, 11, 11, 11 ]);
+const PHYSXOM_NODE_WORKER_SOURCE = `import { parentPort } from "node:worker_threads"; let kernel; parentPort.on("message", async message => { try { if (message.type === "init") { kernel = await WebAssembly.instantiate(message.module, { env: { memory: message.memory } }); parentPort.postMessage({ id: message.id, ok: true }); } else if (message.type === "step") { kernel.exports.integrate(...message.args); parentPort.postMessage({ id: message.id, ok: true }); } } catch (error) { parentPort.postMessage({ id: message.id, ok: false, error: String(error && error.stack || error) }); } });`;
+const PHYSXOM_BROWSER_WORKER_SOURCE = `let kernel; self.onmessage = async event => { const message = event.data; try { if (message.type === "init") { kernel = await WebAssembly.instantiate(message.module, { env: { memory: message.memory } }); self.postMessage({ id: message.id, ok: true }); } else if (message.type === "step") { kernel.exports.integrate(...message.args); self.postMessage({ id: message.id, ok: true }); } } catch (error) { self.postMessage({ id: message.id, ok: false, error: String(error && error.stack || error) }); } };`;
+
+class PhysXomThreadedWasmBackend {
+    constructor(options) { this.kind = "wasm-threads"; this.options = options || {}; this.store = this.options.bodyStore; if (!this.store) throw new Error("PhysXomThreadedWasmBackend requires a PhysXomBodyStore"); this.gravity = this.options.gravity || { x: 0, y: -9.81, z: 0 }; this.workerCount = Math.max(1, Math.min(32, this.options.threads || 4)); this.capabilities = new Set([ "data-oriented-core", "integration", "wasm", "threads" ]); this.workers = []; this.pending = new Map; this.sequence = 0; this.memory = null; this.layout = null; }
+    async init() {
+        if (typeof SharedArrayBuffer === "undefined" || typeof WebAssembly === "undefined") throw new Error("threaded WASM requires SharedArrayBuffer and WebAssembly");
+        this.memory = new WebAssembly.Memory({ initial: 1, maximum: 65535, shared: true }); var module = await WebAssembly.compile(this.options.wasmBytes || PHYSXOM_THREADS_WASM);
+        var NodeWorker = null; if (typeof process !== "undefined" && process.versions && process.versions.node) NodeWorker = (await import("node:worker_threads")).Worker;
+        for (var index = 0; index < this.workerCount; index++) {
+            var worker = NodeWorker ? new NodeWorker(PHYSXOM_NODE_WORKER_SOURCE, { eval: true }) : new Worker(URL.createObjectURL(new Blob([ PHYSXOM_BROWSER_WORKER_SOURCE ], { type: "text/javascript" })));
+            var receive = this.receive.bind(this); if (worker.on) worker.on("message", receive); else worker.onmessage = function(event) { receive(event.data); };
+            this.workers.push(worker); await this.request(worker, { type: "init", module: module, memory: this.memory });
+        }
+        return this;
+    }
+    receive(message) { var pending = this.pending.get(message.id); if (!pending) return; this.pending.delete(message.id); if (message.ok) pending.resolve(message); else pending.reject(new Error(message.error)); }
+    request(worker, message) { var backend = this; message.id = ++this.sequence; return new Promise(function(resolve, reject) { backend.pending.set(message.id, { resolve: resolve, reject: reject }); worker.postMessage(message); }); }
+    ensureBytes(bytes) { var missing = bytes - this.memory.buffer.byteLength; if (missing > 0) this.memory.grow(Math.ceil(missing / 65536)); }
+    bindStore() { var store = this.store, capacity = store.capacity, positionBytes = capacity * 12, velocityOffset = positionBytes, activeOffset = velocityOffset + positionBytes, typeOffset = activeOffset + capacity, bytes = typeOffset + capacity; var positions = store.position, velocities = store.linearVelocity, active = store.active, types = store.type; this.ensureBytes(bytes); store.position = new Float32Array(this.memory.buffer, 0, capacity * 3); store.linearVelocity = new Float32Array(this.memory.buffer, velocityOffset, capacity * 3); store.active = new Uint8Array(this.memory.buffer, activeOffset, capacity); store.type = new Uint8Array(this.memory.buffer, typeOffset, capacity); store.position.set(positions); store.linearVelocity.set(velocities); store.active.set(active); store.type.set(types); this.layout = { capacity: capacity, velocityOffset: velocityOffset, activeOffset: activeOffset, typeOffset: typeOffset }; }
+    async step(dt) {
+        if (!this.workers.length) throw new Error("PhysXomThreadedWasmBackend.init() must complete before step()");
+        if (!this.layout || this.layout.capacity !== this.store.capacity || this.store.position.buffer !== this.memory.buffer) this.bindStore();
+        var jobs = [], chunk = Math.ceil(this.store.count / this.workers.length);
+        for (var index = 0; index < this.workers.length; index++) { var start = index * chunk, end = Math.min(this.store.count, start + chunk); if (start >= end) break; jobs.push(this.request(this.workers[index], { type: "step", args: [ 0, this.layout.velocityOffset, this.layout.activeOffset, this.layout.typeOffset, start, end, dt, this.gravity.x || 0, this.gravity.y === undefined ? -9.81 : this.gravity.y, this.gravity.z || 0 ] })); }
+        await Promise.all(jobs); this.store.syncToBodies(); return { backend: this.kind, bodies: this.store.activeCount, threads: jobs.length, memoryBytes: this.memory.buffer.byteLength, zeroCopy: true };
+    }
+    snapshot() { return this.store.snapshot(); }
+    async dispose() { for (var index = 0; index < this.workers.length; index++) await this.workers[index].terminate(); this.workers.length = 0; this.pending.clear(); this.layout = null; return this; }
+}
+
+async function createPhysXomThreadedWasmBackend(options) { return (new PhysXomThreadedWasmBackend(options)).init(); }
+
 class PhysXomWasmBackend {
     constructor(options) {
         this.kind = "wasm-scalar";
@@ -26158,7 +26192,7 @@ class PhysXomJSBackend {
 
 class PhysXomEngine {
     constructor(options) { this.options = options || {}; this.registry = this.options.registry || new PhysicsBackendRegistry; this.bodyStore = new PhysXomBodyStore(this.options.capacity); this.backend = null; this.backendName = null; this.registerStaticBackends(); }
-    registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); if (typeof WebAssembly !== "undefined" && !this.registry.has("wasm-scalar")) this.registry.register("wasm-scalar", createPhysXomWasmBackend, [ "data-oriented-core", "integration", "wasm" ]); return this; }
+    registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); if (typeof WebAssembly !== "undefined" && !this.registry.has("wasm-scalar")) this.registry.register("wasm-scalar", createPhysXomWasmBackend, [ "data-oriented-core", "integration", "wasm" ]); if (typeof WebAssembly !== "undefined" && typeof SharedArrayBuffer !== "undefined" && !this.registry.has("wasm-threads")) this.registry.register("wasm-threads", createPhysXomThreadedWasmBackend, [ "data-oriented-core", "integration", "wasm", "threads" ]); return this; }
     async init(options) { options = Object.assign({ bodyStore: this.bodyStore }, this.options, options || {}); options.bodyStore = this.bodyStore; var requested = options.backend || "auto"; this.backendName = requested === "auto" ? this.registry.negotiate(options.requiredCapabilities || [], options.preference || [ "native", "wasm-simd-threads", "wasm-simd", "webgpu", "worker", "js", "wasm-scalar" ]) : requested; if (!this.backendName) throw new Error("no PhysXom backend satisfies the requested capabilities"); this.backend = await this.registry.create(this.backendName, options); return this; }
     step(dt) { if (!this.backend) throw new Error("PhysXomEngine.init() must complete before step()"); return this.backend.step(dt); }
     capabilityReport() { return { version: PHYSXOM_VERSION, selectedBackend: this.backendName, availableBackends: this.registry.list(), requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), memory: this.bodyStore.memoryUsage() }; }
@@ -59732,6 +59766,10 @@ FaoxomJs.PhysicsMaterialLibrary = PhysicsMaterialLibrary;
 FaoxomJs.combinePhysicsValue = combinePhysicsValue;
 FaoxomJs.PHYSXOM_VERSION = PHYSXOM_VERSION;
 FaoxomJs.PHYSXOM_REQUIRED_AREAS = PHYSXOM_REQUIRED_AREAS;
+FaoxomJs.PhysXomThreadedWasmBackend = PhysXomThreadedWasmBackend;
+
+FaoxomJs.createPhysXomThreadedWasmBackend = createPhysXomThreadedWasmBackend;
+
 FaoxomJs.PhysXomWasmBackend = PhysXomWasmBackend;
 
 FaoxomJs.createPhysXomWasmBackend = createPhysXomWasmBackend;
