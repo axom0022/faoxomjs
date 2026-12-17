@@ -121,6 +121,7 @@
     "src",
     "bindings",
     "codemods",
+    "benchmarks",
     "bin",
     "examples",
     "wasm",
@@ -157,13 +158,21 @@
     "test": "npm run typecheck",
     "validate:v10": "node scripts/validate-v10.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
-    "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead"
+    "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead",
+    "benchmark:physics:stack": "node benchmarks/cross-engine-rigid-stack.mjs",
+    "validate:physics": "node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
+    "validate:physics:threaded-wasm": "node scripts/validate-physxom-threaded-wasm.mjs",
+    "validate:physics:native": "node scripts/validate-physxom-native.mjs",
+    "validate:physics:browser": "node scripts/validate-browser-physics.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
   "devDependencies": {
     "@babylonjs/core": "9.26.1",
+    "@dimforge/rapier3d-compat": "0.19.3",
+    "cannon-es": "0.20.0",
+    "matter-js": "0.20.0",
     "playwright": "^1.65.0",
     "terser": "^5.51.4",
     "three": "0.186.1",

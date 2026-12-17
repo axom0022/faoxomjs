@@ -25936,6 +25936,8 @@ function physicsNow() { return typeof performance !== "undefined" && performance
 function physicsPercentile(values, amount) { if (!values.length) return 0; var sorted = values.slice().sort(function(a, b) { return a - b; }); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * amount))]; }
 function summarizePhysicsSamples(values) { return { samples: values.length, meanMs: values.length ? values.reduce(function(a, b) { return a + b; }, 0) / values.length : 0, medianMs: physicsPercentile(values, .5), p95Ms: physicsPercentile(values, .95), p99Ms: physicsPercentile(values, .99), minMs: values.length ? Math.min.apply(Math, values) : 0, maxMs: values.length ? Math.max.apply(Math, values) : 0 }; }
 
+function physicsMemoryBytes(value) { if (value === null || value === undefined) return null; if (typeof value === "number") return Number.isFinite(value) ? value : null; if (typeof value.bytes === "number") return value.bytes; if (typeof value.allocatedBytes === "number") return value.allocatedBytes; if (typeof value.memoryBytes === "number") return value.memoryBytes; return null; }
+
 class PhysicsBackendRegistry {
     constructor() { this.backends = new Map; }
     register(name, factory, capabilities) { if (!name || typeof factory !== "function") throw new TypeError("physics backend requires a name and factory"); this.backends.set(name, { name: name, factory: factory, capabilities: new Set(capabilities || []) }); return this; }
@@ -25984,10 +25986,13 @@ class PhysicsCertificationSuite {
             for (var engine of PHYSICS_REFERENCE_ENGINES) if (engine !== "faoxomjs" && entries[engine]) {
                 var other = entries[engine], comparison = { proven: false };
                 if (faoxom && faoxom.timing && other.timing && faoxom.validation && faoxom.validation.ok && other.validation && other.validation.ok && other.timing.medianMs > 0) {
+                    comparison.correctness = true;
                     comparison.medianAdvantagePercent = (other.timing.medianMs - faoxom.timing.medianMs) / other.timing.medianMs * 100;
                     comparison.p95AdvantagePercent = other.timing.p95Ms > 0 ? (other.timing.p95Ms - faoxom.timing.p95Ms) / other.timing.p95Ms * 100 : null;
-                    comparison.proven = comparison.medianAdvantagePercent >= this.options.minimumAdvantagePercent && (comparison.p95AdvantagePercent === null || comparison.p95AdvantagePercent >= -this.options.maximumP95RegressionPercent);
-                }
+                    var faoxomMemory = physicsMemoryBytes(faoxom.memoryAfter), otherMemory = physicsMemoryBytes(other.memoryAfter);
+                    comparison.memoryAdvantagePercent = faoxomMemory !== null && otherMemory !== null && otherMemory > 0 ? (otherMemory - faoxomMemory) / otherMemory * 100 : null;
+                    comparison.proven = comparison.medianAdvantagePercent >= this.options.minimumAdvantagePercent && (comparison.p95AdvantagePercent === null || comparison.p95AdvantagePercent >= -this.options.maximumP95RegressionPercent) && comparison.memoryAdvantagePercent !== null && comparison.memoryAdvantagePercent >= -this.options.maximumMemoryRegressionPercent;
+                } else comparison.correctness = false;
                 comparisons[engine] = comparison; if (comparison.proven) report.wins++; else if (faoxom && faoxom.timing && other.timing) report.losses++; else report.inconclusive++;
             }
             report.workloads[workloadName] = { engines: entries, comparisons: comparisons };
