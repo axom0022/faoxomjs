@@ -50,6 +50,7 @@ export * from "./DestructionBody.js";
 
 export * from "./PhysicsWorld.js";
 export * from "./PhysicsCertification.js";
+export * from "./PhysicsExecutionRunners.js";
 
 export * from "./CharacterController.js";
 
