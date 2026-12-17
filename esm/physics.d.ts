@@ -1,6 +1,7 @@
 import { Vector3, Quaternion, Box3, Sphere, Ray } from "./math.js";
 import { BufferGeometry } from "./geometry.js";
 import { Mesh } from "./core.js";
+export * from "./physics-certification.js";
 
 export interface RigidBodyOptions {
   mass?: number;
