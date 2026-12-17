@@ -34,6 +34,7 @@ for (let index = 0; index < first.bodies.slice(1).length; index++) {
 const groundManifold = [...first.manifolds.manifolds.values()].find(manifold => manifold.bodyA.shape.type === "plane" || manifold.bodyB.shape.type === "plane");
 assert.ok(groundManifold && groundManifold.points.length === 4, "plane manifold did not retain four support points");
 assert.ok(first.manifolds.size >= 1);
+assert.ok(first.bodies.slice(1).every(body => body.sleeping), "resting stack did not enter island sleep");
 assert.ok(first.stats.islands >= 1);
 assert.ok(first.islands.some(island => island.bodies.length >= 1));
 
@@ -50,7 +51,7 @@ assert.ok(Math.abs(sliding.bodies[1].velocity.x) < 3, "friction did not reduce s
 const lifecycle = createWorld();
 simulate(lifecycle, 120);
 assert.ok(lifecycle.manifolds.size > 0);
-for (let index = 1; index < lifecycle.bodies.length; index++) lifecycle.bodies[index].position.set(index * 20, 100 + index * 20, 0);
+for (let index = 1; index < lifecycle.bodies.length; index++) { lifecycle.bodies[index].position.set(index * 20, 100 + index * 20, 0); lifecycle.bodies[index].wake(); }
 simulate(lifecycle, 5);
 assert.equal(lifecycle.manifolds.size, 0);
 const removal = createWorld();

@@ -38,6 +38,7 @@ class PhysicsWorld {
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
         this.islands = [];
+        this._islandSleepTimes = new Map;
         this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, activeIslands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
@@ -120,21 +121,52 @@ class PhysicsWorld {
         for (var zaikd = 0; zaikd < this.softBodies.length; zaikd++) if (this.softBodies[zaikd].preStep) this.softBodies[zaikd].preStep(zaika);
         for (var zaike = 0; zaike < this.vehicles.length; zaike++) this.vehicles[zaike].update(zaika);
         for (var zaikf = 0; zaikf < this.fluids.length; zaikf++) this.fluids[zaikf].step(zaika);
+        var zaikfa = this.controllers.length === 0 && this.ragdolls.length === 0 && this.softBodies.length === 0 && this.vehicles.length === 0 && this.fluids.length === 0;
+        if (zaikfa) {
+            for (var zaikfb = 0; zaikfb < this.bodies.length; zaikfb++) if (!this.bodies[zaikfb].isStatic && !this.bodies[zaikfb].sleeping) { zaikfa = false; break; }
+        }
+        if (zaikfa) {
+            this.manifolds.manifolds.forEach(function(manifold) { manifold.touched = true; manifold.untouchedFrames = 0; });
+            this.manifolds.endFrame();
+            this._stepContacts = new Map(this._activeContacts);
+            this.stats.steps++;
+            this.stats.bodies = this.bodies.length;
+            this.stats.broadphasePairs = 0;
+            this.stats.narrowphaseTests = 0;
+            this.stats.contacts = this._activeContacts.size;
+            this.stats.manifolds = this.manifolds.size;
+            this.stats.activeIslands = 0;
+            this.stats.sleeping = 0;
+            for (var zaikfc = 0; zaikfc < this.bodies.length; zaikfc++) if (this.bodies[zaikfc].sleeping) this.stats.sleeping++;
+            this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
+            return;
+        }
         for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) this.bodies[zaikg].integrate(zaika, this.gravity);
         this.resolveContinuous();
-        this._stepPairs = this.collectPotentialPairs();
-        this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
-        this.stats.broadphasePairs = this._stepPairs.length;
-        this.stats.islands = this.islands.length;
-        this.stats.activeIslands = 0;
-        for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;
+        var zaikha = true;
+        for (var zaikhb = 0; zaikhb < this.bodies.length; zaikhb++) if (!this.bodies[zaikhb].isStatic && !this.bodies[zaikhb].sleeping) { zaikha = false; break; }
         this.stats.narrowphaseTests = 0;
-        for (var zaiki = 0; zaiki < this.iterations; zaiki++) {
-            for (var zaikj = 0; zaikj < this.islands.length; zaikj++) {
-                var zaikja = this.islands[zaikj];
-                if (zaikja.sleeping) { if (zaiki === 0) this.resolveCollisions(false, zaikja.pairs, zaiki); continue; }
-                for (var zaikjb = 0; zaikjb < zaikja.constraints.length; zaikjb++) if (zaikja.constraints[zaikjb].enabled !== false) zaikja.constraints[zaikjb].solve(zaika);
-                this.resolveCollisions(zaiki === this.iterations - 1, zaikja.pairs, zaiki);
+        if (zaikha) {
+            this._stepPairs = [];
+            this.stats.broadphasePairs = 0;
+            this.stats.islands = this.islands.length;
+            this.stats.activeIslands = 0;
+            this.manifolds.manifolds.forEach(function(manifold) { manifold.touched = true; manifold.untouchedFrames = 0; });
+            this._stepContacts = new Map(this._activeContacts);
+        } else {
+            this._stepPairs = this.collectPotentialPairs();
+            this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
+            this.stats.broadphasePairs = this._stepPairs.length;
+            this.stats.islands = this.islands.length;
+            this.stats.activeIslands = 0;
+            for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;
+            for (var zaiki = 0; zaiki < this.iterations; zaiki++) {
+                for (var zaikj = 0; zaikj < this.islands.length; zaikj++) {
+                    var zaikja = this.islands[zaikj];
+                    if (zaikja.sleeping) { if (zaiki === 0) this.resolveCollisions(false, zaikja.pairs, zaiki); continue; }
+                    for (var zaikjb = 0; zaikjb < zaikja.constraints.length; zaikjb++) if (zaikja.constraints[zaikjb].enabled !== false) zaikja.constraints[zaikjb].solve(zaika);
+                    this.resolveCollisions(zaiki === this.iterations - 1, zaikja.pairs, zaiki);
+                }
             }
         }
         this._stepPairs = null;
@@ -285,7 +317,7 @@ class PhysicsWorld {
             var restitution = Math.abs(normalVelocity) > 1 ? material.restitution : 0;
             var impulse = (-(1 + restitution) * normalVelocity + material.adhesion - material.contactDamping * normalVelocity) / (effectiveMass + material.softness || 1);
             var previousImpulse = pointState.normalImpulse; pointState.normalImpulse = Math.max(0, previousImpulse + impulse); impulse = pointState.normalImpulse - previousImpulse;
-            var normalImpulse = normal.clone().multiplyScalar(impulse), wake = Math.abs(normalVelocity) > .25;
+            var normalImpulse = normal.clone().multiplyScalar(impulse), wake = (bodyA.sleeping || bodyB.sleeping) && Math.abs(normalVelocity) > .25;
             bodyA.applyImpulse(normalImpulse.clone().negate(), point, wake); bodyB.applyImpulse(normalImpulse, point, wake);
             var tangent = relative.clone().addScaledVector(normal, -relative.dot(normal));
             if (tangent.lengthSq() > 1e-8) {
@@ -324,13 +356,24 @@ class PhysicsWorld {
             }
         }
     }
-    updateSleeping(zaika) {
-        for (var zaikb = 0; zaikb < this.bodies.length; zaikb++) {
-            var zaikc = this.bodies[zaikb];
-            if (zaikc.isStatic) continue;
-            if (zaikc.velocity.lengthSq() < zaikc.sleepThreshold * zaikc.sleepThreshold && zaikc.angularVelocity.lengthSq() < zaikc.sleepThreshold * zaikc.sleepThreshold) zaikc.sleepTime += zaika; else zaikc.sleepTime = 0;
-            if (zaikc.sleepTime > .75) zaikc.sleep();
+    updateSleeping(dt) {
+        var activeKeys = new Set, touching = new Set;
+        this._stepContacts.forEach(function(contact) { if (!contact.sensor) { touching.add(contact.bodyA); touching.add(contact.bodyB); } });
+        for (var islandIndex = 0; islandIndex < this.islands.length; islandIndex++) {
+            var island = this.islands[islandIndex], keyParts = [], stable = true;
+            for (var bodyIndex = 0; bodyIndex < island.bodies.length; bodyIndex++) {
+                var body = island.bodies[bodyIndex]; keyParts.push(body.id);
+                var thresholdSq = body.sleepThreshold * body.sleepThreshold;
+                var poseThreshold = body.sleepThreshold * dt * 32;
+                var linearStable = body.velocity.lengthSq() < thresholdSq || touching.has(body) && body.position.distanceToSquared(body.previousPosition) < poseThreshold * poseThreshold;
+                if (!linearStable || body.angularVelocity.lengthSq() >= thresholdSq) stable = false;
+            }
+            var key = keyParts.join(":"), elapsed = stable ? (this._islandSleepTimes.get(key) || 0) + dt : 0; activeKeys.add(key); this._islandSleepTimes.set(key, elapsed);
+            for (var member = 0; member < island.bodies.length; member++) island.bodies[member].sleepTime = elapsed;
+            if (elapsed > .75) for (var sleepingMember = 0; sleepingMember < island.bodies.length; sleepingMember++) island.bodies[sleepingMember].sleep();
         }
+        var stale = []; this._islandSleepTimes.forEach(function(value, key) { if (!activeKeys.has(key)) stale.push(key); });
+        for (var staleIndex = 0; staleIndex < stale.length; staleIndex++) this._islandSleepTimes.delete(stale[staleIndex]);
     }
     snapshot() {
         var zaika = [];

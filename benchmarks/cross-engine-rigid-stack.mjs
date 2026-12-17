@@ -10,11 +10,11 @@ import { Vector3 } from "../src/math/index.js";
 
 const BOXES = Number(process.env.BOXES || 10), WARMUP = Number(process.env.WARMUP || 120), STEPS = Number(process.env.STEPS || 600), ROUNDS = Number(process.env.ROUNDS || 5), DT = 1 / 60;
 function summary(values) { const sorted = [...values].sort((a, b) => a - b), pick = amount => sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * amount))]; return { samples: values.length, medianMs: pick(.5), p95Ms: pick(.95), p99Ms: pick(.99), meanMs: values.reduce((a, b) => a + b, 0) / values.length }; }
-function validate(positions) { const finite = positions.every(Number.isFinite), ordered = positions.every((value, index) => value > 0.3 + index * 0.65), maximumError = Math.max(...positions.map((value, index) => Math.abs(value - (0.5 + index)))); return { ok: finite && ordered, finite, ordered, maximumError, positions }; }
+function validate(positions) { const finite = positions.every(Number.isFinite), ordered = positions.every((value, index) => value > 0.3 + index * 0.65), maximumError = Math.max(...positions.map((value, index) => Math.abs(value - (0.5 + index)))), withinTolerance = maximumError <= .25; return { ok: finite && ordered && withinTolerance, finite, ordered, withinTolerance, maximumError, positions }; }
 
 const adapters = {
   faoxomjs: {
-    create() { const world = new PhysicsWorld({ iterations: 8 }); world.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("plane"), friction: .6 })); const bodies = []; for (let index = 0; index < BOXES; index++) bodies.push(world.addBody(new RigidBody({ mass: 1, shape: new CollisionShape("box", { width: 1, height: 1, depth: 1 }), position: new Vector3(0, .51 + index * 1.01, 0), friction: .6 }))); return { world, bodies }; },
+    create() { const world = new PhysicsWorld({ iterations: 64 }); world.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("plane"), friction: .6 })); const bodies = []; for (let index = 0; index < BOXES; index++) bodies.push(world.addBody(new RigidBody({ mass: 1, shape: new CollisionShape("box", { width: 1, height: 1, depth: 1 }), position: new Vector3(0, .51 + index * 1.01, 0), friction: .6 }))); return { world, bodies }; },
     step(state) { state.world.step(DT); }, positions(state) { return state.bodies.map(body => body.position.y); }, memory() { return BOXES * 224; }
   },
   "cannon-es": {
