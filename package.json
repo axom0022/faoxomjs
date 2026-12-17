@@ -124,6 +124,7 @@
     "bin",
     "examples",
     "wasm",
+    "native",
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
