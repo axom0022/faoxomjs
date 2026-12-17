@@ -1,0 +1,11 @@
+import { writeFile } from "node:fs/promises";
+import { PhysicsEnduranceRunner, PHYSICS_ENDURANCE_PROFILES } from "../src/extras/PhysicsExecutionRunners.js";
+import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
+import { RigidBody } from "../src/extras/RigidBody.js";
+import { CollisionShape } from "../src/extras/CollisionShape.js";
+import { Vector3 } from "../src/math/index.js";
+const profile = process.env.PROFILE || "oneHour", durationMs = Number(process.env.DURATION_MS || PHYSICS_ENDURANCE_PROFILES[profile]); if (!Number.isFinite(durationMs) || durationMs <= 0) throw new Error("invalid endurance duration");
+const world = new PhysicsWorld({ iterations: 8 }); world.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("plane") })); const bodies = []; for (let index = 0; index < 10; index++) bodies.push(world.addBody(new RigidBody({ mass: 1, shape: new CollisionShape("box"), position: new Vector3(0, .51 + index * 1.01, 0) })));
+let invalidStates = 0;
+const runner = new PhysicsEnduranceRunner({ name: `faoxom-${profile}`, durationMs, maximumErrors: 0, maximumP99Ms: Number(process.env.MAXIMUM_P99_MS || 5), async step() { world.step(1 / 60); for (const body of bodies) if (![ body.position.x, body.position.y, body.position.z, body.velocity.x, body.velocity.y, body.velocity.z ].every(Number.isFinite)) { invalidStates++; throw new Error("non-finite body state"); } }, async sample(context, steps) { const memory = process.memoryUsage(); return { steps, heapUsed: memory.heapUsed, rss: memory.rss, manifolds: world.manifolds.size, sleeping: world.stats.sleeping, invalidStates }; } });
+const result = await runner.run({ environment: { runtime: "node", profile } }); result.profile = profile; result.invalidStates = invalidStates; result.simulatedSeconds = result.steps / 60; const report = { format: "faoxom-v10-physics-endurance-1", requestedProfile: profile, requestedDurationMs: durationMs, physicalWallClock: true, result }; const output = process.env.OUTPUT || `/home/user/reports/FAOXOM_V10_ENDURANCE_${profile}_${durationMs}.json`; await writeFile(output, JSON.stringify(report, null, 2)); console.log(JSON.stringify(report, null, 2)); if (!result.ok) process.exitCode = 1;

@@ -3,7 +3,13 @@ const PHYSICS_ENDURANCE_PROFILES = Object.freeze({ oneHour: 3600000, eightHours:
 
 function runnerNow() { return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now(); }
 function runnerPercentile(values, amount) { if (!values.length) return 0; var sorted = values.slice().sort(function(a, b) { return a - b; }); return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * amount))]; }
-function runnerSummary(values) { return { samples: values.length, meanMs: values.length ? values.reduce(function(a, b) { return a + b; }, 0) / values.length : 0, medianMs: runnerPercentile(values, .5), p95Ms: runnerPercentile(values, .95), p99Ms: runnerPercentile(values, .99), minMs: values.length ? Math.min.apply(Math, values) : 0, maxMs: values.length ? Math.max.apply(Math, values) : 0 }; }
+function runnerSummary(values) { var sum = 0, min = Infinity, max = -Infinity; for (var index = 0; index < values.length; index++) { var value = values[index]; sum += value; if (value < min) min = value; if (value > max) max = value; } return { samples: values.length, meanMs: values.length ? sum / values.length : 0, medianMs: runnerPercentile(values, .5), p95Ms: runnerPercentile(values, .95), p99Ms: runnerPercentile(values, .99), minMs: values.length ? min : 0, maxMs: values.length ? max : 0 }; }
+
+class RunnerTimingAccumulator {
+    constructor(maxSamples) { this.maxSamples = Math.max(1000, maxSamples || 100000); this.values = []; this.count = 0; this.sum = 0; this.min = Infinity; this.max = -Infinity; }
+    add(value) { this.count++; this.sum += value; if (value < this.min) this.min = value; if (value > this.max) this.max = value; if (this.values.length < this.maxSamples) this.values.push(value); else this.values[(this.count * 2654435761 >>> 0) % this.maxSamples] = value; }
+    summary() { return { samples: this.count, percentileSamples: this.values.length, meanMs: this.count ? this.sum / this.count : 0, medianMs: runnerPercentile(this.values, .5), p95Ms: runnerPercentile(this.values, .95), p99Ms: runnerPercentile(this.values, .99), minMs: this.count ? this.min : 0, maxMs: this.count ? this.max : 0 }; }
+}
 
 class PhysicsExecutionRunner {
     constructor(kind, options) { this.kind = kind; this.options = options || {}; this.name = this.options.name || kind; this.execute = this.options.execute || null; this.available = this.options.available === undefined ? !!this.execute : this.options.available; }
@@ -49,12 +55,12 @@ class PhysicsMemoryRunner extends PhysicsExecutionRunner {
 }
 
 class PhysicsEnduranceRunner extends PhysicsExecutionRunner {
-    constructor(options) { super("endurance", options); this.durationMs = this.options.durationMs || PHYSICS_ENDURANCE_PROFILES.oneHour; this.step = this.options.step || null; this.sample = this.options.sample || null; this.maximumErrors = this.options.maximumErrors === undefined ? 0 : this.options.maximumErrors; this.maximumP99Ms = this.options.maximumP99Ms === undefined ? Infinity : this.options.maximumP99Ms; }
+    constructor(options) { super("endurance", options); this.durationMs = this.options.durationMs || PHYSICS_ENDURANCE_PROFILES.oneHour; this.step = this.options.step || null; this.sample = this.options.sample || null; this.sampleEvery = Math.max(1, this.options.sampleEvery || 600); this.maximumTelemetrySamples = Math.max(100, this.options.maximumTelemetrySamples || 10000); this.maximumErrors = this.options.maximumErrors === undefined ? 0 : this.options.maximumErrors; this.maximumP99Ms = this.options.maximumP99Ms === undefined ? Infinity : this.options.maximumP99Ms; }
     async run(context) {
         if (!this.step) return { kind: this.kind, name: this.name, ok: false, unavailable: true, reason: "step() is required" };
-        var started = runnerNow(), times = [], errors = [], samples = [], steps = 0, signal = context && context.signal;
-        while (runnerNow() - started < this.durationMs) { if (signal && signal.aborted) break; var tick = runnerNow(); try { await this.step(context || {}, steps); } catch (error) { errors.push(String(error && error.stack || error)); } times.push(runnerNow() - tick); steps++; if (this.sample && (steps === 1 || steps % 600 === 0)) samples.push(await this.sample(context || {}, steps)); }
-        var elapsedMs = runnerNow() - started, timing = runnerSummary(times), completed = elapsedMs >= this.durationMs;
+        var started = runnerNow(), times = new RunnerTimingAccumulator(this.options.maximumTimingSamples), errors = [], samples = [], steps = 0, signal = context && context.signal;
+        while (runnerNow() - started < this.durationMs) { if (signal && signal.aborted) break; var tick = runnerNow(); try { await this.step(context || {}, steps); } catch (error) { errors.push(String(error && error.stack || error)); } times.add(runnerNow() - tick); steps++; if (this.sample && (steps === 1 || steps % this.sampleEvery === 0)) { var telemetry = await this.sample(context || {}, steps); if (samples.length < this.maximumTelemetrySamples) samples.push(telemetry); else samples[(steps * 2654435761 >>> 0) % this.maximumTelemetrySamples] = telemetry; } }
+        var elapsedMs = runnerNow() - started, timing = times.summary(), completed = elapsedMs >= this.durationMs;
         return { kind: this.kind, name: this.name, ok: completed && errors.length <= this.maximumErrors && timing.p99Ms <= this.maximumP99Ms, unavailable: false, requestedDurationMs: this.durationMs, elapsedMs: elapsedMs, completed: completed, steps: steps, errors: errors, timing: timing, samples: samples };
     }
 }

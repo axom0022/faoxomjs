@@ -165,7 +165,10 @@
     "validate:physics": "node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
     "validate:physics:threaded-wasm": "node scripts/validate-physxom-threaded-wasm.mjs",
     "validate:physics:native": "node scripts/validate-physxom-native.mjs",
-    "validate:physics:browser": "node scripts/validate-browser-physics.mjs"
+    "validate:physics:browser": "node scripts/validate-browser-physics.mjs",
+    "endurance:physics:1h": "PROFILE=oneHour node scripts/run-physics-endurance.mjs",
+    "endurance:physics:8h": "PROFILE=eightHours node scripts/run-physics-endurance.mjs",
+    "endurance:physics:24h": "PROFILE=twentyFourHours node scripts/run-physics-endurance.mjs"
   },
   "publishConfig": {
     "access": "public"
