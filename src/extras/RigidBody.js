@@ -69,11 +69,13 @@ class RigidBody {
         this.syncObject();
     }
     wake() {
+        if (this.sleeping && this._physicsWorld && !this.isStatic && !this.isKinematic) this._physicsWorld._awakeDynamicBodies++;
         this.sleeping = false;
         this.sleepTime = 0;
         return this;
     }
     sleep() {
+        if (!this.sleeping && this._physicsWorld && !this.isStatic && !this.isKinematic) this._physicsWorld._awakeDynamicBodies--;
         this.sleeping = true;
         this.velocity.set(0, 0, 0);
         this.angularVelocity.set(0, 0, 0);
