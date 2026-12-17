@@ -15,7 +15,7 @@ engine.bodyStore.create(fixed);
 await engine.init();
 assert.equal(engine.backendName, "wasm-scalar");
 const first = engine.step(0.5);
-assert.equal(first.bodies, 100);
+assert.equal(first.bodies, 101);
 assert.equal(fixed.position.y, 7);
 for (let index = 0; index < dynamic.length; index++) {
   const expectedVelocity = index * 0.01 - 5;

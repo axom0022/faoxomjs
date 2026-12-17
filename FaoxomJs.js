@@ -26085,7 +26085,7 @@ class PhysicsExecutionMatrix {
 const PHYSXOM_VERSION = "v10";
 const PHYSXOM_REQUIRED_AREAS = Object.freeze([ "data-oriented-core", "hybrid-backends", "runtime-negotiation", "broadphase", "narrowphase", "persistent-manifolds", "rigid-solver", "materials", "ccd", "constraints", "articulations", "characters", "vehicles", "destruction", "deformables", "multiphysics", "queries", "determinism", "networking", "parallelism", "native", "wasm", "memory", "reliability", "tooling", "platforms", "cross-engine-adapters", "correctness", "release-gates" ]);
 
-const PHYSXOM_SCALAR_WASM = new Uint8Array([ 0, 97, 115, 109, 1, 0, 0, 0, 1, 11, 1, 96, 7, 127, 127, 127, 125, 125, 125, 125, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 7, 22, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 9, 105, 110, 116, 101, 103, 114, 97, 116, 101, 0, 0, 10, 186, 1, 1, 183, 1, 2, 3, 127, 1, 125, 2, 64, 3, 64, 32, 7, 32, 2, 79, 13, 1, 32, 0, 32, 7, 65, 12, 108, 106, 33, 8, 32, 1, 32, 7, 65, 12, 108, 106, 33, 9, 32, 9, 32, 9, 42, 2, 0, 32, 4, 32, 3, 148, 146, 56, 2, 0, 32, 9, 65, 4, 106, 32, 9, 65, 4, 106, 42, 2, 0, 32, 5, 32, 3, 148, 146, 56, 2, 0, 32, 9, 65, 8, 106, 32, 9, 65, 8, 106, 42, 2, 0, 32, 6, 32, 3, 148, 146, 56, 2, 0, 32, 8, 32, 8, 42, 2, 0, 32, 9, 42, 2, 0, 32, 3, 148, 146, 56, 2, 0, 32, 8, 65, 4, 106, 32, 8, 65, 4, 106, 42, 2, 0, 32, 9, 65, 4, 106, 42, 2, 0, 32, 3, 148, 146, 56, 2, 0, 32, 8, 65, 8, 106, 32, 8, 65, 8, 106, 42, 2, 0, 32, 9, 65, 8, 106, 42, 2, 0, 32, 3, 148, 146, 56, 2, 0, 32, 7, 65, 1, 106, 33, 7, 12, 0, 11, 11, 11 ]);
+const PHYSXOM_SCALAR_WASM = new Uint8Array([ 0, 97, 115, 109, 1, 0, 0, 0, 1, 13, 1, 96, 9, 127, 127, 127, 127, 127, 125, 125, 125, 125, 0, 3, 2, 1, 0, 5, 3, 1, 0, 1, 7, 22, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 9, 105, 110, 116, 101, 103, 114, 97, 116, 101, 0, 0, 10, 211, 1, 1, 208, 1, 1, 3, 127, 2, 64, 3, 64, 32, 9, 32, 4, 79, 13, 1, 32, 2, 32, 9, 106, 45, 0, 0, 69, 4, 64, 5, 32, 3, 32, 9, 106, 45, 0, 0, 65, 1, 70, 4, 64, 32, 0, 32, 9, 65, 12, 108, 106, 33, 10, 32, 1, 32, 9, 65, 12, 108, 106, 33, 11, 32, 11, 32, 11, 42, 2, 0, 32, 6, 32, 5, 148, 146, 56, 2, 0, 32, 11, 65, 4, 106, 32, 11, 65, 4, 106, 42, 2, 0, 32, 7, 32, 5, 148, 146, 56, 2, 0, 32, 11, 65, 8, 106, 32, 11, 65, 8, 106, 42, 2, 0, 32, 8, 32, 5, 148, 146, 56, 2, 0, 32, 10, 32, 10, 42, 2, 0, 32, 11, 42, 2, 0, 32, 5, 148, 146, 56, 2, 0, 32, 10, 65, 4, 106, 32, 10, 65, 4, 106, 42, 2, 0, 32, 11, 65, 4, 106, 42, 2, 0, 32, 5, 148, 146, 56, 2, 0, 32, 10, 65, 8, 106, 32, 10, 65, 8, 106, 42, 2, 0, 32, 11, 65, 8, 106, 42, 2, 0, 32, 5, 148, 146, 56, 2, 0, 11, 11, 32, 9, 65, 1, 106, 33, 9, 12, 0, 11, 11, 11 ]);
 
 async function loadPhysXomWasmBytes(options) {
     if (options && options.wasmBytes) return options.wasmBytes;
@@ -26105,7 +26105,7 @@ class PhysXomWasmBackend {
         this.capabilities = new Set([ "data-oriented-core", "integration", "wasm" ]);
         this.instance = null;
         this.memory = null;
-        this.dynamicIndices = [];
+        this.layout = null;
     }
     async init() {
         var bytes = await loadPhysXomWasmBytes(this.options), result = await WebAssembly.instantiate(bytes, {});
@@ -26118,29 +26118,27 @@ class PhysXomWasmBackend {
         var missing = bytes - this.memory.buffer.byteLength;
         if (missing > 0) this.memory.grow(Math.ceil(missing / 65536));
     }
+    bindStore() {
+        var store = this.store, capacity = store.capacity, positionBytes = capacity * 12, velocityOffset = positionBytes, activeOffset = velocityOffset + positionBytes, typeOffset = activeOffset + capacity, bytes = typeOffset + capacity;
+        var positions = store.position, velocities = store.linearVelocity, active = store.active, types = store.type;
+        this.ensureBytes(bytes);
+        store.position = new Float32Array(this.memory.buffer, 0, capacity * 3);
+        store.linearVelocity = new Float32Array(this.memory.buffer, velocityOffset, capacity * 3);
+        store.active = new Uint8Array(this.memory.buffer, activeOffset, capacity);
+        store.type = new Uint8Array(this.memory.buffer, typeOffset, capacity);
+        store.position.set(positions); store.linearVelocity.set(velocities); store.active.set(active); store.type.set(types);
+        this.layout = { capacity: capacity, velocityOffset: velocityOffset, activeOffset: activeOffset, typeOffset: typeOffset };
+        return this;
+    }
     step(dt) {
         if (!this.instance) throw new Error("PhysXomWasmBackend.init() must complete before step()");
-        var store = this.store, indices = this.dynamicIndices; indices.length = 0;
-        for (var index = 0; index < store.count; index++) if (store.active[index] && store.type[index] === 1) indices.push(index);
-        var count = indices.length, velocityOffset = count * 12, bytes = count * 24;
-        this.ensureBytes(bytes);
-        var values = new Float32Array(this.memory.buffer);
-        for (var packed = 0; packed < count; packed++) {
-            var source = indices[packed] * 3, target = packed * 3, velocity = velocityOffset / 4 + target;
-            values[target] = store.position[source]; values[target + 1] = store.position[source + 1]; values[target + 2] = store.position[source + 2];
-            values[velocity] = store.linearVelocity[source]; values[velocity + 1] = store.linearVelocity[source + 1]; values[velocity + 2] = store.linearVelocity[source + 2];
-        }
-        this.instance.exports.integrate(0, velocityOffset, count, dt, this.gravity.x, this.gravity.y, this.gravity.z);
-        for (var output = 0; output < count; output++) {
-            var destination = indices[output] * 3, packedOffset = output * 3, packedVelocity = velocityOffset / 4 + packedOffset;
-            store.position[destination] = values[packedOffset]; store.position[destination + 1] = values[packedOffset + 1]; store.position[destination + 2] = values[packedOffset + 2];
-            store.linearVelocity[destination] = values[packedVelocity]; store.linearVelocity[destination + 1] = values[packedVelocity + 1]; store.linearVelocity[destination + 2] = values[packedVelocity + 2];
-        }
-        store.syncToBodies();
-        return { backend: this.kind, bodies: count, memoryBytes: this.memory.buffer.byteLength };
+        if (!this.layout || this.layout.capacity !== this.store.capacity || this.store.position.buffer !== this.memory.buffer) this.bindStore();
+        this.instance.exports.integrate(0, this.layout.velocityOffset, this.layout.activeOffset, this.layout.typeOffset, this.store.count, dt, this.gravity.x, this.gravity.y, this.gravity.z);
+        this.store.syncToBodies();
+        return { backend: this.kind, bodies: this.store.activeCount, memoryBytes: this.memory.buffer.byteLength, zeroCopy: true };
     }
     snapshot() { return this.store.snapshot(); }
-    dispose() { this.instance = null; this.memory = null; this.dynamicIndices.length = 0; return this; }
+    dispose() { this.instance = null; this.memory = null; this.layout = null; return this; }
 }
 
 async function createPhysXomWasmBackend(options) { return (new PhysXomWasmBackend(options)).init(); }
