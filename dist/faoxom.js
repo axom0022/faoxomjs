@@ -24355,9 +24355,11 @@ function zajua(zajua, zajub) {
     var zajud = zajua.position.clone().addScaledVector(zajuc, zajua.shape.constant || 0);
     var zajue = null;
     var zajuf = 0;
+    var zajuaa = [];
     if (zajub.shape.type === "sphere") {
         zajue = zajub.position.clone().addScaledVector(zajuc, -zajub.shape.radius);
         zajuf = zajub.shape.radius - zajub.position.clone().sub(zajud).dot(zajuc);
+        zajuaa.push({ normal: zajuc.clone(), penetration: zajuf, point: zajue.clone() });
     } else {
         var zajug = zajub.shape.vertices && zajub.shape.vertices.length ? zajub.shape.vertices : faoxomshapevertices(zajub.shape);
         var zajuh = Infinity, zajui = [];
@@ -24371,6 +24373,7 @@ function zajua(zajua, zajub) {
         var zajum = 0;
         for (var zajun = 0; zajun < zajui.length; zajun++) if (zajui[zajun].distance <= zajuh + 1e-4) {
             zajue.add(zajui[zajun].point);
+            zajuaa.push({ normal: zajuc.clone(), penetration: -zajui[zajun].distance, point: zajui[zajun].point.clone() });
             zajum++;
         }
         if (zajum) zajue.multiplyScalar(1 / zajum);
@@ -24380,7 +24383,8 @@ function zajua(zajua, zajub) {
     return {
         normal: zajuc,
         penetration: zajuf,
-        point: zajue
+        point: zajue,
+        points: zajuaa.slice(0, 4)
     };
 }
 
@@ -24393,6 +24397,7 @@ function faoxomcollisioncontact(zajub, zajuc) {
         var zajuf = zajua(zajuc, zajub);
         if (zajuf) {
             zajuf.normal.negate();
+            if (zajuf.points) for (var zajufa = 0; zajufa < zajuf.points.length; zajufa++) zajuf.points[zajufa].normal.negate();
             return zajuf;
         }
         return null;
@@ -25734,82 +25739,63 @@ class PhysicsWorld {
         }
         return zaikak;
     }
-    resolveCollisions(zaika, zaikb, zaikba) {
-        zaikb = zaikb || this.collectPotentialPairs();
-        zaikba = zaikba || 0;
-        for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
-            var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
-            if (zaikd.isStatic && zaike.isStatic) continue;
-            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); var zaikda = this.contactKey(zaikd, zaike), zaikdb = this._activeContacts.get(zaikda); if (zaikdb) this._stepContacts.set(zaikda, zaikdb); continue; }
-            if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
+    resolveContactPoint(bodyA, bodyB, contact, pointState, iteration, pointCount) {
+        var normal = contact.normal, point = contact.point;
+        if (iteration === 0 && (pointState.normalImpulse > 0 || pointState.tangentImpulse !== 0)) {
+            pointState.normalImpulse *= this.manifolds.warmStartFactor;
+            pointState.tangentImpulse *= this.manifolds.warmStartFactor;
+            var cached = normal.clone().multiplyScalar(pointState.normalImpulse).addScaledVector(pointState.tangent, pointState.tangentImpulse);
+            bodyA.applyImpulse(cached.clone().negate(), point, false); bodyB.applyImpulse(cached, point, false);
+        }
+        var material = bodyA.physicsMaterial && bodyB.physicsMaterial ? bodyA.physicsMaterial.combine(bodyB.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, bodyA.friction * bodyB.friction)), restitution: Math.min(bodyA.restitution, bodyB.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
+        var inverseMass = bodyA.inverseMass + bodyB.inverseMass || 1;
+        var correction = Math.max(0, contact.penetration - .003) * (.8 / this.iterations) / Math.max(1, pointCount);
+        if (!bodyA.isStatic) bodyA.position.addScaledVector(normal, -correction * bodyA.inverseMass / inverseMass);
+        if (!bodyB.isStatic) bodyB.position.addScaledVector(normal, correction * bodyB.inverseMass / inverseMass);
+        var velocityA = bodyA.getVelocityAtPoint(point), velocityB = bodyB.getVelocityAtPoint(point), relative = (new Vector3).subVectors(velocityB, velocityA), normalVelocity = relative.dot(normal);
+        if (normalVelocity < 0 || pointState.normalImpulse > 0) {
+            var offsetA = (new Vector3).subVectors(point, bodyA.position), offsetB = (new Vector3).subVectors(point, bodyB.position);
+            var crossA = (new Vector3).crossVectors(offsetA, normal), crossB = (new Vector3).crossVectors(offsetB, normal);
+            var effectiveMass = bodyA.inverseMass + bodyB.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(bodyA, crossA), offsetA).dot(normal) + (new Vector3).crossVectors(faoxominverseinertia(bodyB, crossB), offsetB).dot(normal);
+            var restitution = Math.abs(normalVelocity) > 1 ? material.restitution : 0;
+            var impulse = (-(1 + restitution) * normalVelocity + material.adhesion - material.contactDamping * normalVelocity) / (effectiveMass + material.softness || 1);
+            var previousImpulse = pointState.normalImpulse; pointState.normalImpulse = Math.max(0, previousImpulse + impulse); impulse = pointState.normalImpulse - previousImpulse;
+            var normalImpulse = normal.clone().multiplyScalar(impulse), wake = Math.abs(normalVelocity) > .25;
+            bodyA.applyImpulse(normalImpulse.clone().negate(), point, wake); bodyB.applyImpulse(normalImpulse, point, wake);
+            var tangent = relative.clone().addScaledVector(normal, -relative.dot(normal));
+            if (tangent.lengthSq() > 1e-8) {
+                tangent.normalize();
+                var tangentMass = bodyA.inverseMass + bodyB.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(bodyA, (new Vector3).crossVectors(offsetA, tangent)), offsetA).dot(tangent) + (new Vector3).crossVectors(faoxominverseinertia(bodyB, (new Vector3).crossVectors(offsetB, tangent)), offsetB).dot(tangent);
+                var tangentDelta = -relative.dot(tangent) / (tangentMass || 1), limit = pointState.normalImpulse * material.dynamicFriction;
+                var previousTangent = pointState.tangent.dot(tangent) < 0 ? -pointState.tangentImpulse : pointState.tangentImpulse;
+                var nextTangent = faoxomclamp(previousTangent + tangentDelta, -limit, limit); tangentDelta = nextTangent - previousTangent;
+                pointState.tangent.copy(tangent); pointState.tangentImpulse = nextTangent;
+                var frictionImpulse = tangent.multiplyScalar(tangentDelta);
+                bodyA.applyImpulse(frictionImpulse.clone().negate(), point, wake); bodyB.applyImpulse(frictionImpulse, point, wake);
+            }
+        }
+    }
+    resolveCollisions(finalIteration, pairs, iteration) {
+        pairs = pairs || this.collectPotentialPairs(); iteration = iteration || 0;
+        for (var pairIndex = 0; pairIndex < pairs.length; pairIndex++) {
+            var bodyA = pairs[pairIndex][0], bodyB = pairs[pairIndex][1];
+            if (bodyA.isStatic && bodyB.isStatic) continue;
+            if (bodyA.sleeping && bodyB.sleeping) { this.manifolds.touch(bodyA, bodyB); var sleepingKey = this.contactKey(bodyA, bodyB), previous = this._activeContacts.get(sleepingKey); if (previous) this._stepContacts.set(sleepingKey, previous); continue; }
+            if (((bodyA.collisionMask >>> 0) & (bodyB.collisionGroup >>> 0)) === 0 || ((bodyB.collisionMask >>> 0) & (bodyA.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
-            var zaikf = faoxomcollisioncontact(zaikd, zaike);
-            if (!zaikf) continue;
-            var zaikfa = this.manifolds.update(zaikd, zaike, zaikf), zaikfb = zaikfa.point;
-            this._stepContacts.set(this.contactKey(zaikd, zaike), { bodyA: zaikd, bodyB: zaike, normal: zaikf.normal.clone(), point: zaikf.point.clone(), penetration: zaikf.penetration, sensor: zaikd.isSensor || zaike.isSensor, time: this.time });
-            if (zaikd.isSensor || zaike.isSensor) {
-                if (zaika) {
-                    if (zaikd.onCollision) zaikd.onCollision(zaike, zaikf.normal, zaikf.penetration);
-                    if (zaike.onCollision) zaike.onCollision(zaikd, zaikf.normal.clone().negate(), zaikf.penetration);
-                    if (this.onCollision) this.onCollision(zaikd, zaike, zaikf.normal, zaikf.penetration);
-                }
-                continue;
+            var contact = faoxomcollisioncontact(bodyA, bodyB); if (!contact) continue;
+            this._stepContacts.set(this.contactKey(bodyA, bodyB), { bodyA: bodyA, bodyB: bodyB, normal: contact.normal.clone(), point: contact.point.clone(), penetration: contact.penetration, sensor: bodyA.isSensor || bodyB.isSensor, time: this.time });
+            if (!(bodyA.isSensor || bodyB.isSensor)) {
+                var points = contact.points && contact.points.length ? contact.points : null;
+                if (points) for (var pointIndex = 0; pointIndex < points.length; pointIndex++) this.manifolds.update(bodyA, bodyB, points[pointIndex]);
+                var state = this.manifolds.update(bodyA, bodyB, contact).point;
+                this.resolveContactPoint(bodyA, bodyB, contact, state, iteration, 1);
+                bodyA.syncObject(); bodyB.syncObject();
             }
-            var zaikg = zaikf.normal;
-            var zaikh = zaikf.point;
-            if (zaikba === 0 && (zaikfb.normalImpulse > 0 || zaikfb.tangentImpulse !== 0)) {
-                zaikfb.normalImpulse *= this.manifolds.warmStartFactor;
-                zaikfb.tangentImpulse *= this.manifolds.warmStartFactor;
-                var zaikfc = zaikg.clone().multiplyScalar(zaikfb.normalImpulse).addScaledVector(zaikfb.tangent, zaikfb.tangentImpulse);
-                zaikd.applyImpulse(zaikfc.clone().negate(), zaikh, false);
-                zaike.applyImpulse(zaikfc, zaikh, false);
-            }
-            var zaikga = zaikd.physicsMaterial && zaike.physicsMaterial ? zaikd.physicsMaterial.combine(zaike.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, zaikd.friction * zaike.friction)), restitution: Math.min(zaikd.restitution, zaike.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
-            var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
-            var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
-            if (!zaikd.isStatic) zaikd.position.addScaledVector(zaikg, -zaikj * (zaikd.inverseMass / zaiki));
-            if (!zaike.isStatic) zaike.position.addScaledVector(zaikg, zaikj * (zaike.inverseMass / zaiki));
-            var zaikk = zaikd.getVelocityAtPoint(zaikh);
-            var zaikl = zaike.getVelocityAtPoint(zaikh);
-            var zaikm = (new Vector3).subVectors(zaikl, zaikk);
-            var zaikn = zaikm.dot(zaikg);
-            if (zaikn < 0 || zaikfb.normalImpulse > 0) {
-                var zaiko = (new Vector3).subVectors(zaikh, zaikd.position);
-                var zaikp = (new Vector3).subVectors(zaikh, zaike.position);
-                var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
-                var zaikr = (new Vector3).crossVectors(zaikp, zaikg);
-                var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
-                var zaikt = Math.abs(zaikn) > 1 ? zaikga.restitution : 0;
-                var zaiku = (-(1 + zaikt) * zaikn + zaikga.adhesion - zaikga.contactDamping * zaikn) / (zaiks + zaikga.softness || 1);
-                var zaikua = zaikfb.normalImpulse;
-                zaikfb.normalImpulse = Math.max(0, zaikua + zaiku);
-                zaiku = zaikfb.normalImpulse - zaikua;
-                var zaikv = zaikg.clone().multiplyScalar(zaiku);
-                var zaikw = Math.abs(zaikn) > .25;
-                zaikd.applyImpulse(zaikv.clone().negate(), zaikh, zaikw);
-                zaike.applyImpulse(zaikv, zaikh, zaikw);
-                var zaikx = zaikm.clone().addScaledVector(zaikg, -zaikm.dot(zaikg));
-                if (zaikx.lengthSq() > 1e-8) {
-                    zaikx.normalize();
-                    var zaiky = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, (new Vector3).crossVectors(zaiko, zaikx)), zaiko).dot(zaikx) + (new Vector3).crossVectors(faoxominverseinertia(zaike, (new Vector3).crossVectors(zaikp, zaikx)), zaikp).dot(zaikx);
-                    var zaikz = -zaikm.dot(zaikx) / (zaiky || 1);
-                    var zaikaa = zaikfb.normalImpulse * zaikga.dynamicFriction;
-                    var zaikaaa = zaikfb.tangent.dot(zaikx) < 0 ? -zaikfb.tangentImpulse : zaikfb.tangentImpulse;
-                    var zaikaab = faoxomclamp(zaikaaa + zaikz, -zaikaa, zaikaa);
-                    zaikz = zaikaab - zaikaaa;
-                    zaikfb.tangent.copy(zaikx);
-                    zaikfb.tangentImpulse = zaikaab;
-                    var zaikab = zaikx.multiplyScalar(zaikz);
-                    zaikd.applyImpulse(zaikab.clone().negate(), zaikh, zaikw);
-                    zaike.applyImpulse(zaikab, zaikh, zaikw);
-                }
-            }
-            zaikd.syncObject();
-            zaike.syncObject();
-            if (zaika) {
-                if (zaikd.onCollision) zaikd.onCollision(zaike, zaikg, zaikf.penetration);
-                if (zaike.onCollision) zaike.onCollision(zaikd, zaikg.clone().negate(), zaikf.penetration);
-                if (this.onCollision) this.onCollision(zaikd, zaike, zaikg, zaikf.penetration);
+            if (finalIteration) {
+                if (bodyA.onCollision) bodyA.onCollision(bodyB, contact.normal, contact.penetration);
+                if (bodyB.onCollision) bodyB.onCollision(bodyA, contact.normal.clone().negate(), contact.penetration);
+                if (this.onCollision) this.onCollision(bodyA, bodyB, contact.normal, contact.penetration);
             }
         }
     }

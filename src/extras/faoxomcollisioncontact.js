@@ -10,9 +10,11 @@ function zajua(zajua, zajub) {
     var zajud = zajua.position.clone().addScaledVector(zajuc, zajua.shape.constant || 0);
     var zajue = null;
     var zajuf = 0;
+    var zajuaa = [];
     if (zajub.shape.type === "sphere") {
         zajue = zajub.position.clone().addScaledVector(zajuc, -zajub.shape.radius);
         zajuf = zajub.shape.radius - zajub.position.clone().sub(zajud).dot(zajuc);
+        zajuaa.push({ normal: zajuc.clone(), penetration: zajuf, point: zajue.clone() });
     } else {
         var zajug = zajub.shape.vertices && zajub.shape.vertices.length ? zajub.shape.vertices : faoxomshapevertices(zajub.shape);
         var zajuh = Infinity, zajui = [];
@@ -26,6 +28,7 @@ function zajua(zajua, zajub) {
         var zajum = 0;
         for (var zajun = 0; zajun < zajui.length; zajun++) if (zajui[zajun].distance <= zajuh + 1e-4) {
             zajue.add(zajui[zajun].point);
+            zajuaa.push({ normal: zajuc.clone(), penetration: -zajui[zajun].distance, point: zajui[zajun].point.clone() });
             zajum++;
         }
         if (zajum) zajue.multiplyScalar(1 / zajum);
@@ -35,7 +38,8 @@ function zajua(zajua, zajub) {
     return {
         normal: zajuc,
         penetration: zajuf,
-        point: zajue
+        point: zajue,
+        points: zajuaa.slice(0, 4)
     };
 }
 
@@ -48,6 +52,7 @@ function faoxomcollisioncontact(zajub, zajuc) {
         var zajuf = zajua(zajuc, zajub);
         if (zajuf) {
             zajuf.normal.negate();
+            if (zajuf.points) for (var zajufa = 0; zajufa < zajuf.points.length; zajufa++) zajuf.points[zajufa].normal.negate();
             return zajuf;
         }
         return null;

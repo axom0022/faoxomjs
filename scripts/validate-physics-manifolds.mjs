@@ -26,10 +26,13 @@ function simulate(world, frames) { for (let frame = 0; frame < frames; frame++) 
 
 const first = createWorld();
 simulate(first, 600);
-for (const body of first.bodies.slice(1)) {
+for (let index = 0; index < first.bodies.slice(1).length; index++) {
+  const body = first.bodies[index + 1];
   assert.ok(Number.isFinite(body.position.y));
-  assert.ok(body.position.y > 0.4, `stack body fell through plane: ${body.position.y}`);
+  assert.ok(body.position.y > 0.4 + index * 0.8, `stack collapsed at body ${index}: ${body.position.y}`);
 }
+const groundManifold = [...first.manifolds.manifolds.values()].find(manifold => manifold.bodyA.shape.type === "plane" || manifold.bodyB.shape.type === "plane");
+assert.ok(groundManifold && groundManifold.points.length === 4, "plane manifold did not retain four support points");
 assert.ok(first.manifolds.size >= 1);
 assert.ok(first.stats.islands >= 1);
 assert.ok(first.islands.some(island => island.bodies.length >= 1));
