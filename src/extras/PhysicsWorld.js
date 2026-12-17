@@ -3,6 +3,8 @@ import { faoxominverseinertia, faoxomshapeextents } from "../core/index.js";
 import { Ray, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
 
 import { faoxomcollisioncontact } from "./faoxomcollisioncontact.js";
+import { ContactManifoldCache } from "./ContactManifold.js";
+import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
 
 class PhysicsWorld {
     constructor(zaika) {
@@ -32,7 +34,10 @@ class PhysicsWorld {
         this._activeContacts = new Map;
         this._stepContacts = new Map;
         this._stepPairs = null;
-        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, sleeping: 0, stepMs: 0 };
+        this.manifolds = new ContactManifoldCache(zaika.manifolds);
+        this.islandBuilder = new PhysicsIslandBuilder;
+        this.islands = [];
+        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
@@ -42,6 +47,7 @@ class PhysicsWorld {
     removeBody(zaika) {
         var zaikb = this.bodies.indexOf(zaika);
         if (zaikb !== -1) this.bodies.splice(zaikb, 1);
+        this.manifolds.removeBody(zaika);
     }
     addController(zaika) {
         if (this.controllers.indexOf(zaika) === -1) this.controllers.push(zaika);
@@ -107,6 +113,7 @@ class PhysicsWorld {
     singleStep(zaika) {
         var zaikaa = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
         this._stepContacts = new Map;
+        this.manifolds.beginFrame();
         for (var zaikb = 0; zaikb < this.controllers.length; zaikb++) this.controllers[zaikb].preStep(zaika);
         for (var zaikc = 0; zaikc < this.ragdolls.length; zaikc++) this.ragdolls[zaikc].preStep(zaika);
         for (var zaikd = 0; zaikd < this.softBodies.length; zaikd++) if (this.softBodies[zaikd].preStep) this.softBodies[zaikd].preStep(zaika);
@@ -115,13 +122,16 @@ class PhysicsWorld {
         for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) this.bodies[zaikg].integrate(zaika, this.gravity);
         this.resolveContinuous();
         this._stepPairs = this.collectPotentialPairs();
+        this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
         this.stats.broadphasePairs = this._stepPairs.length;
+        this.stats.islands = this.islands.length;
         this.stats.narrowphaseTests = 0;
         for (var zaikh = 0; zaikh < this.iterations; zaikh++) {
             for (var zaiki = 0; zaiki < this.constraints.length; zaiki++) this.constraints[zaiki].solve(zaika);
-            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs);
+            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs, zaikh);
         }
         this._stepPairs = null;
+        this.manifolds.endFrame();
         this.flushContactEvents();
         for (var zaikj = 0; zaikj < this.controllers.length; zaikj++) this.controllers[zaikj].postStep(zaika);
         for (var zaikk = 0; zaikk < this.softBodies.length; zaikk++) this.softBodies[zaikk].updateGeometry();
@@ -130,6 +140,7 @@ class PhysicsWorld {
         this.stats.steps++;
         this.stats.bodies = this.bodies.length;
         this.stats.contacts = this._activeContacts.size;
+        this.stats.manifolds = this.manifolds.size;
         this.stats.sleeping = 0;
         for (var zaikm = 0; zaikm < this.bodies.length; zaikm++) if (this.bodies[zaikm].sleeping) this.stats.sleeping++;
         this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
@@ -250,15 +261,18 @@ class PhysicsWorld {
         }
         return zaikak;
     }
-    resolveCollisions(zaika, zaikb) {
+    resolveCollisions(zaika, zaikb, zaikba) {
         zaikb = zaikb || this.collectPotentialPairs();
+        zaikba = zaikba || 0;
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
-            if (zaikd.isStatic && zaike.isStatic || zaikd.sleeping && zaike.sleeping) continue;
+            if (zaikd.isStatic && zaike.isStatic) continue;
+            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); continue; }
             if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
             if (!zaikf) continue;
+            var zaikfa = this.manifolds.update(zaikd, zaike, zaikf), zaikfb = zaikfa.point;
             this._stepContacts.set(this.contactKey(zaikd, zaike), { bodyA: zaikd, bodyB: zaike, normal: zaikf.normal.clone(), point: zaikf.point.clone(), penetration: zaikf.penetration, sensor: zaikd.isSensor || zaike.isSensor, time: this.time });
             if (zaikd.isSensor || zaike.isSensor) {
                 if (zaika) {
@@ -270,6 +284,13 @@ class PhysicsWorld {
             }
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
+            if (zaikba === 0 && (zaikfb.normalImpulse > 0 || zaikfb.tangentImpulse !== 0)) {
+                zaikfb.normalImpulse *= this.manifolds.warmStartFactor;
+                zaikfb.tangentImpulse *= this.manifolds.warmStartFactor;
+                var zaikfc = zaikg.clone().multiplyScalar(zaikfb.normalImpulse).addScaledVector(zaikfb.tangent, zaikfb.tangentImpulse);
+                zaikd.applyImpulse(zaikfc.clone().negate(), zaikh, false);
+                zaike.applyImpulse(zaikfc, zaikh, false);
+            }
             var zaikga = zaikd.physicsMaterial && zaike.physicsMaterial ? zaikd.physicsMaterial.combine(zaike.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, zaikd.friction * zaike.friction)), restitution: Math.min(zaikd.restitution, zaike.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
             var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
@@ -279,7 +300,7 @@ class PhysicsWorld {
             var zaikl = zaike.getVelocityAtPoint(zaikh);
             var zaikm = (new Vector3).subVectors(zaikl, zaikk);
             var zaikn = zaikm.dot(zaikg);
-            if (zaikn < 0) {
+            if (zaikn < 0 || zaikfb.normalImpulse > 0) {
                 var zaiko = (new Vector3).subVectors(zaikh, zaikd.position);
                 var zaikp = (new Vector3).subVectors(zaikh, zaike.position);
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
@@ -287,6 +308,9 @@ class PhysicsWorld {
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
                 var zaikt = Math.abs(zaikn) > 1 ? zaikga.restitution : 0;
                 var zaiku = (-(1 + zaikt) * zaikn + zaikga.adhesion - zaikga.contactDamping * zaikn) / (zaiks + zaikga.softness || 1);
+                var zaikua = zaikfb.normalImpulse;
+                zaikfb.normalImpulse = Math.max(0, zaikua + zaiku);
+                zaiku = zaikfb.normalImpulse - zaikua;
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
                 zaikd.applyImpulse(zaikv.clone().negate(), zaikh, zaikw);
@@ -296,8 +320,12 @@ class PhysicsWorld {
                     zaikx.normalize();
                     var zaiky = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, (new Vector3).crossVectors(zaiko, zaikx)), zaiko).dot(zaikx) + (new Vector3).crossVectors(faoxominverseinertia(zaike, (new Vector3).crossVectors(zaikp, zaikx)), zaikp).dot(zaikx);
                     var zaikz = -zaikm.dot(zaikx) / (zaiky || 1);
-                    var zaikaa = zaiku * zaikga.dynamicFriction;
-                    zaikz = faoxomclamp(zaikz, -zaikaa, zaikaa);
+                    var zaikaa = zaikfb.normalImpulse * zaikga.dynamicFriction;
+                    var zaikaaa = zaikfb.tangent.dot(zaikx) < 0 ? -zaikfb.tangentImpulse : zaikfb.tangentImpulse;
+                    var zaikaab = faoxomclamp(zaikaaa + zaikz, -zaikaa, zaikaa);
+                    zaikz = zaikaab - zaikaaa;
+                    zaikfb.tangent.copy(zaikx);
+                    zaikfb.tangentImpulse = zaikaab;
                     var zaikab = zaikx.multiplyScalar(zaikz);
                     zaikd.applyImpulse(zaikab.clone().negate(), zaikh, zaikw);
                     zaike.applyImpulse(zaikab, zaikh, zaikw);

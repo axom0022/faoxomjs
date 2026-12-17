@@ -25363,6 +25363,114 @@ class DestructionBody {
 }
 
 
+class ContactPointState {
+    constructor(contact) {
+        this.point = contact.point.clone();
+        this.normal = contact.normal.clone();
+        this.penetration = contact.penetration;
+        this.normalImpulse = 0;
+        this.tangentImpulse = 0;
+        this.tangent = new Vector3;
+        this.age = 0;
+    }
+    refresh(contact) {
+        this.point.copy(contact.point);
+        this.normal.copy(contact.normal);
+        this.penetration = contact.penetration;
+        this.age++;
+        return this;
+    }
+}
+
+class PersistentContactManifold {
+    constructor(bodyA, bodyB) {
+        this.bodyA = bodyA;
+        this.bodyB = bodyB;
+        this.points = [];
+        this.touched = true;
+        this.age = 0;
+        this.untouchedFrames = 0;
+    }
+    update(contact, matchDistance) {
+        this.touched = true;
+        this.untouchedFrames = 0;
+        this.age++;
+        var best = null, bestDistance = matchDistance * matchDistance;
+        for (var index = 0; index < this.points.length; index++) {
+            var distance = this.points[index].point.distanceToSquared(contact.point);
+            if (distance <= bestDistance) { bestDistance = distance; best = this.points[index]; }
+        }
+        if (best) return best.refresh(contact);
+        var point = new ContactPointState(contact);
+        if (this.points.length < 4) this.points.push(point); else {
+            var replace = 0;
+            for (var candidate = 1; candidate < this.points.length; candidate++) if (this.points[candidate].penetration < this.points[replace].penetration) replace = candidate;
+            this.points[replace] = point;
+        }
+        return point;
+    }
+    prune() {
+        this.points = this.points.filter(function(point) { return point.penetration >= -1e-3; });
+        return this.points.length > 0;
+    }
+}
+
+class ContactManifoldCache {
+    constructor(options) {
+        options = options || {};
+        this.matchDistance = options.matchDistance === undefined ? .05 : options.matchDistance;
+        this.maxUntouchedFrames = options.maxUntouchedFrames === undefined ? 2 : options.maxUntouchedFrames;
+        this.warmStartFactor = options.warmStartFactor === undefined ? .85 : options.warmStartFactor;
+        this.manifolds = new Map;
+        this.frame = 0;
+    }
+    key(bodyA, bodyB) { return bodyA.id < bodyB.id ? bodyA.id + ":" + bodyB.id : bodyB.id + ":" + bodyA.id; }
+    beginFrame() { this.frame++; this.manifolds.forEach(function(manifold) { manifold.touched = false; }); return this; }
+    touch(bodyA, bodyB) {
+        var manifold = this.manifolds.get(this.key(bodyA, bodyB));
+        if (manifold) { manifold.touched = true; manifold.untouchedFrames = 0; }
+        return manifold || null;
+    }
+    update(bodyA, bodyB, contact) {
+        var key = this.key(bodyA, bodyB), manifold = this.manifolds.get(key);
+        if (!manifold) { manifold = new PersistentContactManifold(bodyA, bodyB); this.manifolds.set(key, manifold); }
+        var point = manifold.update(contact, this.matchDistance);
+        return { key: key, manifold: manifold, point: point };
+    }
+    endFrame() {
+        var remove = [], limit = this.maxUntouchedFrames;
+        this.manifolds.forEach(function(manifold, key) { if (!manifold.touched) manifold.untouchedFrames++; if (manifold.untouchedFrames > limit || !manifold.prune()) remove.push(key); });
+        for (var index = 0; index < remove.length; index++) this.manifolds.delete(remove[index]);
+        return this;
+    }
+    removeBody(body) {
+        var remove = [];
+        this.manifolds.forEach(function(manifold, key) { if (manifold.bodyA === body || manifold.bodyB === body) remove.push(key); });
+        for (var index = 0; index < remove.length; index++) this.manifolds.delete(remove[index]);
+        return this;
+    }
+    clear() { this.manifolds.clear(); return this; }
+    get size() { return this.manifolds.size; }
+}
+
+class PhysicsIslandBuilder {
+    constructor() { this.parent = new Int32Array(0); this.rank = new Uint8Array(0); }
+    ensure(size) { if (this.parent.length >= size) return; this.parent = new Int32Array(size); this.rank = new Uint8Array(size); }
+    find(index) { var parent = this.parent[index]; while (parent !== index) { this.parent[index] = this.parent[parent]; index = parent; parent = this.parent[index]; } return index; }
+    union(a, b) { var rootA = this.find(a), rootB = this.find(b); if (rootA === rootB) return; if (this.rank[rootA] < this.rank[rootB]) this.parent[rootA] = rootB; else { this.parent[rootB] = rootA; if (this.rank[rootA] === this.rank[rootB]) this.rank[rootA]++; } }
+    build(bodies, pairs, constraints) {
+        var count = bodies.length, indexByBody = new Map, islands = new Map; this.ensure(count);
+        for (var index = 0; index < count; index++) { this.parent[index] = index; this.rank[index] = 0; indexByBody.set(bodies[index], index); }
+        for (var pairIndex = 0; pairIndex < pairs.length; pairIndex++) { var a = indexByBody.get(pairs[pairIndex][0]), b = indexByBody.get(pairs[pairIndex][1]); if (a !== undefined && b !== undefined && !(bodies[a].isStatic && bodies[b].isStatic)) this.union(a, b); }
+        constraints = constraints || [];
+        for (var constraintIndex = 0; constraintIndex < constraints.length; constraintIndex++) { var constraint = constraints[constraintIndex], bodyA = constraint.bodyA || constraint.a, bodyB = constraint.bodyB || constraint.b, ca = indexByBody.get(bodyA), cb = indexByBody.get(bodyB); if (ca !== undefined && cb !== undefined) this.union(ca, cb); }
+        for (var bodyIndex = 0; bodyIndex < count; bodyIndex++) { if (bodies[bodyIndex].isStatic) continue; var root = this.find(bodyIndex), island = islands.get(root); if (!island) { island = { id: root, bodies: [], pairs: [], constraints: [], sleeping: true }; islands.set(root, island); } island.bodies.push(bodies[bodyIndex]); if (!bodies[bodyIndex].sleeping) island.sleeping = false; }
+        for (var p = 0; p < pairs.length; p++) { var pa = indexByBody.get(pairs[p][0]), pb = indexByBody.get(pairs[p][1]), dynamic = pa !== undefined && !bodies[pa].isStatic ? pa : pb; if (dynamic !== undefined) { var pairIsland = islands.get(this.find(dynamic)); if (pairIsland) pairIsland.pairs.push(pairs[p]); } }
+        for (var c = 0; c < constraints.length; c++) { var source = constraints[c].bodyA || constraints[c].a, sourceIndex = indexByBody.get(source); if (sourceIndex !== undefined) { var constraintIsland = islands.get(this.find(sourceIndex)); if (constraintIsland) constraintIsland.constraints.push(constraints[c]); } }
+        return Array.from(islands.values()).sort(function(a, b) { return a.id - b.id; });
+    }
+}
+
 class PhysicsWorld {
     constructor(zaika) {
         zaika = zaika || {};
@@ -25391,7 +25499,10 @@ class PhysicsWorld {
         this._activeContacts = new Map;
         this._stepContacts = new Map;
         this._stepPairs = null;
-        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, sleeping: 0, stepMs: 0 };
+        this.manifolds = new ContactManifoldCache(zaika.manifolds);
+        this.islandBuilder = new PhysicsIslandBuilder;
+        this.islands = [];
+        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
@@ -25401,6 +25512,7 @@ class PhysicsWorld {
     removeBody(zaika) {
         var zaikb = this.bodies.indexOf(zaika);
         if (zaikb !== -1) this.bodies.splice(zaikb, 1);
+        this.manifolds.removeBody(zaika);
     }
     addController(zaika) {
         if (this.controllers.indexOf(zaika) === -1) this.controllers.push(zaika);
@@ -25466,6 +25578,7 @@ class PhysicsWorld {
     singleStep(zaika) {
         var zaikaa = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
         this._stepContacts = new Map;
+        this.manifolds.beginFrame();
         for (var zaikb = 0; zaikb < this.controllers.length; zaikb++) this.controllers[zaikb].preStep(zaika);
         for (var zaikc = 0; zaikc < this.ragdolls.length; zaikc++) this.ragdolls[zaikc].preStep(zaika);
         for (var zaikd = 0; zaikd < this.softBodies.length; zaikd++) if (this.softBodies[zaikd].preStep) this.softBodies[zaikd].preStep(zaika);
@@ -25474,13 +25587,16 @@ class PhysicsWorld {
         for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) this.bodies[zaikg].integrate(zaika, this.gravity);
         this.resolveContinuous();
         this._stepPairs = this.collectPotentialPairs();
+        this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
         this.stats.broadphasePairs = this._stepPairs.length;
+        this.stats.islands = this.islands.length;
         this.stats.narrowphaseTests = 0;
         for (var zaikh = 0; zaikh < this.iterations; zaikh++) {
             for (var zaiki = 0; zaiki < this.constraints.length; zaiki++) this.constraints[zaiki].solve(zaika);
-            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs);
+            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs, zaikh);
         }
         this._stepPairs = null;
+        this.manifolds.endFrame();
         this.flushContactEvents();
         for (var zaikj = 0; zaikj < this.controllers.length; zaikj++) this.controllers[zaikj].postStep(zaika);
         for (var zaikk = 0; zaikk < this.softBodies.length; zaikk++) this.softBodies[zaikk].updateGeometry();
@@ -25489,6 +25605,7 @@ class PhysicsWorld {
         this.stats.steps++;
         this.stats.bodies = this.bodies.length;
         this.stats.contacts = this._activeContacts.size;
+        this.stats.manifolds = this.manifolds.size;
         this.stats.sleeping = 0;
         for (var zaikm = 0; zaikm < this.bodies.length; zaikm++) if (this.bodies[zaikm].sleeping) this.stats.sleeping++;
         this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
@@ -25609,15 +25726,18 @@ class PhysicsWorld {
         }
         return zaikak;
     }
-    resolveCollisions(zaika, zaikb) {
+    resolveCollisions(zaika, zaikb, zaikba) {
         zaikb = zaikb || this.collectPotentialPairs();
+        zaikba = zaikba || 0;
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
-            if (zaikd.isStatic && zaike.isStatic || zaikd.sleeping && zaike.sleeping) continue;
+            if (zaikd.isStatic && zaike.isStatic) continue;
+            if (zaikd.sleeping && zaike.sleeping) { this.manifolds.touch(zaikd, zaike); continue; }
             if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
             if (!zaikf) continue;
+            var zaikfa = this.manifolds.update(zaikd, zaike, zaikf), zaikfb = zaikfa.point;
             this._stepContacts.set(this.contactKey(zaikd, zaike), { bodyA: zaikd, bodyB: zaike, normal: zaikf.normal.clone(), point: zaikf.point.clone(), penetration: zaikf.penetration, sensor: zaikd.isSensor || zaike.isSensor, time: this.time });
             if (zaikd.isSensor || zaike.isSensor) {
                 if (zaika) {
@@ -25629,6 +25749,13 @@ class PhysicsWorld {
             }
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
+            if (zaikba === 0 && (zaikfb.normalImpulse > 0 || zaikfb.tangentImpulse !== 0)) {
+                zaikfb.normalImpulse *= this.manifolds.warmStartFactor;
+                zaikfb.tangentImpulse *= this.manifolds.warmStartFactor;
+                var zaikfc = zaikg.clone().multiplyScalar(zaikfb.normalImpulse).addScaledVector(zaikfb.tangent, zaikfb.tangentImpulse);
+                zaikd.applyImpulse(zaikfc.clone().negate(), zaikh, false);
+                zaike.applyImpulse(zaikfc, zaikh, false);
+            }
             var zaikga = zaikd.physicsMaterial && zaike.physicsMaterial ? zaikd.physicsMaterial.combine(zaike.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, zaikd.friction * zaike.friction)), restitution: Math.min(zaikd.restitution, zaike.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
             var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
@@ -25638,7 +25765,7 @@ class PhysicsWorld {
             var zaikl = zaike.getVelocityAtPoint(zaikh);
             var zaikm = (new Vector3).subVectors(zaikl, zaikk);
             var zaikn = zaikm.dot(zaikg);
-            if (zaikn < 0) {
+            if (zaikn < 0 || zaikfb.normalImpulse > 0) {
                 var zaiko = (new Vector3).subVectors(zaikh, zaikd.position);
                 var zaikp = (new Vector3).subVectors(zaikh, zaike.position);
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
@@ -25646,6 +25773,9 @@ class PhysicsWorld {
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
                 var zaikt = Math.abs(zaikn) > 1 ? zaikga.restitution : 0;
                 var zaiku = (-(1 + zaikt) * zaikn + zaikga.adhesion - zaikga.contactDamping * zaikn) / (zaiks + zaikga.softness || 1);
+                var zaikua = zaikfb.normalImpulse;
+                zaikfb.normalImpulse = Math.max(0, zaikua + zaiku);
+                zaiku = zaikfb.normalImpulse - zaikua;
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
                 zaikd.applyImpulse(zaikv.clone().negate(), zaikh, zaikw);
@@ -25655,8 +25785,12 @@ class PhysicsWorld {
                     zaikx.normalize();
                     var zaiky = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, (new Vector3).crossVectors(zaiko, zaikx)), zaiko).dot(zaikx) + (new Vector3).crossVectors(faoxominverseinertia(zaike, (new Vector3).crossVectors(zaikp, zaikx)), zaikp).dot(zaikx);
                     var zaikz = -zaikm.dot(zaikx) / (zaiky || 1);
-                    var zaikaa = zaiku * zaikga.dynamicFriction;
-                    zaikz = faoxomclamp(zaikz, -zaikaa, zaikaa);
+                    var zaikaa = zaikfb.normalImpulse * zaikga.dynamicFriction;
+                    var zaikaaa = zaikfb.tangent.dot(zaikx) < 0 ? -zaikfb.tangentImpulse : zaikfb.tangentImpulse;
+                    var zaikaab = faoxomclamp(zaikaaa + zaikz, -zaikaa, zaikaa);
+                    zaikz = zaikaab - zaikaaa;
+                    zaikfb.tangent.copy(zaikx);
+                    zaikfb.tangentImpulse = zaikaab;
                     var zaikab = zaikx.multiplyScalar(zaikz);
                     zaikd.applyImpulse(zaikab.clone().negate(), zaikh, zaikw);
                     zaike.applyImpulse(zaikab, zaikh, zaikw);
@@ -59409,6 +59543,14 @@ FaoxomJs.Rope = Rope;
 FaoxomJs.Fluid = Fluid;
 
 FaoxomJs.DestructionBody = DestructionBody;
+
+FaoxomJs.ContactPointState = ContactPointState;
+
+FaoxomJs.PersistentContactManifold = PersistentContactManifold;
+
+FaoxomJs.ContactManifoldCache = ContactManifoldCache;
+
+FaoxomJs.PhysicsIslandBuilder = PhysicsIslandBuilder;
 
 FaoxomJs.PhysicsWorld = PhysicsWorld;
 FaoxomJs.PHYSICS_REFERENCE_ENGINES = PHYSICS_REFERENCE_ENGINES;

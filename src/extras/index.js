@@ -7,6 +7,8 @@ export * from "./faoxomtrianglebody.js";
 export * from "./faoxommeshcontact.js";
 
 export * from "./faoxomcollisioncontact.js";
+export * from "./ContactManifold.js";
+export * from "./PhysicsIsland.js";
 
 export * from "./CollisionShape.js";
 

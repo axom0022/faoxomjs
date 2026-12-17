@@ -213,17 +213,73 @@ export class SPHFluidSimulation {
   step(dt: number): void;
 }
 
+export class ContactPointState {
+  point: Vector3;
+  normal: Vector3;
+  penetration: number;
+  normalImpulse: number;
+  tangentImpulse: number;
+  tangent: Vector3;
+  age: number;
+  constructor(contact: { point: Vector3; normal: Vector3; penetration: number });
+  refresh(contact: { point: Vector3; normal: Vector3; penetration: number }): this;
+}
+
+export class PersistentContactManifold {
+  bodyA: RigidBody;
+  bodyB: RigidBody;
+  points: ContactPointState[];
+  touched: boolean;
+  age: number;
+  untouchedFrames: number;
+  constructor(bodyA: RigidBody, bodyB: RigidBody);
+  update(contact: { point: Vector3; normal: Vector3; penetration: number }, matchDistance: number): ContactPointState;
+  prune(): boolean;
+}
+
+export class ContactManifoldCache {
+  matchDistance: number;
+  maxUntouchedFrames: number;
+  warmStartFactor: number;
+  manifolds: Map<string, PersistentContactManifold>;
+  frame: number;
+  readonly size: number;
+  constructor(options?: { matchDistance?: number; maxUntouchedFrames?: number; warmStartFactor?: number });
+  key(bodyA: RigidBody, bodyB: RigidBody): string;
+  beginFrame(): this;
+  touch(bodyA: RigidBody, bodyB: RigidBody): PersistentContactManifold | null;
+  update(bodyA: RigidBody, bodyB: RigidBody, contact: { point: Vector3; normal: Vector3; penetration: number }): { key: string; manifold: PersistentContactManifold; point: ContactPointState };
+  endFrame(): this;
+  removeBody(body: RigidBody): this;
+  clear(): this;
+}
+
+export interface PhysicsIsland {
+  id: number;
+  bodies: RigidBody[];
+  pairs: Array<[RigidBody, RigidBody]>;
+  constraints: Constraint[];
+  sleeping: boolean;
+}
+
+export class PhysicsIslandBuilder {
+  build(bodies: RigidBody[], pairs: Array<[RigidBody, RigidBody]>, constraints?: Constraint[]): PhysicsIsland[];
+}
+
 export class PhysicsWorld {
   gravity: Vector3;
   bodies: RigidBody[];
   constraints: Constraint[];
   substeps: number;
   broadphase: "sap" | "grid" | "aabb";
-  stats: { steps: number; bodies: number; broadphasePairs: number; narrowphaseTests: number; contacts: number; sleeping: number; stepMs: number };
+  manifolds: ContactManifoldCache;
+  islandBuilder: PhysicsIslandBuilder;
+  islands: PhysicsIsland[];
+  stats: { steps: number; bodies: number; broadphasePairs: number; narrowphaseTests: number; contacts: number; manifolds: number; islands: number; sleeping: number; stepMs: number };
   onCollisionStart: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionStay: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionEnd: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
-  constructor(options?: { gravity?: Vector3; substeps?: number; fixedTimeStep?: number; maxSubSteps?: number; iterations?: number; broadphase?: "sap" | "grid" | "aabb"; broadphaseCellSize?: number; deterministic?: boolean });
+  constructor(options?: { gravity?: Vector3; substeps?: number; fixedTimeStep?: number; maxSubSteps?: number; iterations?: number; broadphase?: "sap" | "grid" | "aabb"; broadphaseCellSize?: number; deterministic?: boolean; manifolds?: { matchDistance?: number; maxUntouchedFrames?: number; warmStartFactor?: number } });
   addBody(body: RigidBody): void;
   removeBody(body: RigidBody): void;
   addConstraint(constraint: Constraint): void;
