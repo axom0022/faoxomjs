@@ -17,6 +17,13 @@ export interface RigidBodyOptions {
   collisionGroup?: number;
   collisionMask?: number;
   isSensor?: boolean;
+  gravityScale?: number;
+  maxLinearVelocity?: number;
+  maxAngularVelocity?: number;
+  lockTranslation?: Vector3;
+  lockRotation?: Vector3;
+  ccd?: boolean;
+  continuous?: boolean;
 }
 
 export class RigidBody {
@@ -43,6 +50,13 @@ export class RigidBody {
   applyImpulse(impulse: Vector3, worldPoint?: Vector3): void;
   applyTorque(torque: Vector3): void;
   updateAABB(): void;
+  setKinematicTarget(position: Vector3, rotation?: Quaternion, dt?: number): this;
+  gravityScale: number;
+  maxLinearVelocity: number;
+  maxAngularVelocity: number;
+  lockTranslation: Vector3;
+  lockRotation: Vector3;
+  isKinematic: boolean;
 }
 
 export class BVHNode {
@@ -201,7 +215,12 @@ export class PhysicsWorld {
   bodies: RigidBody[];
   constraints: Constraint[];
   substeps: number;
-  constructor(options?: { gravity?: Vector3; substeps?: number });
+  broadphase: "sap" | "grid" | "aabb";
+  stats: { steps: number; bodies: number; broadphasePairs: number; narrowphaseTests: number; contacts: number; sleeping: number; stepMs: number };
+  onCollisionStart: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
+  onCollisionStay: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
+  onCollisionEnd: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
+  constructor(options?: { gravity?: Vector3; substeps?: number; fixedTimeStep?: number; maxSubSteps?: number; iterations?: number; broadphase?: "sap" | "grid" | "aabb"; broadphaseCellSize?: number; deterministic?: boolean });
   addBody(body: RigidBody): void;
   removeBody(body: RigidBody): void;
   addConstraint(constraint: Constraint): void;
@@ -209,6 +228,8 @@ export class PhysicsWorld {
   step(dt: number): void;
   snapshot(): any;
   restore(snapshot: any): this;
+  overlapAABB(aabb: Box3, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];
+  querySphere(center: Vector3, radius: number, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];
   raycast(ray: Ray, maxDistance?: number, options?: RigidBody | { exclude?: RigidBody; mask?: number; group?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean; firstHit?: boolean }): Array<{ body: RigidBody; point: Vector3; normal: Vector3; distance: number }>;
 }
 

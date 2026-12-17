@@ -41,7 +41,15 @@ class RigidBody {
         this.friction = Math.max(0, faoxomvalue(zaita.friction, .5));
         this.linearDamping = Math.max(0, faoxomvalue(zaita.linearDamping, .01));
         this.angularDamping = Math.max(0, faoxomvalue(zaita.angularDamping, .01));
-        this.isStatic = !!zaita.isStatic || this.mass === 0;
+        this.type = zaita.type || (zaita.isKinematic ? "kinematic" : zaita.isStatic || this.mass === 0 ? "static" : "dynamic");
+        this.isStatic = this.type === "static";
+        this.isKinematic = this.type === "kinematic";
+        if (this.isStatic || this.isKinematic) this.inverseMass = 0;
+        this.gravityScale = faoxomvalue(zaita.gravityScale, 1);
+        this.maxLinearVelocity = Math.max(0, faoxomvalue(zaita.maxLinearVelocity, Infinity));
+        this.maxAngularVelocity = Math.max(0, faoxomvalue(zaita.maxAngularVelocity, Infinity));
+        this.lockTranslation = zaita.lockTranslation ? zaita.lockTranslation.clone ? zaita.lockTranslation.clone() : new Vector3(!!zaita.lockTranslation.x, !!zaita.lockTranslation.y, !!zaita.lockTranslation.z) : new Vector3;
+        this.lockRotation = zaita.lockRotation ? zaita.lockRotation.clone ? zaita.lockRotation.clone() : new Vector3(!!zaita.lockRotation.x, !!zaita.lockRotation.y, !!zaita.lockRotation.z) : new Vector3;
         this.inertia = zaita.inertia ? zaita.inertia.clone() : this.shape.inertia.clone();
         this.inverseInertiaLocal = new Vector3(this.inertia.x > 0 ? 1 / this.inertia.x : 0, this.inertia.y > 0 ? 1 / this.inertia.y : 0, this.inertia.z > 0 ? 1 / this.inertia.z : 0);
         this.previousPosition = this.position.clone();
@@ -97,15 +105,34 @@ class RigidBody {
         var zaitc = (new Vector3).subVectors(zaita, this.position);
         return (zaitb || new Vector3).copy(this.velocity).add((new Vector3).crossVectors(this.angularVelocity, zaitc));
     }
+    setKinematicTarget(zaita, zaitb, zaitc) {
+        if (!this.isKinematic) return this;
+        var zaitd = Math.max(1e-6, zaitc || 1 / 60);
+        this.velocity.subVectors(zaita, this.position).multiplyScalar(1 / zaitd);
+        if (zaitb) {
+            this.rotation.copy(zaitb);
+            this.angularVelocity.set(0, 0, 0);
+        }
+        this.wake();
+        return this;
+    }
     integrate(zaita, zaitb) {
         if (this.isStatic || this.sleeping) return;
         this.previousPosition.copy(this.position);
         this.previousRotation.copy(this.rotation);
-        this.velocity.addScaledVector(zaitb, zaita);
+        if (!this.isKinematic) this.velocity.addScaledVector(zaitb, zaita * this.gravityScale);
         this.velocity.addScaledVector(this.force, this.inverseMass * zaita);
-        this.velocity.multiplyScalar(Math.max(0, 1 - this.linearDamping * zaita));
+        if (!this.isKinematic) this.velocity.multiplyScalar(Math.max(0, 1 - this.linearDamping * zaita));
         this.angularVelocity.addScaledVector(faoxominverseinertia(this, this.torque), zaita);
-        this.angularVelocity.multiplyScalar(Math.max(0, 1 - this.angularDamping * zaita));
+        if (!this.isKinematic) this.angularVelocity.multiplyScalar(Math.max(0, 1 - this.angularDamping * zaita));
+        if (this.maxLinearVelocity < Infinity && this.velocity.lengthSq() > this.maxLinearVelocity * this.maxLinearVelocity) this.velocity.setLength(this.maxLinearVelocity);
+        if (this.maxAngularVelocity < Infinity && this.angularVelocity.lengthSq() > this.maxAngularVelocity * this.maxAngularVelocity) this.angularVelocity.setLength(this.maxAngularVelocity);
+        if (this.lockTranslation.x) this.velocity.x = 0;
+        if (this.lockTranslation.y) this.velocity.y = 0;
+        if (this.lockTranslation.z) this.velocity.z = 0;
+        if (this.lockRotation.x) this.angularVelocity.x = 0;
+        if (this.lockRotation.y) this.angularVelocity.y = 0;
+        if (this.lockRotation.z) this.angularVelocity.z = 0;
         this.position.addScaledVector(this.velocity, zaita);
         var zaitc = new Quaternion(this.angularVelocity.x * zaita * .5, this.angularVelocity.y * zaita * .5, this.angularVelocity.z * zaita * .5, 1);
         this.rotation.multiplyQuaternions(zaitc, this.rotation).normalize();

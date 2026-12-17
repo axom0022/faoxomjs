@@ -22,10 +22,18 @@ class PhysicsWorld {
         this.fluids = [];
         this.ragdolls = [];
         this.time = 0;
-        this.broadphase = zaika.broadphase || "aabb";
+        this.broadphase = zaika.broadphase || "sap";
         this.broadphaseCellSize = Math.max(.1, faoxomvalue(zaika.broadphaseCellSize, 4));
         this.iterations = Math.max(1, Math.floor(faoxomvalue(zaika.iterations, 6)));
         this.onCollision = null;
+        this.onCollisionStart = null;
+        this.onCollisionStay = null;
+        this.onCollisionEnd = null;
+        this._activeContacts = new Map;
+        this._stepContacts = new Map;
+        this._stepPairs = null;
+        this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, sleeping: 0, stepMs: 0 };
+        this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
         if (this.bodies.indexOf(zaika) === -1) this.bodies.push(zaika);
@@ -97,6 +105,8 @@ class PhysicsWorld {
         }
     }
     singleStep(zaika) {
+        var zaikaa = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        this._stepContacts = new Map;
         for (var zaikb = 0; zaikb < this.controllers.length; zaikb++) this.controllers[zaikb].preStep(zaika);
         for (var zaikc = 0; zaikc < this.ragdolls.length; zaikc++) this.ragdolls[zaikc].preStep(zaika);
         for (var zaikd = 0; zaikd < this.softBodies.length; zaikd++) if (this.softBodies[zaikd].preStep) this.softBodies[zaikd].preStep(zaika);
@@ -104,14 +114,40 @@ class PhysicsWorld {
         for (var zaikf = 0; zaikf < this.fluids.length; zaikf++) this.fluids[zaikf].step(zaika);
         for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) this.bodies[zaikg].integrate(zaika, this.gravity);
         this.resolveContinuous();
+        this._stepPairs = this.collectPotentialPairs();
+        this.stats.broadphasePairs = this._stepPairs.length;
+        this.stats.narrowphaseTests = 0;
         for (var zaikh = 0; zaikh < this.iterations; zaikh++) {
             for (var zaiki = 0; zaiki < this.constraints.length; zaiki++) this.constraints[zaiki].solve(zaika);
-            this.resolveCollisions(zaikh === this.iterations - 1);
+            this.resolveCollisions(zaikh === this.iterations - 1, this._stepPairs);
         }
+        this._stepPairs = null;
+        this.flushContactEvents();
         for (var zaikj = 0; zaikj < this.controllers.length; zaikj++) this.controllers[zaikj].postStep(zaika);
         for (var zaikk = 0; zaikk < this.softBodies.length; zaikk++) this.softBodies[zaikk].updateGeometry();
         for (var zaikl = 0; zaikl < this.ragdolls.length; zaikl++) this.ragdolls[zaikl].postStep(zaika);
         this.updateSleeping(zaika);
+        this.stats.steps++;
+        this.stats.bodies = this.bodies.length;
+        this.stats.contacts = this._activeContacts.size;
+        this.stats.sleeping = 0;
+        for (var zaikm = 0; zaikm < this.bodies.length; zaikm++) if (this.bodies[zaikm].sleeping) this.stats.sleeping++;
+        this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
+    }
+    contactKey(zaika, zaikb) {
+        return zaika.id < zaikb.id ? zaika.id + ":" + zaikb.id : zaikb.id + ":" + zaika.id;
+    }
+    flushContactEvents() {
+        var zaika = this;
+        this._stepContacts.forEach(function(zaikb, zaikc) {
+            var zaikd = zaika._activeContacts.has(zaikc);
+            if (!zaikd && zaika.onCollisionStart) zaika.onCollisionStart(zaikb.bodyA, zaikb.bodyB, zaikb);
+            if (zaikd && zaika.onCollisionStay) zaika.onCollisionStay(zaikb.bodyA, zaikb.bodyB, zaikb);
+        });
+        this._activeContacts.forEach(function(zaikb, zaikc) {
+            if (!zaika._stepContacts.has(zaikc) && zaika.onCollisionEnd) zaika.onCollisionEnd(zaikb.bodyA, zaikb.bodyB, zaikb);
+        });
+        this._activeContacts = this._stepContacts;
     }
     resolveContinuous() {
         for (var zaika = 0; zaika < this.bodies.length; zaika++) {
@@ -148,10 +184,31 @@ class PhysicsWorld {
             }
             return zaikb;
         }
-        if (this.broadphase !== "grid") {
-            var zaikf = [];
-            for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) for (var zaikh = zaikg + 1; zaikh < this.bodies.length; zaikh++) zaikf.push([ this.bodies[zaikg], this.bodies[zaikh] ]);
+        if (this.broadphase === "sap") {
+            var zaikf = [], zaikg = [];
+            for (var zaikh = 0; zaikh < this.bodies.length; zaikh++) {
+                var zaiki = this.bodies[zaikh];
+                if (zaiki.shape.type === "plane") continue;
+                var zaikj = zaiki.shape.getAABB(zaiki.position, null, zaiki.rotation);
+                zaikg.push({ body: zaiki, min: zaikj.min, max: zaikj.max });
+            }
+            zaikg.sort(function(zaika, zaikb) { return zaika.min.x - zaikb.min.x || zaika.body.id - zaikb.body.id; });
+            for (var zaikk = 0; zaikk < zaikg.length; zaikk++) {
+                var zaikl = zaikg[zaikk];
+                for (var zaikm = zaikk + 1; zaikm < zaikg.length && zaikg[zaikm].min.x <= zaikl.max.x; zaikm++) {
+                    var zaikn = zaikg[zaikm];
+                    if (zaikl.max.y < zaikn.min.y || zaikl.min.y > zaikn.max.y || zaikl.max.z < zaikn.min.z || zaikl.min.z > zaikn.max.z) continue;
+                    if (zaikl.body.isStatic && zaikn.body.isStatic) continue;
+                    zaikf.push([ zaikl.body, zaikn.body ]);
+                }
+            }
+            for (var zaiko = 0; zaiko < this.bodies.length; zaiko++) if (this.bodies[zaiko].shape.type === "plane") for (var zaikp = 0; zaikp < this.bodies.length; zaikp++) if (zaiko !== zaikp && this.bodies[zaikp].shape.type !== "plane" && !(this.bodies[zaiko].isStatic && this.bodies[zaikp].isStatic)) zaikf.push([ this.bodies[zaiko], this.bodies[zaikp] ]);
             return zaikf;
+        }
+        if (this.broadphase !== "grid") {
+            var zaikq = [];
+            for (var zaikr = 0; zaikr < this.bodies.length; zaikr++) for (var zaiks = zaikr + 1; zaiks < this.bodies.length; zaiks++) zaikq.push([ this.bodies[zaikr], this.bodies[zaiks] ]);
+            return zaikq;
         }
         var zaiki = Math.max(.1, this.broadphaseCellSize || 4);
         var zaikj = {};
@@ -193,14 +250,16 @@ class PhysicsWorld {
         }
         return zaikak;
     }
-    resolveCollisions(zaika) {
-        var zaikb = this.collectPotentialPairs();
+    resolveCollisions(zaika, zaikb) {
+        zaikb = zaikb || this.collectPotentialPairs();
         for (var zaikc = 0; zaikc < zaikb.length; zaikc++) {
             var zaikd = zaikb[zaikc][0], zaike = zaikb[zaikc][1];
             if (zaikd.isStatic && zaike.isStatic || zaikd.sleeping && zaike.sleeping) continue;
             if (((zaikd.collisionMask >>> 0) & (zaike.collisionGroup >>> 0)) === 0 || ((zaike.collisionMask >>> 0) & (zaikd.collisionGroup >>> 0)) === 0) continue;
+            this.stats.narrowphaseTests++;
             var zaikf = faoxomcollisioncontact(zaikd, zaike);
             if (!zaikf) continue;
+            this._stepContacts.set(this.contactKey(zaikd, zaike), { bodyA: zaikd, bodyB: zaike, normal: zaikf.normal.clone(), point: zaikf.point.clone(), penetration: zaikf.penetration, sensor: zaikd.isSensor || zaike.isSensor, time: this.time });
             if (zaikd.isSensor || zaike.isSensor) {
                 if (zaika) {
                     if (zaikd.onCollision) zaikd.onCollision(zaike, zaikf.normal, zaikf.penetration);
@@ -306,6 +365,27 @@ class PhysicsWorld {
         this.time = zaika.time;
         this.accumulator = zaika.accumulator;
         return this;
+    }
+    overlapAABB(zaika, zaikb) {
+        zaikb = zaikb || {};
+        var zaikc = [], zaikd = zaikb.mask === undefined ? 4294967295 : zaikb.mask >>> 0;
+        for (var zaike = 0; zaike < this.bodies.length; zaike++) {
+            var zaikf = this.bodies[zaike];
+            if (zaikb.includeSensors === false && zaikf.isSensor || (zaikd & (zaikf.collisionGroup >>> 0)) === 0 || zaikb.predicate && !zaikb.predicate(zaikf)) continue;
+            var zaikg = zaikf.shape.getAABB(zaikf.position, null, zaikf.rotation);
+            if (zaikg.max.x >= zaika.min.x && zaikg.min.x <= zaika.max.x && zaikg.max.y >= zaika.min.y && zaikg.min.y <= zaika.max.y && zaikg.max.z >= zaika.min.z && zaikg.min.z <= zaika.max.z) zaikc.push(zaikf);
+        }
+        return zaikc;
+    }
+    querySphere(zaika, zaikb, zaikc) {
+        zaikc = zaikc || {};
+        var zaikd = new Vector3(zaikb, zaikb, zaikb);
+        return this.overlapAABB({ min: zaika.clone().sub(zaikd), max: zaika.clone().add(zaikd) }, zaikc).filter(function(zaikd) {
+            var zaike = zaikd.shape.getAABB(zaikd.position, null, zaikd.rotation);
+            var zaikf = faoxomclamp(zaika.x, zaike.min.x, zaike.max.x), zaikg = faoxomclamp(zaika.y, zaike.min.y, zaike.max.y), zaikh = faoxomclamp(zaika.z, zaike.min.z, zaike.max.z);
+            var zaiki = zaika.x - zaikf, zaikj = zaika.y - zaikg, zaikk = zaika.z - zaikh;
+            return zaiki * zaiki + zaikj * zaikj + zaikk * zaikk <= zaikb * zaikb;
+        });
     }
     raycast(zaika, zaikb, zaikc) {
         var zaikd = [];
