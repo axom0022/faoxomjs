@@ -1,6 +1,7 @@
 import { Vector3 } from "../math/index.js";
 import { PhysicsBackendRegistry } from "./PhysicsCertification.js";
 import { PhysicsWorld } from "./PhysicsWorld.js";
+import { createPhysXomWasmBackend } from "./PhysXomWasmBackend.js";
 
 const PHYSXOM_VERSION = "v10";
 const PHYSXOM_REQUIRED_AREAS = Object.freeze([ "data-oriented-core", "hybrid-backends", "runtime-negotiation", "broadphase", "narrowphase", "persistent-manifolds", "rigid-solver", "materials", "ccd", "constraints", "articulations", "characters", "vehicles", "destruction", "deformables", "multiphysics", "queries", "determinism", "networking", "parallelism", "native", "wasm", "memory", "reliability", "tooling", "platforms", "cross-engine-adapters", "correctness", "release-gates" ]);
@@ -34,8 +35,8 @@ class PhysXomJSBackend {
 
 class PhysXomEngine {
     constructor(options) { this.options = options || {}; this.registry = this.options.registry || new PhysicsBackendRegistry; this.bodyStore = new PhysXomBodyStore(this.options.capacity); this.backend = null; this.backendName = null; this.registerStaticBackends(); }
-    registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); return this; }
-    async init(options) { options = Object.assign({}, this.options, options || {}); var requested = options.backend || "auto"; this.backendName = requested === "auto" ? this.registry.negotiate(options.requiredCapabilities || [], options.preference || [ "native", "wasm-simd-threads", "wasm-simd", "webgpu", "worker", "js" ]) : requested; if (!this.backendName) throw new Error("no PhysXom backend satisfies the requested capabilities"); this.backend = await this.registry.create(this.backendName, options); return this; }
+    registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); if (typeof WebAssembly !== "undefined" && !this.registry.has("wasm-scalar")) this.registry.register("wasm-scalar", createPhysXomWasmBackend, [ "data-oriented-core", "integration", "wasm" ]); return this; }
+    async init(options) { options = Object.assign({ bodyStore: this.bodyStore }, this.options, options || {}); options.bodyStore = this.bodyStore; var requested = options.backend || "auto"; this.backendName = requested === "auto" ? this.registry.negotiate(options.requiredCapabilities || [], options.preference || [ "native", "wasm-simd-threads", "wasm-simd", "webgpu", "worker", "js", "wasm-scalar" ]) : requested; if (!this.backendName) throw new Error("no PhysXom backend satisfies the requested capabilities"); this.backend = await this.registry.create(this.backendName, options); return this; }
     step(dt) { if (!this.backend) throw new Error("PhysXomEngine.init() must complete before step()"); return this.backend.step(dt); }
     capabilityReport() { return { version: PHYSXOM_VERSION, selectedBackend: this.backendName, availableBackends: this.registry.list(), requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), memory: this.bodyStore.memoryUsage() }; }
     dispose() { if (this.backend && this.backend.dispose) this.backend.dispose(); this.backend = null; return this; }

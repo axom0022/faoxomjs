@@ -123,6 +123,7 @@
     "codemods",
     "bin",
     "examples",
+    "wasm",
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
