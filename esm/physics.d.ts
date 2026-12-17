@@ -3,6 +3,7 @@ import { BufferGeometry } from "./geometry.js";
 import { Mesh } from "./core.js";
 export * from "./physics-certification.js";
 export * from "./physics-runners.js";
+export * from "./physxom.js";
 
 export interface RigidBodyOptions {
   mass?: number;

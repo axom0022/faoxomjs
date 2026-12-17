@@ -51,6 +51,8 @@ export * from "./DestructionBody.js";
 export * from "./PhysicsWorld.js";
 export * from "./PhysicsCertification.js";
 export * from "./PhysicsExecutionRunners.js";
+export * from "./PhysicsMaterial.js";
+export * from "./PhysXom.js";
 
 export * from "./CharacterController.js";
 

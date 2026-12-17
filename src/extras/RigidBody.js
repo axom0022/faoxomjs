@@ -3,6 +3,7 @@ import { faoxomidnext, faoxominverseinertia } from "../core/index.js";
 import { Quaternion, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
 
 import { CollisionShape } from "./CollisionShape.js";
+import { PhysicsMaterial } from "./PhysicsMaterial.js";
 
 class RigidBody {
     static shapeFromObject(zaita) {
@@ -37,8 +38,9 @@ class RigidBody {
         this.angularVelocity = zaita.angularVelocity ? zaita.angularVelocity.clone() : new Vector3;
         this.force = new Vector3;
         this.torque = new Vector3;
-        this.restitution = faoxomclamp(faoxomvalue(zaita.restitution, .2), 0, 1);
-        this.friction = Math.max(0, faoxomvalue(zaita.friction, .5));
+        this.physicsMaterial = zaita.physicsMaterial instanceof PhysicsMaterial ? zaita.physicsMaterial : new PhysicsMaterial(zaita.physicsMaterial || { friction: zaita.friction, restitution: zaita.restitution });
+        this.restitution = faoxomclamp(faoxomvalue(zaita.restitution, this.physicsMaterial.restitution), 0, 1);
+        this.friction = Math.max(0, faoxomvalue(zaita.friction, this.physicsMaterial.friction));
         this.linearDamping = Math.max(0, faoxomvalue(zaita.linearDamping, .01));
         this.angularDamping = Math.max(0, faoxomvalue(zaita.angularDamping, .01));
         this.type = zaita.type || (zaita.isKinematic ? "kinematic" : zaita.isStatic || this.mass === 0 ? "static" : "dynamic");

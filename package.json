@@ -68,6 +68,10 @@
       "types": "./esm/physics.d.ts",
       "default": "./esm/physics.js"
     },
+    "./physxom": {
+      "types": "./esm/physxom.d.ts",
+      "default": "./esm/physxom.js"
+    },
     "./compute": {
       "types": "./esm/compute.d.ts",
       "default": "./esm/compute.js"

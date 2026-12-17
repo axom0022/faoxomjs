@@ -24561,6 +24561,57 @@ function faoxominverseinertia(zaffa, zaffb) {
 }
 
 
+const PHYSICS_COMBINE_MODES = Object.freeze([ "average", "minimum", "maximum", "multiply" ]);
+
+function combinePhysicsValue(a, b, mode) {
+    if (mode === "minimum") return Math.min(a, b);
+    if (mode === "maximum") return Math.max(a, b);
+    if (mode === "multiply") return a * b;
+    return (a + b) * .5;
+}
+
+class PhysicsMaterial {
+    constructor(options) {
+        options = options || {};
+        this.name = options.name || "physics-material";
+        this.density = Math.max(0, faoxomvalue(options.density, 1));
+        this.friction = Math.max(0, faoxomvalue(options.friction, .5));
+        this.staticFriction = Math.max(0, faoxomvalue(options.staticFriction, this.friction));
+        this.dynamicFriction = Math.max(0, faoxomvalue(options.dynamicFriction, this.friction));
+        this.restitution = faoxomclamp(faoxomvalue(options.restitution, .2), 0, 1);
+        this.rollingFriction = Math.max(0, faoxomvalue(options.rollingFriction, 0));
+        this.spinningFriction = Math.max(0, faoxomvalue(options.spinningFriction, 0));
+        this.adhesion = Math.max(0, faoxomvalue(options.adhesion, 0));
+        this.softness = Math.max(0, faoxomvalue(options.softness, 0));
+        this.contactDamping = Math.max(0, faoxomvalue(options.contactDamping, 0));
+        this.surfaceVelocity = options.surfaceVelocity && options.surfaceVelocity.clone ? options.surfaceVelocity.clone() : null;
+        this.frictionCombine = PHYSICS_COMBINE_MODES.includes(options.frictionCombine) ? options.frictionCombine : "multiply";
+        this.restitutionCombine = PHYSICS_COMBINE_MODES.includes(options.restitutionCombine) ? options.restitutionCombine : "minimum";
+    }
+    combine(other) {
+        other = other || this;
+        return {
+            staticFriction: combinePhysicsValue(this.staticFriction, other.staticFriction, this.frictionCombine),
+            dynamicFriction: combinePhysicsValue(this.dynamicFriction, other.dynamicFriction, this.frictionCombine),
+            restitution: combinePhysicsValue(this.restitution, other.restitution, this.restitutionCombine),
+            rollingFriction: combinePhysicsValue(this.rollingFriction, other.rollingFriction, "maximum"),
+            spinningFriction: combinePhysicsValue(this.spinningFriction, other.spinningFriction, "maximum"),
+            adhesion: combinePhysicsValue(this.adhesion, other.adhesion, "maximum"),
+            softness: combinePhysicsValue(this.softness, other.softness, "average"),
+            contactDamping: combinePhysicsValue(this.contactDamping, other.contactDamping, "average")
+        };
+    }
+}
+
+class PhysicsMaterialLibrary {
+    constructor() { this.materials = new Map; }
+    add(name, material) { material = material instanceof PhysicsMaterial ? material : new PhysicsMaterial(Object.assign({}, material || {}, { name: name })); this.materials.set(name, material); return material; }
+    get(name) { return this.materials.get(name) || null; }
+    has(name) { return this.materials.has(name); }
+    remove(name) { return this.materials.delete(name); }
+    clear() { this.materials.clear(); return this; }
+}
+
 class RigidBody {
     static shapeFromObject(zaita) {
         if (!zaita || !zaita.geometry || !zaita.geometry.attributes || !zaita.geometry.attributes.position) return null;
@@ -24594,8 +24645,9 @@ class RigidBody {
         this.angularVelocity = zaita.angularVelocity ? zaita.angularVelocity.clone() : new Vector3;
         this.force = new Vector3;
         this.torque = new Vector3;
-        this.restitution = faoxomclamp(faoxomvalue(zaita.restitution, .2), 0, 1);
-        this.friction = Math.max(0, faoxomvalue(zaita.friction, .5));
+        this.physicsMaterial = zaita.physicsMaterial instanceof PhysicsMaterial ? zaita.physicsMaterial : new PhysicsMaterial(zaita.physicsMaterial || { friction: zaita.friction, restitution: zaita.restitution });
+        this.restitution = faoxomclamp(faoxomvalue(zaita.restitution, this.physicsMaterial.restitution), 0, 1);
+        this.friction = Math.max(0, faoxomvalue(zaita.friction, this.physicsMaterial.friction));
         this.linearDamping = Math.max(0, faoxomvalue(zaita.linearDamping, .01));
         this.angularDamping = Math.max(0, faoxomvalue(zaita.angularDamping, .01));
         this.type = zaita.type || (zaita.isKinematic ? "kinematic" : zaita.isStatic || this.mass === 0 ? "static" : "dynamic");
@@ -25583,6 +25635,7 @@ class PhysicsWorld {
             }
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
+            var zaikga = zaikd.physicsMaterial && zaike.physicsMaterial ? zaikd.physicsMaterial.combine(zaike.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, zaikd.friction * zaike.friction)), restitution: Math.min(zaikd.restitution, zaike.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
             var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
             if (!zaikd.isStatic) zaikd.position.addScaledVector(zaikg, -zaikj * (zaikd.inverseMass / zaiki));
@@ -25597,8 +25650,8 @@ class PhysicsWorld {
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
                 var zaikr = (new Vector3).crossVectors(zaikp, zaikg);
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
-                var zaikt = Math.abs(zaikn) > 1 ? Math.min(zaikd.restitution, zaike.restitution) : 0;
-                var zaiku = -(1 + zaikt) * zaikn / (zaiks || 1);
+                var zaikt = Math.abs(zaikn) > 1 ? zaikga.restitution : 0;
+                var zaiku = (-(1 + zaikt) * zaikn + zaikga.adhesion - zaikga.contactDamping * zaikn) / (zaiks + zaikga.softness || 1);
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
                 zaikd.applyImpulse(zaikv.clone().negate(), zaikh, zaikw);
@@ -25608,7 +25661,7 @@ class PhysicsWorld {
                     zaikx.normalize();
                     var zaiky = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, (new Vector3).crossVectors(zaiko, zaikx)), zaiko).dot(zaikx) + (new Vector3).crossVectors(faoxominverseinertia(zaike, (new Vector3).crossVectors(zaikp, zaikx)), zaikp).dot(zaikx);
                     var zaikz = -zaikm.dot(zaikx) / (zaiky || 1);
-                    var zaikaa = zaiku * Math.sqrt(Math.max(0, zaikd.friction * zaike.friction));
+                    var zaikaa = zaiku * zaikga.dynamicFriction;
                     zaikz = faoxomclamp(zaikz, -zaikaa, zaikaa);
                     var zaikab = zaikx.multiplyScalar(zaikz);
                     zaikd.applyImpulse(zaikab.clone().negate(), zaikh, zaikw);
@@ -25897,6 +25950,50 @@ class PhysicsExecutionMatrix {
         for (var kind of PHYSICS_RUNNER_KINDS) { var group = this.runners.get(kind) || [], results = []; for (var index = 0; index < group.length; index++) { var result = await group[index].run(context || {}); results.push(result); if (result.unavailable) report.unavailable++; else if (result.ok) report.passed++; else report.failed++; } report.runners[kind] = results; }
         report.finishedAt = new Date().toISOString(); report.ok = report.missing.length === 0 && report.failed === 0 && report.unavailable === 0; return report;
     }
+}
+
+const PHYSXOM_VERSION = "v10";
+const PHYSXOM_REQUIRED_AREAS = Object.freeze([ "data-oriented-core", "hybrid-backends", "runtime-negotiation", "broadphase", "narrowphase", "persistent-manifolds", "rigid-solver", "materials", "ccd", "constraints", "articulations", "characters", "vehicles", "destruction", "deformables", "multiphysics", "queries", "determinism", "networking", "parallelism", "native", "wasm", "memory", "reliability", "tooling", "platforms", "cross-engine-adapters", "correctness", "release-gates" ]);
+
+class PhysXomBodyStore {
+    constructor(capacity) { this.capacity = 0; this.count = 0; this.activeCount = 0; this.free = []; this.generations = null; this.active = null; this.type = null; this.position = null; this.rotation = null; this.linearVelocity = null; this.angularVelocity = null; this.force = null; this.torque = null; this.inverseMass = null; this.gravityScale = null; this.userBodies = []; this.ensureCapacity(Math.max(16, capacity || 1024)); }
+    ensureCapacity(required) {
+        if (required <= this.capacity) return this; var previous = this.capacity, next = Math.max(required, previous ? previous * 2 : 16);
+        var grow = function(Current, old, length) { var value = new Current(length); if (old) value.set(old); return value; };
+        this.generations = grow(Uint32Array, this.generations, next); this.active = grow(Uint8Array, this.active, next); this.type = grow(Uint8Array, this.type, next);
+        this.position = grow(Float32Array, this.position, next * 3); this.rotation = grow(Float32Array, this.rotation, next * 4); this.linearVelocity = grow(Float32Array, this.linearVelocity, next * 3); this.angularVelocity = grow(Float32Array, this.angularVelocity, next * 3); this.force = grow(Float32Array, this.force, next * 3); this.torque = grow(Float32Array, this.torque, next * 3); this.inverseMass = grow(Float32Array, this.inverseMass, next); this.gravityScale = grow(Float32Array, this.gravityScale, next);
+        this.userBodies.length = next; this.capacity = next; return this;
+    }
+    create(body) { var index = this.free.length ? this.free.pop() : this.count++; this.ensureCapacity(index + 1); this.active[index] = 1; this.activeCount++; this.userBodies[index] = body || null; this.syncFromBody(index, body || {}); return { index: index, generation: this.generations[index] }; }
+    valid(handle) { return !!handle && handle.index >= 0 && handle.index < this.capacity && this.active[handle.index] === 1 && this.generations[handle.index] === handle.generation; }
+    destroy(handle) { if (!this.valid(handle)) return false; var index = handle.index; this.active[index] = 0; this.activeCount--; this.generations[index]++; this.userBodies[index] = null; this.free.push(index); return true; }
+    syncFromBody(index, body) { var offset = index * 3, rotation = index * 4, p = body.position || { x: 0, y: 0, z: 0 }, q = body.rotation || body.quaternion || { x: 0, y: 0, z: 0, w: 1 }, v = body.velocity || body.linearVelocity || { x: 0, y: 0, z: 0 }, av = body.angularVelocity || { x: 0, y: 0, z: 0 }; this.position[offset] = p.x || 0; this.position[offset + 1] = p.y || 0; this.position[offset + 2] = p.z || 0; this.rotation[rotation] = q.x || 0; this.rotation[rotation + 1] = q.y || 0; this.rotation[rotation + 2] = q.z || 0; this.rotation[rotation + 3] = q.w === undefined ? 1 : q.w; this.linearVelocity[offset] = v.x || 0; this.linearVelocity[offset + 1] = v.y || 0; this.linearVelocity[offset + 2] = v.z || 0; this.angularVelocity[offset] = av.x || 0; this.angularVelocity[offset + 1] = av.y || 0; this.angularVelocity[offset + 2] = av.z || 0; this.inverseMass[index] = body.inverseMass === undefined ? body.mass > 0 ? 1 / body.mass : 0 : body.inverseMass; this.gravityScale[index] = body.gravityScale === undefined ? 1 : body.gravityScale; this.type[index] = body.isStatic || body.type === "static" ? 0 : body.isKinematic || body.type === "kinematic" ? 2 : 1; return this; }
+    syncToBodies() { for (var index = 0; index < this.count; index++) if (this.active[index] && this.userBodies[index]) { var body = this.userBodies[index], offset = index * 3, rotation = index * 4; if (body.position) body.position.set(this.position[offset], this.position[offset + 1], this.position[offset + 2]); var q = body.rotation || body.quaternion; if (q) q.set(this.rotation[rotation], this.rotation[rotation + 1], this.rotation[rotation + 2], this.rotation[rotation + 3]); if (body.velocity) body.velocity.set(this.linearVelocity[offset], this.linearVelocity[offset + 1], this.linearVelocity[offset + 2]); if (body.syncObject) body.syncObject(); } return this; }
+    integrate(dt, gravity) { gravity = gravity || new Vector3(0, -9.81, 0); for (var index = 0; index < this.count; index++) if (this.active[index] && this.type[index] === 1) { var offset = index * 3, inv = this.inverseMass[index]; this.linearVelocity[offset] += (gravity.x * this.gravityScale[index] + this.force[offset] * inv) * dt; this.linearVelocity[offset + 1] += (gravity.y * this.gravityScale[index] + this.force[offset + 1] * inv) * dt; this.linearVelocity[offset + 2] += (gravity.z * this.gravityScale[index] + this.force[offset + 2] * inv) * dt; this.position[offset] += this.linearVelocity[offset] * dt; this.position[offset + 1] += this.linearVelocity[offset + 1] * dt; this.position[offset + 2] += this.linearVelocity[offset + 2] * dt; this.force[offset] = this.force[offset + 1] = this.force[offset + 2] = 0; } return this; }
+    memoryUsage() { return { capacity: this.capacity, activeBodies: this.activeCount, allocatedBytes: this.generations.byteLength + this.active.byteLength + this.type.byteLength + this.position.byteLength + this.rotation.byteLength + this.linearVelocity.byteLength + this.angularVelocity.byteLength + this.force.byteLength + this.torque.byteLength + this.inverseMass.byteLength + this.gravityScale.byteLength }; }
+    snapshot() { return { capacity: this.capacity, count: this.count, activeCount: this.activeCount, generations: this.generations.slice(), active: this.active.slice(), type: this.type.slice(), position: this.position.slice(), rotation: this.rotation.slice(), linearVelocity: this.linearVelocity.slice(), angularVelocity: this.angularVelocity.slice(), inverseMass: this.inverseMass.slice(), gravityScale: this.gravityScale.slice() }; }
+}
+
+class PhysXomJSBackend {
+    constructor(options) { this.kind = "js"; this.world = new PhysicsWorld(options || {}); this.capabilities = new Set([ "rigid", "ccd", "constraints", "queries", "characters", "vehicles", "deformables", "fluids", "destruction", "determinism", "rollback" ]); }
+    step(dt) { this.world.step(dt); return this.world.stats; }
+    snapshot() { return this.world.snapshot(); }
+    restore(state) { this.world.restore(state); return this; }
+    dispose() { this.world.bodies.length = 0; this.world.constraints.length = 0; return this; }
+}
+
+class PhysXomEngine {
+    constructor(options) { this.options = options || {}; this.registry = this.options.registry || new PhysicsBackendRegistry; this.bodyStore = new PhysXomBodyStore(this.options.capacity); this.backend = null; this.backendName = null; this.registerStaticBackends(); }
+    registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); return this; }
+    async init(options) { options = Object.assign({}, this.options, options || {}); var requested = options.backend || "auto"; this.backendName = requested === "auto" ? this.registry.negotiate(options.requiredCapabilities || [], options.preference || [ "native", "wasm-simd-threads", "wasm-simd", "webgpu", "worker", "js" ]) : requested; if (!this.backendName) throw new Error("no PhysXom backend satisfies the requested capabilities"); this.backend = await this.registry.create(this.backendName, options); return this; }
+    step(dt) { if (!this.backend) throw new Error("PhysXomEngine.init() must complete before step()"); return this.backend.step(dt); }
+    capabilityReport() { return { version: PHYSXOM_VERSION, selectedBackend: this.backendName, availableBackends: this.registry.list(), requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), memory: this.bodyStore.memoryUsage() }; }
+    dispose() { if (this.backend && this.backend.dispose) this.backend.dispose(); this.backend = null; return this; }
+}
+
+class PhysXomReleaseGate {
+    constructor(options) { this.options = Object.assign({ minimumAdvantagePercent: 10, maximumP95RegressionPercent: 0, maximumMemoryRegressionPercent: 0 }, options || {}); }
+    evaluate(evidence) { evidence = evidence || {}; var failures = [], areas = evidence.areas || {}; for (var index = 0; index < PHYSXOM_REQUIRED_AREAS.length; index++) { var name = PHYSXOM_REQUIRED_AREAS[index], result = areas[name]; if (!result || result.ok !== true) failures.push(name + " is not certified"); } var comparisons = evidence.comparisons || {}; for (var engine in comparisons) { var comparison = comparisons[engine]; if (!comparison.correctness) failures.push(engine + " correctness failed"); if (!(comparison.medianAdvantagePercent >= this.options.minimumAdvantagePercent)) failures.push(engine + " median advantage is below threshold"); if (!(comparison.p95AdvantagePercent >= -this.options.maximumP95RegressionPercent)) failures.push(engine + " p95 regressed"); if (!(comparison.memoryAdvantagePercent >= -this.options.maximumMemoryRegressionPercent)) failures.push(engine + " memory regressed"); } return { ok: failures.length === 0, failures: failures, requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), thresholds: Object.assign({}, this.options) }; }
 }
 
 class CharacterController {
@@ -59335,6 +59432,16 @@ FaoxomJs.PhysicsCorrectnessRunner = PhysicsCorrectnessRunner;
 FaoxomJs.PhysicsMemoryRunner = PhysicsMemoryRunner;
 FaoxomJs.PhysicsEnduranceRunner = PhysicsEnduranceRunner;
 FaoxomJs.PhysicsExecutionMatrix = PhysicsExecutionMatrix;
+FaoxomJs.PHYSICS_COMBINE_MODES = PHYSICS_COMBINE_MODES;
+FaoxomJs.PhysicsMaterial = PhysicsMaterial;
+FaoxomJs.PhysicsMaterialLibrary = PhysicsMaterialLibrary;
+FaoxomJs.combinePhysicsValue = combinePhysicsValue;
+FaoxomJs.PHYSXOM_VERSION = PHYSXOM_VERSION;
+FaoxomJs.PHYSXOM_REQUIRED_AREAS = PHYSXOM_REQUIRED_AREAS;
+FaoxomJs.PhysXomBodyStore = PhysXomBodyStore;
+FaoxomJs.PhysXomJSBackend = PhysXomJSBackend;
+FaoxomJs.PhysXomEngine = PhysXomEngine;
+FaoxomJs.PhysXomReleaseGate = PhysXomReleaseGate;
 FaoxomJs.summarizePhysicsSamples = summarizePhysicsSamples;
 
 FaoxomJs.CharacterController = CharacterController;

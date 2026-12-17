@@ -270,6 +270,7 @@ class PhysicsWorld {
             }
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
+            var zaikga = zaikd.physicsMaterial && zaike.physicsMaterial ? zaikd.physicsMaterial.combine(zaike.physicsMaterial) : { dynamicFriction: Math.sqrt(Math.max(0, zaikd.friction * zaike.friction)), restitution: Math.min(zaikd.restitution, zaike.restitution), adhesion: 0, softness: 0, contactDamping: 0 };
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
             var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
             if (!zaikd.isStatic) zaikd.position.addScaledVector(zaikg, -zaikj * (zaikd.inverseMass / zaiki));
@@ -284,8 +285,8 @@ class PhysicsWorld {
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
                 var zaikr = (new Vector3).crossVectors(zaikp, zaikg);
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
-                var zaikt = Math.abs(zaikn) > 1 ? Math.min(zaikd.restitution, zaike.restitution) : 0;
-                var zaiku = -(1 + zaikt) * zaikn / (zaiks || 1);
+                var zaikt = Math.abs(zaikn) > 1 ? zaikga.restitution : 0;
+                var zaiku = (-(1 + zaikt) * zaikn + zaikga.adhesion - zaikga.contactDamping * zaikn) / (zaiks + zaikga.softness || 1);
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
                 zaikd.applyImpulse(zaikv.clone().negate(), zaikh, zaikw);
@@ -295,7 +296,7 @@ class PhysicsWorld {
                     zaikx.normalize();
                     var zaiky = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, (new Vector3).crossVectors(zaiko, zaikx)), zaiko).dot(zaikx) + (new Vector3).crossVectors(faoxominverseinertia(zaike, (new Vector3).crossVectors(zaikp, zaikx)), zaikp).dot(zaikx);
                     var zaikz = -zaikm.dot(zaikx) / (zaiky || 1);
-                    var zaikaa = zaiku * Math.sqrt(Math.max(0, zaikd.friction * zaike.friction));
+                    var zaikaa = zaiku * zaikga.dynamicFriction;
                     zaikz = faoxomclamp(zaikz, -zaikaa, zaikaa);
                     var zaikab = zaikx.multiplyScalar(zaikz);
                     zaikd.applyImpulse(zaikab.clone().negate(), zaikh, zaikw);
