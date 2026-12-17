@@ -15,15 +15,20 @@ function zajua(zajua, zajub) {
         zajuf = zajub.shape.radius - zajub.position.clone().sub(zajud).dot(zajuc);
     } else {
         var zajug = zajub.shape.vertices && zajub.shape.vertices.length ? zajub.shape.vertices : faoxomshapevertices(zajub.shape);
-        var zajuh = Infinity;
-        for (var zajui = 0; zajui < zajug.length; zajui++) {
-            var zajuj = faoxomworldpoint(zajub.position, zajub.rotation, zajug[zajui]);
-            var zajuk = zajuj.clone().sub(zajud).dot(zajuc);
-            if (zajuk < zajuh) {
-                zajuh = zajuk;
-                zajue = zajuj;
-            }
+        var zajuh = Infinity, zajui = [];
+        for (var zajuj = 0; zajuj < zajug.length; zajuj++) {
+            var zajuk = faoxomworldpoint(zajub.position, zajub.rotation, zajug[zajuj]);
+            var zajul = zajuk.clone().sub(zajud).dot(zajuc);
+            zajui.push({ point: zajuk, distance: zajul });
+            if (zajul < zajuh) zajuh = zajul;
         }
+        zajue = new Vector3;
+        var zajum = 0;
+        for (var zajun = 0; zajun < zajui.length; zajun++) if (zajui[zajun].distance <= zajuh + 1e-4) {
+            zajue.add(zajui[zajun].point);
+            zajum++;
+        }
+        if (zajum) zajue.multiplyScalar(1 / zajum);
         zajuf = -zajuh;
     }
     if (!isFinite(zajuf) || zajuf <= 0) return null;

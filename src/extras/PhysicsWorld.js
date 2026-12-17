@@ -271,7 +271,7 @@ class PhysicsWorld {
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
-            var zaikj = Math.max(0, zaikf.penetration - .002) * .82;
+            var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
             if (!zaikd.isStatic) zaikd.position.addScaledVector(zaikg, -zaikj * (zaikd.inverseMass / zaiki));
             if (!zaike.isStatic) zaike.position.addScaledVector(zaikg, zaikj * (zaike.inverseMass / zaiki));
             var zaikk = zaikd.getVelocityAtPoint(zaikh);
@@ -284,7 +284,7 @@ class PhysicsWorld {
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
                 var zaikr = (new Vector3).crossVectors(zaikp, zaikg);
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
-                var zaikt = Math.min(zaikd.restitution, zaike.restitution);
+                var zaikt = Math.abs(zaikn) > 1 ? Math.min(zaikd.restitution, zaike.restitution) : 0;
                 var zaiku = -(1 + zaikt) * zaikn / (zaiks || 1);
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
@@ -386,6 +386,29 @@ class PhysicsWorld {
             var zaiki = zaika.x - zaikf, zaikj = zaika.y - zaikg, zaikk = zaika.z - zaikh;
             return zaiki * zaiki + zaikj * zaikj + zaikk * zaikk <= zaikb * zaikb;
         });
+    }
+    sweepSphere(zaika, zaikb, zaikc, zaikd, zaike) {
+        zaike = zaike || {};
+        var zaikf = zaikc.clone();
+        if (!zaikf.lengthSq()) return null;
+        zaikf.normalize();
+        var zaikg = new Ray(zaika, zaikf), zaikh = null, zaiki = zaikd === undefined ? Infinity : zaikd;
+        for (var zaikj = 0; zaikj < this.bodies.length; zaikj++) {
+            var zaikk = this.bodies[zaikj];
+            if (zaikk === zaike.exclude || zaike.includeSensors === false && zaikk.isSensor || zaike.mask !== undefined && ((zaike.mask >>> 0) & (zaikk.collisionGroup >>> 0)) === 0 || zaike.predicate && !zaike.predicate(zaikk)) continue;
+            var zaikl = zaikk.shape.getAABB(zaikk.position, null, zaikk.rotation), zaikm = new Vector3(zaikb, zaikb, zaikb);
+            zaikl.min.sub(zaikm);
+            zaikl.max.add(zaikm);
+            var zaikn = zaikg.intersectBox(zaikl);
+            if (!zaikn) continue;
+            var zaiko = zaika.distanceTo(zaikn);
+            if (zaiko > zaiki || zaikh && zaiko >= zaikh.distance) continue;
+            var zaikp = new Vector3;
+            var zaikq = Math.min(Math.abs(zaikn.x - zaikl.min.x), Math.abs(zaikn.x - zaikl.max.x)), zaikr = Math.min(Math.abs(zaikn.y - zaikl.min.y), Math.abs(zaikn.y - zaikl.max.y)), zaiks = Math.min(Math.abs(zaikn.z - zaikl.min.z), Math.abs(zaikn.z - zaikl.max.z));
+            if (zaikq <= zaikr && zaikq <= zaiks) zaikp.x = zaikn.x - zaikl.min.x < zaikl.max.x - zaikn.x ? -1 : 1; else if (zaikr <= zaiks) zaikp.y = zaikn.y - zaikl.min.y < zaikl.max.y - zaikn.y ? -1 : 1; else zaikp.z = zaikn.z - zaikl.min.z < zaikl.max.z - zaikn.z ? -1 : 1;
+            zaikh = { body: zaikk, point: zaikn, normal: zaikp, distance: zaiko, toi: zaiki > 0 && zaiki < Infinity ? zaiko / zaiki : 0 };
+        }
+        return zaikh;
     }
     raycast(zaika, zaikb, zaikc) {
         var zaikd = [];

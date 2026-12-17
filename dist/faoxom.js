@@ -24360,15 +24360,20 @@ function zajua(zajua, zajub) {
         zajuf = zajub.shape.radius - zajub.position.clone().sub(zajud).dot(zajuc);
     } else {
         var zajug = zajub.shape.vertices && zajub.shape.vertices.length ? zajub.shape.vertices : faoxomshapevertices(zajub.shape);
-        var zajuh = Infinity;
-        for (var zajui = 0; zajui < zajug.length; zajui++) {
-            var zajuj = faoxomworldpoint(zajub.position, zajub.rotation, zajug[zajui]);
-            var zajuk = zajuj.clone().sub(zajud).dot(zajuc);
-            if (zajuk < zajuh) {
-                zajuh = zajuk;
-                zajue = zajuj;
-            }
+        var zajuh = Infinity, zajui = [];
+        for (var zajuj = 0; zajuj < zajug.length; zajuj++) {
+            var zajuk = faoxomworldpoint(zajub.position, zajub.rotation, zajug[zajuj]);
+            var zajul = zajuk.clone().sub(zajud).dot(zajuc);
+            zajui.push({ point: zajuk, distance: zajul });
+            if (zajul < zajuh) zajuh = zajul;
         }
+        zajue = new Vector3;
+        var zajum = 0;
+        for (var zajun = 0; zajun < zajui.length; zajun++) if (zajui[zajun].distance <= zajuh + 1e-4) {
+            zajue.add(zajui[zajun].point);
+            zajum++;
+        }
+        if (zajum) zajue.multiplyScalar(1 / zajum);
         zajuf = -zajuh;
     }
     if (!isFinite(zajuf) || zajuf <= 0) return null;
@@ -24603,7 +24608,7 @@ class RigidBody {
         this.lockTranslation = zaita.lockTranslation ? zaita.lockTranslation.clone ? zaita.lockTranslation.clone() : new Vector3(!!zaita.lockTranslation.x, !!zaita.lockTranslation.y, !!zaita.lockTranslation.z) : new Vector3;
         this.lockRotation = zaita.lockRotation ? zaita.lockRotation.clone ? zaita.lockRotation.clone() : new Vector3(!!zaita.lockRotation.x, !!zaita.lockRotation.y, !!zaita.lockRotation.z) : new Vector3;
         this.inertia = zaita.inertia ? zaita.inertia.clone() : this.shape.inertia.clone();
-        this.inverseInertiaLocal = new Vector3(this.inertia.x > 0 ? 1 / this.inertia.x : 0, this.inertia.y > 0 ? 1 / this.inertia.y : 0, this.inertia.z > 0 ? 1 / this.inertia.z : 0);
+        this.inverseInertiaLocal = this.isStatic || this.isKinematic ? new Vector3 : new Vector3(this.inertia.x > 0 ? 1 / this.inertia.x : 0, this.inertia.y > 0 ? 1 / this.inertia.y : 0, this.inertia.z > 0 ? 1 / this.inertia.z : 0);
         this.previousPosition = this.position.clone();
         this.previousRotation = this.rotation.clone();
         this.ccd = !!zaita.ccd || !!zaita.continuous;
@@ -24630,21 +24635,21 @@ class RigidBody {
         return this;
     }
     applyForce(zaita, zaitb) {
-        if (this.isStatic) return this;
+        if (this.isStatic || this.isKinematic) return this;
         this.wake();
         this.force.add(zaita);
         if (zaitb) this.torque.add((new Vector3).crossVectors((new Vector3).subVectors(zaitb, this.position), zaita));
         return this;
     }
     applyTorque(zaita) {
-        if (!this.isStatic) {
+        if (!this.isStatic && !this.isKinematic) {
             this.wake();
             this.torque.add(zaita);
         }
         return this;
     }
     applyImpulse(zaita, zaitb, zaitc) {
-        if (this.isStatic) return this;
+        if (this.isStatic || this.isKinematic) return this;
         if (zaitc !== false) this.wake();
         this.velocity.addScaledVector(zaita, this.inverseMass);
         if (zaitb) {
@@ -24699,7 +24704,6 @@ class RigidBody {
         }
     }
 }
-
 
 class DistanceConstraint {
     constructor(zahba, zahbb, zahbc, zahbd) {
@@ -25580,7 +25584,7 @@ class PhysicsWorld {
             var zaikg = zaikf.normal;
             var zaikh = zaikf.point;
             var zaiki = zaikd.inverseMass + zaike.inverseMass || 1;
-            var zaikj = Math.max(0, zaikf.penetration - .002) * .82;
+            var zaikj = Math.max(0, zaikf.penetration - .003) * (.8 / this.iterations);
             if (!zaikd.isStatic) zaikd.position.addScaledVector(zaikg, -zaikj * (zaikd.inverseMass / zaiki));
             if (!zaike.isStatic) zaike.position.addScaledVector(zaikg, zaikj * (zaike.inverseMass / zaiki));
             var zaikk = zaikd.getVelocityAtPoint(zaikh);
@@ -25593,7 +25597,7 @@ class PhysicsWorld {
                 var zaikq = (new Vector3).crossVectors(zaiko, zaikg);
                 var zaikr = (new Vector3).crossVectors(zaikp, zaikg);
                 var zaiks = zaikd.inverseMass + zaike.inverseMass + (new Vector3).crossVectors(faoxominverseinertia(zaikd, zaikq), zaiko).dot(zaikg) + (new Vector3).crossVectors(faoxominverseinertia(zaike, zaikr), zaikp).dot(zaikg);
-                var zaikt = Math.min(zaikd.restitution, zaike.restitution);
+                var zaikt = Math.abs(zaikn) > 1 ? Math.min(zaikd.restitution, zaike.restitution) : 0;
                 var zaiku = -(1 + zaikt) * zaikn / (zaiks || 1);
                 var zaikv = zaikg.clone().multiplyScalar(zaiku);
                 var zaikw = Math.abs(zaikn) > .25;
@@ -25696,6 +25700,29 @@ class PhysicsWorld {
             return zaiki * zaiki + zaikj * zaikj + zaikk * zaikk <= zaikb * zaikb;
         });
     }
+    sweepSphere(zaika, zaikb, zaikc, zaikd, zaike) {
+        zaike = zaike || {};
+        var zaikf = zaikc.clone();
+        if (!zaikf.lengthSq()) return null;
+        zaikf.normalize();
+        var zaikg = new Ray(zaika, zaikf), zaikh = null, zaiki = zaikd === undefined ? Infinity : zaikd;
+        for (var zaikj = 0; zaikj < this.bodies.length; zaikj++) {
+            var zaikk = this.bodies[zaikj];
+            if (zaikk === zaike.exclude || zaike.includeSensors === false && zaikk.isSensor || zaike.mask !== undefined && ((zaike.mask >>> 0) & (zaikk.collisionGroup >>> 0)) === 0 || zaike.predicate && !zaike.predicate(zaikk)) continue;
+            var zaikl = zaikk.shape.getAABB(zaikk.position, null, zaikk.rotation), zaikm = new Vector3(zaikb, zaikb, zaikb);
+            zaikl.min.sub(zaikm);
+            zaikl.max.add(zaikm);
+            var zaikn = zaikg.intersectBox(zaikl);
+            if (!zaikn) continue;
+            var zaiko = zaika.distanceTo(zaikn);
+            if (zaiko > zaiki || zaikh && zaiko >= zaikh.distance) continue;
+            var zaikp = new Vector3;
+            var zaikq = Math.min(Math.abs(zaikn.x - zaikl.min.x), Math.abs(zaikn.x - zaikl.max.x)), zaikr = Math.min(Math.abs(zaikn.y - zaikl.min.y), Math.abs(zaikn.y - zaikl.max.y)), zaiks = Math.min(Math.abs(zaikn.z - zaikl.min.z), Math.abs(zaikn.z - zaikl.max.z));
+            if (zaikq <= zaikr && zaikq <= zaiks) zaikp.x = zaikn.x - zaikl.min.x < zaikl.max.x - zaikn.x ? -1 : 1; else if (zaikr <= zaiks) zaikp.y = zaikn.y - zaikl.min.y < zaikl.max.y - zaikn.y ? -1 : 1; else zaikp.z = zaikn.z - zaikl.min.z < zaikl.max.z - zaikn.z ? -1 : 1;
+            zaikh = { body: zaikk, point: zaikn, normal: zaikp, distance: zaiko, toi: zaiki > 0 && zaiki < Infinity ? zaiko / zaiki : 0 };
+        }
+        return zaikh;
+    }
     raycast(zaika, zaikb, zaikc) {
         var zaikd = [];
         var zaike = zaikb === undefined ? Infinity : zaikb;
@@ -25732,7 +25759,6 @@ class PhysicsWorld {
         return zaikea.firstHit ? zaikd.slice(0, 1) : zaikd;
     }
 }
-
 
 const PHYSICS_REFERENCE_ENGINES = Object.freeze([ "faoxomjs", "rapier", "jolt", "havok", "chaos", "bepu", "ammo", "cannon-es", "matter-js" ]);
 const PHYSICS_CERTIFICATION_WORKLOADS = Object.freeze([ "sparse-broadphase", "dense-broadphase", "rigid-stack", "compound-shapes", "convex-collision", "triangle-mesh", "continuous-collision", "constraints", "ragdoll", "character-controller", "vehicle", "destruction", "cloth", "soft-body", "fluid", "queries", "sleeping", "determinism", "rollback", "memory", "endurance" ]);

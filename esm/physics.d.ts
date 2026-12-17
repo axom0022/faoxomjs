@@ -231,6 +231,7 @@ export class PhysicsWorld {
   restore(snapshot: any): this;
   overlapAABB(aabb: Box3, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];
   querySphere(center: Vector3, radius: number, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];
+  sweepSphere(origin: Vector3, radius: number, direction: Vector3, maxDistance?: number, options?: { exclude?: RigidBody; mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): { body: RigidBody; point: Vector3; normal: Vector3; distance: number; toi: number } | null;
   raycast(ray: Ray, maxDistance?: number, options?: RigidBody | { exclude?: RigidBody; mask?: number; group?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean; firstHit?: boolean }): Array<{ body: RigidBody; point: Vector3; normal: Vector3; distance: number }>;
 }
 

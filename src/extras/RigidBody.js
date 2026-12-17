@@ -51,7 +51,7 @@ class RigidBody {
         this.lockTranslation = zaita.lockTranslation ? zaita.lockTranslation.clone ? zaita.lockTranslation.clone() : new Vector3(!!zaita.lockTranslation.x, !!zaita.lockTranslation.y, !!zaita.lockTranslation.z) : new Vector3;
         this.lockRotation = zaita.lockRotation ? zaita.lockRotation.clone ? zaita.lockRotation.clone() : new Vector3(!!zaita.lockRotation.x, !!zaita.lockRotation.y, !!zaita.lockRotation.z) : new Vector3;
         this.inertia = zaita.inertia ? zaita.inertia.clone() : this.shape.inertia.clone();
-        this.inverseInertiaLocal = new Vector3(this.inertia.x > 0 ? 1 / this.inertia.x : 0, this.inertia.y > 0 ? 1 / this.inertia.y : 0, this.inertia.z > 0 ? 1 / this.inertia.z : 0);
+        this.inverseInertiaLocal = this.isStatic || this.isKinematic ? new Vector3 : new Vector3(this.inertia.x > 0 ? 1 / this.inertia.x : 0, this.inertia.y > 0 ? 1 / this.inertia.y : 0, this.inertia.z > 0 ? 1 / this.inertia.z : 0);
         this.previousPosition = this.position.clone();
         this.previousRotation = this.rotation.clone();
         this.ccd = !!zaita.ccd || !!zaita.continuous;
@@ -78,21 +78,21 @@ class RigidBody {
         return this;
     }
     applyForce(zaita, zaitb) {
-        if (this.isStatic) return this;
+        if (this.isStatic || this.isKinematic) return this;
         this.wake();
         this.force.add(zaita);
         if (zaitb) this.torque.add((new Vector3).crossVectors((new Vector3).subVectors(zaitb, this.position), zaita));
         return this;
     }
     applyTorque(zaita) {
-        if (!this.isStatic) {
+        if (!this.isStatic && !this.isKinematic) {
             this.wake();
             this.torque.add(zaita);
         }
         return this;
     }
     applyImpulse(zaita, zaitb, zaitc) {
-        if (this.isStatic) return this;
+        if (this.isStatic || this.isKinematic) return this;
         if (zaitc !== false) this.wake();
         this.velocity.addScaledVector(zaita, this.inverseMass);
         if (zaitb) {
