@@ -131,6 +131,7 @@ export class CCDSolver {
 
 export function sweptAABB(bodyA: RigidBody, bodyB: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3 } | null;
 export function sweptPlane(body: RigidBody, plane: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3 } | null;
+export function sweptRotationalAABB(bodyA: RigidBody, bodyB: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3; rotational: true } | null;
 
 export class Constraint {
   bodyA: RigidBody;
@@ -179,6 +180,20 @@ export class SliderJoint extends Constraint {
   motorSpeed: number;
   maxForce: number;
   constructor(bodyA: RigidBody, bodyB: RigidBody, axis?: Vector3, minLimit?: number, maxLimit?: number);
+  solve(dt: number): void;
+}
+
+export const D6_FREE: "free";
+export const D6_LIMITED: "limited";
+export const D6_LOCKED: "locked";
+export class D6Joint extends Constraint {
+  linear: Array<{ mode: "free" | "limited" | "locked"; min: number; max: number; motorVelocity: number; maxForce: number }>;
+  angular: Array<{ mode: "free" | "limited" | "locked"; min: number; max: number; motorVelocity: number; maxForce: number }>;
+  constructor(bodyA: RigidBody, bodyB: RigidBody, options?: any);
+  setLinearAxis(axis: 0 | 1 | 2, mode: "free" | "limited" | "locked", min?: number, max?: number): this;
+  setAngularAxis(axis: 0 | 1 | 2, mode: "free" | "limited" | "locked", min?: number, max?: number): this;
+  setLinearMotor(axis: 0 | 1 | 2, velocity: number, maxForce: number): this;
+  setAngularMotor(axis: 0 | 1 | 2, velocity: number, maxTorque: number): this;
   solve(dt: number): void;
 }
 
@@ -290,11 +305,23 @@ export class PhysicsIslandBuilder {
   build(bodies: RigidBody[], pairs: Array<[RigidBody, RigidBody]>, constraints?: Constraint[]): PhysicsIsland[];
 }
 
+export class PhysicsProfiler {
+  capacity: number;
+  invalidStates: number;
+  constructor(options?: { capacity?: number });
+  record(world: PhysXom): any;
+  values(): any[];
+  report(): { samples: number; medianStepMs: number; p95StepMs: number; p99StepMs: number; maximumStepMs: number; invalidStates: number; latest: any };
+  reset(): this;
+}
+
 export class PhysXom {
   readonly name: "PhysXom";
   readonly version: "v10";
   executionBackend: string;
   capabilities: Set<string>;
+  originOffset: Vector3;
+  profiler: PhysicsProfiler | null;
   gravity: Vector3;
   bodies: RigidBody[];
   constraints: Constraint[];
@@ -307,13 +334,14 @@ export class PhysXom {
   onCollisionStart: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionStay: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
   onCollisionEnd: ((bodyA: RigidBody, bodyB: RigidBody, contact: any) => void) | null;
-  constructor(options?: { gravity?: Vector3; substeps?: number; fixedTimeStep?: number; maxSubSteps?: number; iterations?: number; broadphase?: "sap" | "grid" | "aabb"; broadphaseCellSize?: number; deterministic?: boolean; manifolds?: { matchDistance?: number; maxUntouchedFrames?: number; warmStartFactor?: number } });
+  constructor(options?: { gravity?: Vector3; substeps?: number; fixedTimeStep?: number; maxSubSteps?: number; iterations?: number; broadphase?: "sap" | "grid" | "aabb"; broadphaseCellSize?: number; deterministic?: boolean; profiler?: PhysicsProfiler; manifolds?: { matchDistance?: number; maxUntouchedFrames?: number; warmStartFactor?: number } });
   addBody(body: RigidBody): void;
   removeBody(body: RigidBody): void;
   addConstraint(constraint: Constraint): void;
   removeConstraint(constraint: Constraint): void;
   step(dt: number): void;
-  capabilityReport(): { name: string; version: string; fullEngine: true; executionBackend: string; capabilities: string[]; bodies: number; constraints: number; stats: any };
+  capabilityReport(): { name: string; version: string; fullEngine: true; executionBackend: string; capabilities: string[]; bodies: number; constraints: number; originOffset: number[]; stats: any };
+  shiftOrigin(offset: Vector3): this;
   snapshot(): any;
   restore(snapshot: any): this;
   overlapAABB(aabb: Box3, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];

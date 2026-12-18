@@ -134,6 +134,7 @@ export * from "./Constraint.js";
 export * from "./DistanceJoint.js";
 
 export * from "./HingeJoint.js";
+export * from "./D6Joint.js";
 
 export * from "./BallAndSocketJoint.js";
 
@@ -229,6 +230,7 @@ export * from "./GPUStateVault.js";
 export * from "./Inspector.js";
 
 export * from "./PhysicsDebugRenderer.js";
+export * from "./PhysicsProfiler.js";
 
 export * from "./faoxomplugin.js";
 

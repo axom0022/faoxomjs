@@ -50,10 +50,28 @@ class PhysXom {
         this.name = "PhysXom";
         this.version = "v10";
         this.executionBackend = "js-full";
-        this.capabilities = new Set([ "rigid-bodies", "broadphase", "narrowphase", "persistent-manifolds", "contact-solver", "sleeping-islands", "ccd", "rotational-ccd", "constraints", "queries", "characters", "vehicles", "ragdolls", "destruction", "cloth", "soft-bodies", "fluids", "determinism", "rollback" ]);
+        this.originOffset = new Vector3;
+        this.profiler = zaika.profiler || null;
+        this.capabilities = new Set([ "rigid-bodies", "broadphase", "narrowphase", "persistent-manifolds", "contact-solver", "sleeping-islands", "ccd", "rotational-ccd", "constraints", "d6-joints", "queries", "characters", "vehicles", "ragdolls", "destruction", "cloth", "soft-bodies", "fluids", "large-world-origin", "profiling", "determinism", "rollback" ]);
     }
     capabilityReport() {
-        return { name: this.name, version: this.version, fullEngine: true, executionBackend: this.executionBackend, capabilities: Array.from(this.capabilities), bodies: this.bodies.length, constraints: this.constraints.length, stats: Object.assign({}, this.stats) };
+        return { name: this.name, version: this.version, fullEngine: true, executionBackend: this.executionBackend, capabilities: Array.from(this.capabilities), bodies: this.bodies.length, constraints: this.constraints.length, originOffset: this.originOffset.toArray(), stats: Object.assign({}, this.stats) };
+    }
+    shiftOrigin(offset) {
+        if (!offset || offset.lengthSq && offset.lengthSq() === 0) return this;
+        this.originOffset.add(offset);
+        for (var bodyIndex = 0; bodyIndex < this.bodies.length; bodyIndex++) {
+            var body = this.bodies[bodyIndex]; body.position.sub(offset); body.previousPosition.sub(offset); body.syncObject();
+        }
+        var shiftedPoints = new Set;
+        var shiftPoint = function(point) { if (point && !shiftedPoints.has(point)) { point.sub(offset); shiftedPoints.add(point); } };
+        this.manifolds.manifolds.forEach(function(manifold) { for (var pointIndex = 0; pointIndex < manifold.points.length; pointIndex++) shiftPoint(manifold.points[pointIndex].point); });
+        this._activeContacts.forEach(function(contact) { shiftPoint(contact.point); });
+        this._stepContacts.forEach(function(contact) { shiftPoint(contact.point); });
+        var shiftParticles = function(system) { if (!system || !system.particles) return; for (var index = 0; index < system.particles.length; index++) { var particle = system.particles[index], position = particle.position || particle.pos; if (position) position.sub(offset); if (particle.previousPosition) particle.previousPosition.sub(offset); if (particle.prev) particle.prev.sub(offset); } };
+        for (var softIndex = 0; softIndex < this.softBodies.length; softIndex++) shiftParticles(this.softBodies[softIndex]);
+        for (var fluidIndex = 0; fluidIndex < this.fluids.length; fluidIndex++) shiftParticles(this.fluids[fluidIndex]);
+        return this;
     }
     addBody(zaika) {
         if (this.bodies.indexOf(zaika) === -1) {
@@ -167,6 +185,7 @@ class PhysXom {
             this.stats.activeIslands = 0;
             this.stats.sleeping = this._dynamicBodies;
             this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
+            if (this.profiler) this.profiler.record(this);
             return;
         }
         for (var zaikg = 0; zaikg < this.bodies.length; zaikg++) this.bodies[zaikg].integrate(zaika, this.gravity);
@@ -223,6 +242,7 @@ class PhysXom {
         this.stats.sleeping = 0;
         for (var zaikm = 0; zaikm < this.bodies.length; zaikm++) if (this.bodies[zaikm].sleeping) this.stats.sleeping++;
         this.stats.stepMs = (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()) - zaikaa;
+        if (this.profiler) this.profiler.record(this);
     }
     contactKey(zaika, zaikb) {
         return zaika.id < zaikb.id ? zaika.id + ":" + zaikb.id : zaikb.id + ":" + zaika.id;
@@ -446,6 +466,7 @@ class PhysXom {
         return {
             time: this.time,
             accumulator: this.accumulator,
+            originOffset: this.originOffset.toArray(),
             bodies: zaika,
             controllers: zaikd
         };
@@ -469,6 +490,7 @@ class PhysXom {
         for (var zaikf = 0; zaikf < this.controllers.length; zaikf++) if (this.controllers[zaikf].restoreState && zaika.controllers[zaikf]) this.controllers[zaikf].restoreState(zaika.controllers[zaikf]);
         this.time = zaika.time;
         this.accumulator = zaika.accumulator;
+        if (zaika.originOffset) this.originOffset.fromArray(zaika.originOffset);
         return this;
     }
     overlapAABB(zaika, zaikb) {

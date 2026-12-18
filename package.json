@@ -165,7 +165,7 @@
     "certify:physics:stack": "node benchmarks/certify-cross-engine-stack.mjs --require-lead",
     "benchmark:physics:sparse-sleep": "node benchmarks/cross-engine-sparse-sleep.mjs",
     "certify:physics:sparse-sleep": "node benchmarks/certify-cross-engine-sparse-sleep.mjs --require-lead",
-    "validate:physics": "node scripts/validate-physxom-unified.mjs && node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
+    "validate:physics": "node scripts/validate-physxom-unified.mjs && node scripts/validate-physxom-advanced.mjs && node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
     "validate:physics:threaded-wasm": "node scripts/validate-physxom-threaded-wasm.mjs",
     "validate:physics:native": "node scripts/validate-physxom-native.mjs",
     "validate:physics:browser": "node scripts/validate-browser-physics.mjs",
@@ -175,7 +175,9 @@
     "test:physics:rotational-ccd": "node benchmarks/rotational-ccd.mjs --require-pass",
     "benchmark:physxom:engines": "node benchmarks/physxom-vs-engines.mjs",
     "certify:physxom:engines": "node benchmarks/certify-physxom-vs-engines.mjs --require-lead",
-    "validate:physxom:unified": "node scripts/validate-physxom-unified.mjs"
+    "validate:physxom:unified": "node scripts/validate-physxom-unified.mjs",
+    "validate:physxom:advanced": "node scripts/validate-physxom-advanced.mjs",
+    "test:physics:fuzz": "node scripts/fuzz-physxom.mjs"
   },
   "publishConfig": {
     "access": "public"
