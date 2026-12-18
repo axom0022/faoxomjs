@@ -43,12 +43,13 @@ class PhysicsWorld {
         this._awakeDynamicBodies = 0;
         this._dynamicBodies = 0;
         this._activeSubsystems = 0;
+        this._restingState = false;
         this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, activeIslands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
     }
     addBody(zaika) {
         if (this.bodies.indexOf(zaika) === -1) {
-            this.bodies.push(zaika); zaika._physicsWorld = this;
+            this.bodies.push(zaika); zaika._physicsWorld = this; this._restingState = false;
             if (!zaika.isStatic && !zaika.isKinematic) { this._dynamicBodies++; if (!zaika.sleeping) this._awakeDynamicBodies++; }
         }
         return zaika;
@@ -58,7 +59,7 @@ class PhysicsWorld {
         if (zaikb !== -1) {
             this.bodies.splice(zaikb, 1);
             if (!zaika.isStatic && !zaika.isKinematic) { this._dynamicBodies--; if (!zaika.sleeping) this._awakeDynamicBodies--; }
-            zaika._physicsWorld = null;
+            zaika._physicsWorld = null; this._restingState = false;
         }
         this.manifolds.removeBody(zaika);
     }
@@ -119,8 +120,12 @@ class PhysicsWorld {
         if (resting && this.accumulator >= this.fixedTimeStep) {
             var restingSteps = Math.min(this.maxSubSteps, Math.floor(this.accumulator / this.fixedTimeStep));
             this.accumulator -= restingSteps * this.fixedTimeStep; this.time += restingSteps * this.fixedTimeStep;
-            this.stats.steps += restingSteps; this.stats.bodies = this.bodies.length; this.stats.broadphasePairs = 0; this.stats.narrowphaseTests = 0;
-            this.stats.contacts = this._activeContacts.size; this.stats.manifolds = this.manifolds.size; this.stats.activeIslands = 0; this.stats.sleeping = this._dynamicBodies; this.stats.stepMs = 0;
+            this.stats.steps += restingSteps;
+            if (!this._restingState) {
+                this.stats.bodies = this.bodies.length; this.stats.broadphasePairs = 0; this.stats.narrowphaseTests = 0;
+                this.stats.contacts = this._activeContacts.size; this.stats.manifolds = this.manifolds.size; this.stats.activeIslands = 0; this.stats.sleeping = this._dynamicBodies; this.stats.stepMs = 0;
+                this._restingState = true;
+            }
             return;
         }
         var zaikb = 0;
