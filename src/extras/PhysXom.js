@@ -1,6 +1,6 @@
 import { Vector3 } from "../math/index.js";
 import { PhysicsBackendRegistry } from "./PhysicsCertification.js";
-import { PhysicsWorld } from "./PhysicsWorld.js";
+import { PhysXom } from "./PhysicsWorld.js";
 import { createPhysXomWasmBackend } from "./PhysXomWasmBackend.js";
 import { createPhysXomThreadedWasmBackend } from "./PhysXomThreadedWasmBackend.js";
 
@@ -27,18 +27,19 @@ class PhysXomBodyStore {
 }
 
 class PhysXomJSBackend {
-    constructor(options) { this.kind = "js"; this.world = new PhysicsWorld(options || {}); this.capabilities = new Set([ "rigid", "ccd", "constraints", "queries", "characters", "vehicles", "deformables", "fluids", "destruction", "determinism", "rollback" ]); }
+    constructor(options) { this.kind = "js"; this.world = new PhysXom(options || {}); this.capabilities = new Set([ "rigid", "ccd", "constraints", "queries", "characters", "vehicles", "deformables", "fluids", "destruction", "determinism", "rollback" ]); }
     step(dt) { this.world.step(dt); return this.world.stats; }
     snapshot() { return this.world.snapshot(); }
     restore(state) { this.world.restore(state); return this; }
     dispose() { this.world.bodies.length = 0; this.world.constraints.length = 0; return this; }
 }
 
-class PhysXomEngine {
+// Low-level data-oriented execution component used by the full PhysXom engine and bulk workloads.
+class PhysXomAccelerator {
     constructor(options) { this.options = options || {}; this.registry = this.options.registry || new PhysicsBackendRegistry; this.bodyStore = new PhysXomBodyStore(this.options.capacity); this.backend = null; this.backendName = null; this.registerStaticBackends(); }
     registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); if (typeof WebAssembly !== "undefined" && !this.registry.has("wasm-scalar")) this.registry.register("wasm-scalar", createPhysXomWasmBackend, [ "data-oriented-core", "integration", "wasm" ]); if (typeof WebAssembly !== "undefined" && typeof SharedArrayBuffer !== "undefined" && !this.registry.has("wasm-threads")) this.registry.register("wasm-threads", createPhysXomThreadedWasmBackend, [ "data-oriented-core", "integration", "wasm", "threads" ]); return this; }
     async init(options) { options = Object.assign({ bodyStore: this.bodyStore }, this.options, options || {}); options.bodyStore = this.bodyStore; var requested = options.backend || "auto"; this.backendName = requested === "auto" ? this.registry.negotiate(options.requiredCapabilities || [], options.preference || [ "native", "wasm-simd-threads", "wasm-simd", "webgpu", "worker", "js", "wasm-scalar" ]) : requested; if (!this.backendName) throw new Error("no PhysXom backend satisfies the requested capabilities"); this.backend = await this.registry.create(this.backendName, options); return this; }
-    step(dt) { if (!this.backend) throw new Error("PhysXomEngine.init() must complete before step()"); return this.backend.step(dt); }
+    step(dt) { if (!this.backend) throw new Error("PhysXomAccelerator.init() must complete before step()"); return this.backend.step(dt); }
     capabilityReport() { return { version: PHYSXOM_VERSION, selectedBackend: this.backendName, availableBackends: this.registry.list(), requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), memory: this.bodyStore.memoryUsage() }; }
     dispose() { if (this.backend && this.backend.dispose) this.backend.dispose(); this.backend = null; return this; }
 }
@@ -48,4 +49,8 @@ class PhysXomReleaseGate {
     evaluate(evidence) { evidence = evidence || {}; var failures = [], areas = evidence.areas || {}; for (var index = 0; index < PHYSXOM_REQUIRED_AREAS.length; index++) { var name = PHYSXOM_REQUIRED_AREAS[index], result = areas[name]; if (!result || result.ok !== true) failures.push(name + " is not certified"); } var comparisons = evidence.comparisons || {}; for (var engine in comparisons) { var comparison = comparisons[engine]; if (!comparison.correctness) failures.push(engine + " correctness failed"); if (!(comparison.medianAdvantagePercent >= this.options.minimumAdvantagePercent)) failures.push(engine + " median advantage is below threshold"); if (!(comparison.p95AdvantagePercent >= -this.options.maximumP95RegressionPercent)) failures.push(engine + " p95 regressed"); if (!(comparison.memoryAdvantagePercent >= -this.options.maximumMemoryRegressionPercent)) failures.push(engine + " memory regressed"); } return { ok: failures.length === 0, failures: failures, requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), thresholds: Object.assign({}, this.options) }; }
 }
 
-export { PHYSXOM_REQUIRED_AREAS, PHYSXOM_VERSION, PhysXomBodyStore, PhysXomEngine, PhysXomJSBackend, PhysXomReleaseGate };
+// PhysXomEngine now names the full engine. Use PhysXomAccelerator only for low-level SoA/WASM/native batch execution.
+const PhysXomEngine = PhysXom;
+const PhysXomBackendEngine = PhysXomAccelerator;
+
+export { PHYSXOM_REQUIRED_AREAS, PHYSXOM_VERSION, PhysXom, PhysXomEngine, PhysXomAccelerator, PhysXomBackendEngine, PhysXomBodyStore, PhysXomJSBackend, PhysXomReleaseGate };

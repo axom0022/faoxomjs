@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { PhysXomEngine } from "../src/extras/PhysXom.js";
+import { PhysXomAccelerator } from "../src/extras/PhysXom.js";
 import { RigidBody } from "../src/extras/RigidBody.js";
 import { Vector3 } from "../src/math/index.js";
 
-const engine = new PhysXomEngine({ backend: "wasm-scalar", gravity: new Vector3(0, -10, 0), capacity: 128 });
+const engine = new PhysXomAccelerator({ backend: "wasm-scalar", gravity: new Vector3(0, -10, 0), capacity: 128 });
 const dynamic = [];
 for (let index = 0; index < 100; index++) {
   const body = new RigidBody({ mass: 1, position: new Vector3(index, 10, 0), velocity: new Vector3(0, index * 0.01, 0) });

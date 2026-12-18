@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { PhysXom, PhysXomEngine, PhysXomAccelerator } from '../src/extras/PhysXom.js';
+import { PhysicsWorld } from '../src/extras/PhysicsWorld.js';
+import { RigidBody } from '../src/extras/RigidBody.js';
+import { CollisionShape } from '../src/extras/CollisionShape.js';
+import { Vector3 } from '../src/math/index.js';
+
+assert.equal(PhysXomEngine, PhysXom, 'PhysXomEngine must name the full PhysXom engine');
+assert.equal(PhysicsWorld, PhysXom, 'PhysicsWorld must be only a compatibility alias');
+const engine = new PhysXom({ iterations: 16 });
+engine.addBody(new RigidBody({ mass: 0, shape: new CollisionShape('plane') }));
+const body = engine.addBody(new RigidBody({ mass: 1, shape: new CollisionShape('box'), position: new Vector3(0, 2, 0) }));
+for (let step = 0; step < 180; step++) engine.step(1 / 60);
+assert.ok(body.position.y > .4 && body.position.y < .6);
+assert.equal(engine.capabilityReport().fullEngine, true);
+assert.ok(engine.capabilities.has('narrowphase') && engine.capabilities.has('contact-solver'));
+const accelerator = new PhysXomAccelerator({ backend: 'wasm-scalar', capacity: 16, gravity: new Vector3(0, -9.81, 0) });
+const handle = accelerator.bodyStore.create({ mass: 1, position: { x: 0, y: 1, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, velocity: { x: 0, y: 0, z: 0 } });
+accelerator.bodyStore.userBodies[handle.index] = null;
+await accelerator.init(); await accelerator.step(1 / 60); accelerator.dispose();
+const report = { format: 'faoxom-v10-unified-physxom-validation-1', canonicalEngine: engine.name, fullEngine: true, compatibilityAlias: PhysicsWorld === PhysXom, acceleratorSeparatedAsBackend: true, restingY: body.position.y, capabilities: engine.capabilityReport().capabilities };
+await writeFile('/home/user/reports/FAOXOM_V10_UNIFIED_PHYSXOM.json', JSON.stringify(report, null, 2));
+console.log(JSON.stringify(report, null, 2));

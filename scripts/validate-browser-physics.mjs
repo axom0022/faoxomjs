@@ -7,10 +7,10 @@ const root = new URL("../", import.meta.url).pathname;
 const html = `<!doctype html><script type="module">
 import { PhysicsWorld, RigidBody, CollisionShape } from "/esm/physics.js";
 import { Vector3 } from "/esm/math.js";
-import { PhysXomEngine } from "/esm/physxom.js";
+import { PhysXomAccelerator } from "/esm/physxom.js";
 const started = performance.now();
 const world = new PhysicsWorld({ iterations: 8 }); world.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("plane") })); const boxes=[]; for(let i=0;i<4;i++) boxes.push(world.addBody(new RigidBody({mass:1,shape:new CollisionShape("box"),position:new Vector3(0,.51+i*1.01,0)}))); for(let i=0;i<600;i++) world.step(1/60);
-const engine = new PhysXomEngine({ backend: "wasm-threads", threads: 2, capacity: 128, gravity: new Vector3(0,-10,0) }); const bodies=[]; for(let i=0;i<100;i++){const body=new RigidBody({position:new Vector3(0,10,0)});bodies.push(body);engine.bodyStore.create(body);} await engine.init(); const wasmResult=await engine.step(1); await engine.dispose();
+const engine = new PhysXomAccelerator({ backend: "wasm-threads", threads: 2, capacity: 128, gravity: new Vector3(0,-10,0) }); const bodies=[]; for(let i=0;i<100;i++){const body=new RigidBody({position:new Vector3(0,10,0)});bodies.push(body);engine.bodyStore.create(body);} await engine.init(); const wasmResult=await engine.step(1); await engine.dispose();
 globalThis.__result={crossOriginIsolated,sharedArrayBuffer:typeof SharedArrayBuffer!=="undefined",stack:boxes.map(body=>body.position.y),sleeping:boxes.every(body=>body.sleeping),manifolds:world.manifolds.size,backend:wasmResult.backend,threads:wasmResult.threads,wasmY:bodies[0].position.y,elapsedMs:performance.now()-started};
 </script>`;
 const mime={".js":"text/javascript",".wasm":"application/wasm",".html":"text/html",".json":"application/json"};

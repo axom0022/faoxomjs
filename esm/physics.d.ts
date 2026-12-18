@@ -290,7 +290,11 @@ export class PhysicsIslandBuilder {
   build(bodies: RigidBody[], pairs: Array<[RigidBody, RigidBody]>, constraints?: Constraint[]): PhysicsIsland[];
 }
 
-export class PhysicsWorld {
+export class PhysXom {
+  readonly name: "PhysXom";
+  readonly version: "v10";
+  executionBackend: string;
+  capabilities: Set<string>;
   gravity: Vector3;
   bodies: RigidBody[];
   constraints: Constraint[];
@@ -309,6 +313,7 @@ export class PhysicsWorld {
   addConstraint(constraint: Constraint): void;
   removeConstraint(constraint: Constraint): void;
   step(dt: number): void;
+  capabilityReport(): { name: string; version: string; fullEngine: true; executionBackend: string; capabilities: string[]; bodies: number; constraints: number; stats: any };
   snapshot(): any;
   restore(snapshot: any): this;
   overlapAABB(aabb: Box3, options?: { mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): RigidBody[];
@@ -316,6 +321,9 @@ export class PhysicsWorld {
   sweepSphere(origin: Vector3, radius: number, direction: Vector3, maxDistance?: number, options?: { exclude?: RigidBody; mask?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean }): { body: RigidBody; point: Vector3; normal: Vector3; distance: number; toi: number } | null;
   raycast(ray: Ray, maxDistance?: number, options?: RigidBody | { exclude?: RigidBody; mask?: number; group?: number; includeSensors?: boolean; predicate?: (body: RigidBody) => boolean; firstHit?: boolean }): Array<{ body: RigidBody; point: Vector3; normal: Vector3; distance: number }>;
 }
+
+/** @deprecated Use PhysXom, the canonical full physics engine. */
+export class PhysicsWorld extends PhysXom {}
 
 export class GPUBroadphase {
   pairs: number[][];
@@ -370,3 +378,6 @@ export class RollbackSimulation {
 
 export function cloneRollbackState<T>(value: T): T;
 export function hashRollbackState(value: any, seed?: number): number;
+
+export { PhysXom as PhysXomEngine };
+export { PhysXomAccelerator, PhysXomBackendEngine, PhysXomBodyStore, PhysXomReleaseGate } from "./physxom.js";

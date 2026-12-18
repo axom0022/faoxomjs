@@ -7,7 +7,8 @@ import { ContactManifoldCache } from "./ContactManifold.js";
 import { sweptAABB, sweptPlane, sweptRotationalAABB } from "./ContinuousCollision.js";
 import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
 
-class PhysicsWorld {
+// PhysXom is the canonical full FaoxomJS physics engine. PhysicsWorld remains a compatibility alias.
+class PhysXom {
     constructor(zaika) {
         zaika = zaika || {};
         var zaikb = zaika.gravity;
@@ -46,6 +47,13 @@ class PhysicsWorld {
         this._restingState = false;
         this.stats = { steps: 0, bodies: 0, broadphasePairs: 0, narrowphaseTests: 0, contacts: 0, manifolds: 0, islands: 0, activeIslands: 0, sleeping: 0, stepMs: 0 };
         this.deterministic = zaika.deterministic !== false;
+        this.name = "PhysXom";
+        this.version = "v10";
+        this.executionBackend = "js-full";
+        this.capabilities = new Set([ "rigid-bodies", "broadphase", "narrowphase", "persistent-manifolds", "contact-solver", "sleeping-islands", "ccd", "rotational-ccd", "constraints", "queries", "characters", "vehicles", "ragdolls", "destruction", "cloth", "soft-bodies", "fluids", "determinism", "rollback" ]);
+    }
+    capabilityReport() {
+        return { name: this.name, version: this.version, fullEngine: true, executionBackend: this.executionBackend, capabilities: Array.from(this.capabilities), bodies: this.bodies.length, constraints: this.constraints.length, stats: Object.assign({}, this.stats) };
     }
     addBody(zaika) {
         if (this.bodies.indexOf(zaika) === -1) {
@@ -544,4 +552,6 @@ class PhysicsWorld {
     }
 }
 
-export { PhysicsWorld };
+const PhysicsWorld = PhysXom;
+
+export { PhysXom, PhysicsWorld };

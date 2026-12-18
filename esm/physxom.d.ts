@@ -1,4 +1,7 @@
 import { Vector3 } from "./math.js";
+import { PhysXom } from "./physics.js";
+export { PhysXom } from "./physics.js";
+export { PhysXom as PhysXomEngine };
 export const PHYSXOM_VERSION: "v10";
 export const PHYSXOM_REQUIRED_AREAS: readonly string[];
 export const PHYSICS_COMBINE_MODES: readonly ["average", "minimum", "maximum", "multiply"];
@@ -13,5 +16,7 @@ export class PhysXomWasmBackend { constructor(options: { bodyStore: PhysXomBodyS
 export function createPhysXomWasmBackend(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; wasmURL?: string | URL }): Promise<PhysXomWasmBackend>;
 export class PhysXomThreadedWasmBackend { constructor(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; threads?: number }); kind: "wasm-threads"; store: PhysXomBodyStore; workerCount: number; capabilities: Set<string>; init(): Promise<this>; step(dt: number): Promise<{ backend: string; bodies: number; threads: number; memoryBytes: number; zeroCopy: boolean }>; snapshot(): any; dispose(): Promise<this> }
 export function createPhysXomThreadedWasmBackend(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; threads?: number }): Promise<PhysXomThreadedWasmBackend>;
-export class PhysXomEngine { constructor(options?: any); bodyStore: PhysXomBodyStore; backend: any; backendName: string | null; init(options?: any): Promise<this>; step(dt: number): any; capabilityReport(): any; dispose(): this }
+export class PhysXomAccelerator { constructor(options?: any); bodyStore: PhysXomBodyStore; backend: any; backendName: string | null; init(options?: any): Promise<this>; step(dt: number): any; capabilityReport(): any; dispose(): this }
+/** @deprecated Use PhysXomAccelerator for low-level batch execution. */
+export { PhysXomAccelerator as PhysXomBackendEngine };
 export class PhysXomReleaseGate { constructor(options?: { minimumAdvantagePercent?: number; maximumP95RegressionPercent?: number; maximumMemoryRegressionPercent?: number }); evaluate(evidence: any): { ok: boolean; failures: string[]; requiredAreas: string[]; thresholds: any } }

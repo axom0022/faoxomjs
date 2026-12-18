@@ -85,13 +85,29 @@ import { Vector3, Matrix4 } from "faoxomjs/math";
 import { Scene, PerspectiveCamera, WebGLRenderer, Mesh } from "faoxomjs/core";
 import { BoxGeometry, SphereGeometry } from "faoxomjs/geometry";
 import { PhysicalMaterial, SSSSProfile } from "faoxomjs/materials";
-import { PhysicsWorld, RigidBody, ConvexHullCollider } from "faoxomjs/physics";
+import { PhysXom, RigidBody, ConvexHullCollider } from "faoxomjs/physics";
 import { EffectComposer, GTAOPass, ScreenSpaceReflectionsPass } from "faoxomjs/postprocessing";
 import { LightClusterGrid, ClusteredLightingManager } from "faoxomjs/lighting";
 import { GLTFLoader } from "faoxomjs/loaders";
 import { PositionalAudio, AudioListener } from "faoxomjs/audio";
 import { WebXRHandTracker } from "faoxomjs/xr";
 ```
+---
+
+## PhysXom Physics Engine
+
+`PhysXom` is the single, complete FaoxomJS v10 physics engine. It owns rigid-body simulation, collision detection, persistent manifolds, contact solving, sleeping islands, CCD, constraints, queries, characters, vehicles, ragdolls, destruction, cloth, soft bodies, fluids, determinism, and rollback.
+
+```ts
+import { PhysXom, RigidBody, CollisionShape } from "faoxomjs/physics";
+
+const physics = new PhysXom({ iterations: 16 });
+physics.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("plane") }));
+physics.step(1 / 60);
+```
+
+The structure-of-arrays WASM/thread/native component is named `PhysXomAccelerator`; it is an execution backend, not a separate physics engine. `PhysicsWorld` remains as a compatibility alias for `PhysXom`.
+
 ---
 
 ## Testing & Verification

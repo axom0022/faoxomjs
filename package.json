@@ -3,11 +3,11 @@
   "version": "10.0.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
-  "main": "./FaoxomJs.js",
+  "main": "./esm/index.js",
   "module": "./esm/index.js",
   "types": "./esm/index.d.ts",
-  "unpkg": "./dist/faoxom.min.js",
-  "jsdelivr": "./dist/faoxom.min.js",
+  "unpkg": "./esm/index.js",
+  "jsdelivr": "./esm/index.js",
   "sideEffects": [
     "./src/core/namespace.js",
     "./src/index.js",
@@ -17,7 +17,7 @@
     ".": {
       "types": "./esm/index.d.ts",
       "import": "./esm/index.js",
-      "default": "./FaoxomJs.js"
+      "default": "./esm/index.js"
     },
     "./namespace": {
       "types": "./esm/namespace.d.ts",
@@ -165,7 +165,7 @@
     "certify:physics:stack": "node benchmarks/certify-cross-engine-stack.mjs --require-lead",
     "benchmark:physics:sparse-sleep": "node benchmarks/cross-engine-sparse-sleep.mjs",
     "certify:physics:sparse-sleep": "node benchmarks/certify-cross-engine-sparse-sleep.mjs --require-lead",
-    "validate:physics": "node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
+    "validate:physics": "node scripts/validate-physxom-unified.mjs && node scripts/validate-physics-manifolds.mjs && node scripts/validate-physics-certification.mjs && node scripts/validate-physxom-wasm.mjs",
     "validate:physics:threaded-wasm": "node scripts/validate-physxom-threaded-wasm.mjs",
     "validate:physics:native": "node scripts/validate-physxom-native.mjs",
     "validate:physics:browser": "node scripts/validate-browser-physics.mjs",
@@ -174,7 +174,8 @@
     "endurance:physics:24h": "PROFILE=twentyFourHours node scripts/run-physics-endurance.mjs",
     "test:physics:rotational-ccd": "node benchmarks/rotational-ccd.mjs --require-pass",
     "benchmark:physxom:engines": "node benchmarks/physxom-vs-engines.mjs",
-    "certify:physxom:engines": "node benchmarks/certify-physxom-vs-engines.mjs --require-lead"
+    "certify:physxom:engines": "node benchmarks/certify-physxom-vs-engines.mjs --require-lead",
+    "validate:physxom:unified": "node scripts/validate-physxom-unified.mjs"
   },
   "publishConfig": {
     "access": "public"
