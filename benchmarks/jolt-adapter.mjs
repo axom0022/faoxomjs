@@ -27,14 +27,14 @@ export async function createJoltWorld({ gravity = [0, -9.81, 0], maxBodies = 100
   const ids = [];
   const bodies = [];
 
-  function addBox({ half = [0.5, 0.5, 0.5], position = [0, 0, 0], dynamic = true, activate = true, friction = 0.6 }) {
+  function addBox({ half = [0.5, 0.5, 0.5], position = [0, 0, 0], dynamic = true, activate = true, friction = 0.6, linearDamping = 0.05, angularDamping = 0.05 }) {
     const extent = new Jolt.Vec3(...half);
     const shape = new Jolt.BoxShape(extent, 0.02);
     const pos = new Jolt.RVec3(...position);
     const rot = new Jolt.Quat(0, 0, 0, 1);
     const bodySettings = new Jolt.BodyCreationSettings(shape, pos, rot,
       dynamic ? Jolt.EMotionType_Dynamic : Jolt.EMotionType_Static, dynamic ? 1 : 0);
-    bodySettings.mFriction = friction;
+    bodySettings.mFriction = friction; bodySettings.mLinearDamping = linearDamping; bodySettings.mAngularDamping = angularDamping;
     const body = bodyInterface.CreateBody(bodySettings);
     const id = body.GetID();
     bodyInterface.AddBody(id, activate ? Jolt.EActivation_Activate : Jolt.EActivation_DontActivate);
