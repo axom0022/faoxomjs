@@ -171,7 +171,8 @@
     "validate:physics:browser": "node scripts/validate-browser-physics.mjs",
     "endurance:physics:1h": "PROFILE=oneHour node scripts/run-physics-endurance.mjs",
     "endurance:physics:8h": "PROFILE=eightHours node scripts/run-physics-endurance.mjs",
-    "endurance:physics:24h": "PROFILE=twentyFourHours node scripts/run-physics-endurance.mjs"
+    "endurance:physics:24h": "PROFILE=twentyFourHours node scripts/run-physics-endurance.mjs",
+    "test:physics:rotational-ccd": "node benchmarks/rotational-ccd.mjs --require-pass"
   },
   "publishConfig": {
     "access": "public"

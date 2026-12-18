@@ -1,10 +1,10 @@
 import { faoxominverseinertia, faoxomshapeextents } from "../core/index.js";
 
-import { Ray, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
+import { Box3, Ray, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
 
 import { faoxomcollisioncontact } from "./faoxomcollisioncontact.js";
 import { ContactManifoldCache } from "./ContactManifold.js";
-import { sweptAABB, sweptPlane } from "./ContinuousCollision.js";
+import { sweptAABB, sweptPlane, sweptRotationalAABB } from "./ContinuousCollision.js";
 import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
 
 class PhysicsWorld {
@@ -35,6 +35,7 @@ class PhysicsWorld {
         this._activeContacts = new Map;
         this._stepContacts = new Map;
         this._stepPairs = null;
+        this._broadphaseScratch = new Box3;
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
         this.islands = [];
@@ -169,8 +170,19 @@ class PhysicsWorld {
             this._stepContacts = new Map(this._activeContacts);
         } else {
             this._stepPairs = this.collectPotentialPairs();
-            this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
             this.stats.broadphasePairs = this._stepPairs.length;
+            if (this._stepPairs.length === 0 && this.constraints.length === 0) {
+                this.islands = [];
+                this.stats.islands = 0; this.stats.activeIslands = 0;
+                for (var independentIndex = 0; independentIndex < this.bodies.length; independentIndex++) {
+                    var independentBody = this.bodies[independentIndex];
+                    if (independentBody.isStatic || independentBody.isKinematic || independentBody.sleeping) continue;
+                    var independentThreshold = independentBody.sleepThreshold * independentBody.sleepThreshold;
+                    if (independentBody.velocity.lengthSq() < independentThreshold && independentBody.angularVelocity.lengthSq() < independentThreshold) independentBody.sleepTime += zaika; else independentBody.sleepTime = 0;
+                    if (independentBody.sleepTime > .75) independentBody.sleep();
+                }
+            } else {
+            this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
             this.stats.islands = this.islands.length;
             this.stats.activeIslands = 0;
             for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;
@@ -181,6 +193,7 @@ class PhysicsWorld {
                     for (var zaikjb = 0; zaikjb < zaikja.constraints.length; zaikjb++) if (zaikja.constraints[zaikjb].enabled !== false) zaikja.constraints[zaikjb].solve(zaika);
                     this.resolveCollisions(zaiki === this.iterations - 1, zaikja.pairs, zaiki);
                 }
+            }
             }
         }
         this._stepPairs = null;
@@ -216,18 +229,25 @@ class PhysicsWorld {
     resolveContinuous() {
         for (var zaika = 0; zaika < this.bodies.length; zaika++) {
             var zaikb = this.bodies[zaika];
-            if (!zaikb.ccd || zaikb.isStatic || zaikb.previousPosition.distanceTo(zaikb.position) < zaikb.ccdMotionThreshold) continue;
+            if (!zaikb.ccd || zaikb.isStatic) continue;
+            var linearCcdMotion = zaikb.previousPosition.distanceTo(zaikb.position);
+            var angularCcdMotion = zaikb.previousRotation.angleTo(zaikb.rotation) * faoxomshapeextents(zaikb.shape).length();
+            if (Math.max(linearCcdMotion, angularCcdMotion) < zaikb.ccdMotionThreshold) continue;
             var zaikc = null, zaikd = null;
             for (var zaike = 0; zaike < this.bodies.length; zaike++) {
                 var zaikf = this.bodies[zaike];
                 if (zaikf === zaikb || zaikf.isSensor) continue;
                 if (((zaikb.collisionMask >>> 0) & (zaikf.collisionGroup >>> 0)) === 0 || ((zaikf.collisionMask >>> 0) & (zaikb.collisionGroup >>> 0)) === 0) continue;
                 var zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
+                var rotationalHit = zaikf.shape.type === "plane" ? null : sweptRotationalAABB(zaikb, zaikf, 1e-4);
+                if (rotationalHit && (!zaikg || rotationalHit.toi < zaikg.toi)) zaikg = rotationalHit;
                 if (zaikg && (!zaikc || zaikg.toi < zaikc.toi)) { zaikc = zaikg; zaikd = zaikf; }
             }
             if (!zaikc) continue;
             var zaikh = (new Vector3).subVectors(zaikb.position, zaikb.previousPosition);
-            zaikb.position.copy(zaikb.previousPosition).addScaledVector(zaikh, Math.max(0, zaikc.toi - 1e-4));
+            var safeToi = Math.max(0, zaikc.toi - 1e-4), targetRotation = zaikb.rotation.clone();
+            zaikb.position.copy(zaikb.previousPosition).addScaledVector(zaikh, safeToi);
+            if (zaikc.rotational) { zaikb.rotation.copy(zaikb.previousRotation).slerp(targetRotation, safeToi); zaikb.angularVelocity.set(0, 0, 0); }
             var zaiki = zaikd && !zaikd.isStatic ? zaikd.velocity : new Vector3;
             var zaikj = zaikb.velocity.clone().sub(zaiki).dot(zaikc.normal);
             if (zaikj < 0) zaikb.velocity.addScaledVector(zaikc.normal, -zaikj);
@@ -245,21 +265,23 @@ class PhysicsWorld {
             return zaikb;
         }
         if (this.broadphase === "sap") {
-            var zaikf = [], zaikg = [];
+            var zaikf = [], zaikg = [], sapScratch = this._broadphaseScratch;
             for (var zaikh = 0; zaikh < this.bodies.length; zaikh++) {
                 var zaiki = this.bodies[zaikh];
                 if (zaiki.shape.type === "plane") continue;
-                var zaikj = zaiki.shape.getAABB(zaiki.position, null, zaiki.rotation);
-                zaikg.push({ body: zaiki, min: zaikj.min, max: zaikj.max });
+                var zaikj = zaiki.shape.getAABB(zaiki.position, sapScratch, zaiki.rotation);
+                zaiki._sapMinX = zaikj.min.x; zaiki._sapMinY = zaikj.min.y; zaiki._sapMinZ = zaikj.min.z;
+                zaiki._sapMaxX = zaikj.max.x; zaiki._sapMaxY = zaikj.max.y; zaiki._sapMaxZ = zaikj.max.z;
+                zaikg.push(zaiki);
             }
-            zaikg.sort(function(zaika, zaikb) { return zaika.min.x - zaikb.min.x || zaika.body.id - zaikb.body.id; });
+            zaikg.sort(function(zaika, zaikb) { return zaika._sapMinX - zaikb._sapMinX || zaika.id - zaikb.id; });
             for (var zaikk = 0; zaikk < zaikg.length; zaikk++) {
                 var zaikl = zaikg[zaikk];
-                for (var zaikm = zaikk + 1; zaikm < zaikg.length && zaikg[zaikm].min.x <= zaikl.max.x; zaikm++) {
+                for (var zaikm = zaikk + 1; zaikm < zaikg.length && zaikg[zaikm]._sapMinX <= zaikl._sapMaxX; zaikm++) {
                     var zaikn = zaikg[zaikm];
-                    if (zaikl.max.y < zaikn.min.y || zaikl.min.y > zaikn.max.y || zaikl.max.z < zaikn.min.z || zaikl.min.z > zaikn.max.z) continue;
-                    if (zaikl.body.isStatic && zaikn.body.isStatic) continue;
-                    zaikf.push([ zaikl.body, zaikn.body ]);
+                    if (zaikl._sapMaxY < zaikn._sapMinY || zaikl._sapMinY > zaikn._sapMaxY || zaikl._sapMaxZ < zaikn._sapMinZ || zaikl._sapMinZ > zaikn._sapMaxZ) continue;
+                    if (zaikl.isStatic && zaikn.isStatic) continue;
+                    zaikf.push([ zaikl, zaikn ]);
                 }
             }
             for (var zaiko = 0; zaiko < this.bodies.length; zaiko++) if (this.bodies[zaiko].shape.type === "plane") for (var zaikp = 0; zaikp < this.bodies.length; zaikp++) if (zaiko !== zaikp && this.bodies[zaikp].shape.type !== "plane" && !(this.bodies[zaiko].isStatic && this.bodies[zaikp].isStatic)) zaikf.push([ this.bodies[zaiko], this.bodies[zaikp] ]);

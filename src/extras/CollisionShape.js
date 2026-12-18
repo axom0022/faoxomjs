@@ -87,11 +87,14 @@ class CollisionShape {
             return zagqd;
         }
         var zagqp = faoxomshapeextents(this);
-        var zagqq = (new Matrix4).makeRotationFromQuaternion(zagqe).elements;
-        var zagqr = Math.abs(zagqq[0]) * zagqp.x + Math.abs(zagqq[4]) * zagqp.y + Math.abs(zagqq[8]) * zagqp.z;
-        var zagqs = Math.abs(zagqq[1]) * zagqp.x + Math.abs(zagqq[5]) * zagqp.y + Math.abs(zagqq[9]) * zagqp.z;
-        var zagqt = Math.abs(zagqq[2]) * zagqp.x + Math.abs(zagqq[6]) * zagqp.y + Math.abs(zagqq[10]) * zagqp.z;
-        return zagqd.set(new Vector3(zagqa.x - zagqr, zagqa.y - zagqs, zagqa.z - zagqt), new Vector3(zagqa.x + zagqr, zagqa.y + zagqs, zagqa.z + zagqt));
+        var qx = zagqe.x, qy = zagqe.y, qz = zagqe.z, qw = zagqe.w;
+        var xx = qx * qx, yy = qy * qy, zz = qz * qz, xy = qx * qy, xz = qx * qz, yz = qy * qz, wx = qw * qx, wy = qw * qy, wz = qw * qz;
+        var zagqr = Math.abs(1 - 2 * (yy + zz)) * zagqp.x + Math.abs(2 * (xy - wz)) * zagqp.y + Math.abs(2 * (xz + wy)) * zagqp.z;
+        var zagqs = Math.abs(2 * (xy + wz)) * zagqp.x + Math.abs(1 - 2 * (xx + zz)) * zagqp.y + Math.abs(2 * (yz - wx)) * zagqp.z;
+        var zagqt = Math.abs(2 * (xz - wy)) * zagqp.x + Math.abs(2 * (yz + wx)) * zagqp.y + Math.abs(1 - 2 * (xx + yy)) * zagqp.z;
+        zagqd.min.set(zagqa.x - zagqr, zagqa.y - zagqs, zagqa.z - zagqt);
+        zagqd.max.set(zagqa.x + zagqr, zagqa.y + zagqs, zagqa.z + zagqt);
+        return zagqd;
     }
 }
 
