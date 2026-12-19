@@ -155,7 +155,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck",
+    "test": "npm run typecheck && npm run validate:renderer:exports",
     "validate:v10": "node scripts/validate-v10.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
     "benchmark:engines:quick": "node benchmarks/engine-comparison.mjs --quick --require-lead",
@@ -177,7 +177,8 @@
     "certify:physxom:engines": "node benchmarks/certify-physxom-vs-engines.mjs --require-lead",
     "validate:physxom:unified": "node scripts/validate-physxom-unified.mjs",
     "validate:physxom:advanced": "node scripts/validate-physxom-advanced.mjs",
-    "test:physics:fuzz": "node scripts/fuzz-physxom.mjs"
+    "test:physics:fuzz": "node scripts/fuzz-physxom.mjs",
+    "validate:renderer:exports": "node scripts/validate-root-renderer-exports.mjs"
   },
   "publishConfig": {
     "access": "public"

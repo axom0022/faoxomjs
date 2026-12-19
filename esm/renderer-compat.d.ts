@@ -1,28 +1,46 @@
-export interface WebGLRenderTarget {
+export class WebGLRenderTarget {
   width: number;
   height: number;
   texture: unknown;
-  setSize(width: number, height: number): unknown;
+  constructor(width?: number, height?: number, options?: Record<string, unknown>);
+  setSize(width: number, height: number): this;
   dispose(): void;
 }
 
-export interface WebGLRenderer {
-  canvas?: HTMLCanvasElement;
-  domElement?: HTMLCanvasElement;
-  width?: number;
-  height?: number;
-  setSize(width: number, height: number, updateStyle?: boolean): unknown;
+export class WebGLRenderer {
+  canvas: HTMLCanvasElement;
+  domElement: HTMLCanvasElement;
+  width: number;
+  height: number;
+  constructor(options?: {
+    canvas?: HTMLCanvasElement;
+    antialias?: boolean;
+    alpha?: boolean;
+    depth?: boolean;
+    stencil?: boolean;
+    preserveDrawingBuffer?: boolean;
+    powerPreference?: WebGLPowerPreference;
+    [key: string]: unknown;
+  });
+  setSize(width: number, height: number, updateStyle?: boolean): this;
   render(scene: unknown, camera: unknown): unknown;
-  setRenderTarget?(target: WebGLRenderTarget | null): unknown;
+  setRenderTarget(target: WebGLRenderTarget | null): this;
   dispose(): void;
 }
 
-export interface WebGPURenderer {
-  canvas?: HTMLCanvasElement;
-  domElement?: HTMLCanvasElement;
+export class WebGPURenderer {
+  canvas: HTMLCanvasElement;
+  domElement: HTMLCanvasElement;
   device?: unknown;
-  init(): Promise<unknown>;
-  setSize(width: number, height: number, updateStyle?: boolean): unknown;
+  constructor(options?: {
+    canvas?: HTMLCanvasElement;
+    antialias?: boolean;
+    alpha?: boolean;
+    powerPreference?: "low-power" | "high-performance";
+    [key: string]: unknown;
+  });
+  init(): Promise<this>;
+  setSize(width: number, height: number, updateStyle?: boolean): this;
   render(scene: unknown, camera: unknown): unknown;
   dispose(): void;
 }
