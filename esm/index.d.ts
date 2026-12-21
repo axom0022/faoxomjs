@@ -15,7 +15,6 @@ export * from "./react.js";
 export * from "./controls.js";
 export * from "./runtime.js";
 export * from "./world.js";
-export * from "./compute.js";
 export { WebGLRenderer, WebGPURenderer, WebGLRenderTarget } from "./renderer-compat.js";
 
 export { BufferAttribute } from "./core.js";

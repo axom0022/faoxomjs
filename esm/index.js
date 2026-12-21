@@ -15,7 +15,9 @@ export * from "./react.js";
 export * from "./controls.js";
 export * from "./runtime.js";
 export * from "./world.js";
-export * from "./compute.js";
 
+export { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
+export { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
+export { WebGLRenderTarget } from "../src/renderers/WebGLRenderTarget.js";
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

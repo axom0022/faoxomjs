@@ -1450,3 +1450,6 @@ export class NonlinearNeuralMaterialCodec {
   constructor(options?: { features?: number; hidden?: number; latent?: number }); features: number; hidden: number; latent: number; trained: boolean; parameters: Record<string, Float64Array>; stats: any;
   train(samples: ArrayLike<number>[], options?: { epochs?: number; learningRate?: number }): this; encode(features: ArrayLike<number>): Float32Array; decode(latent: ArrayLike<number>): Float32Array; quantize(latents: ArrayLike<number>[]): { data: Int8Array; scales: Float32Array; count: number; latent: number; nonlinear: boolean }; dequantize(packet: any, index: number): Float32Array; packDecoder(): Float32Array; shader(): string; report(): any;
 }
+export * from "./LargeWorldOrigin.js";
+export * from "./LODRegionGraph.js";
+export * from "./WebGPUCompilationManager.js";
