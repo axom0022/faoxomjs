@@ -1460,3 +1460,11 @@ export * from "./GaussianSplatRenderer.js";
 export * from "./GutterFillGenerator.js";
 
 export * from "./SeamStitchGenerator.js";
+export * from "./DeprecationRegistry.js";
+export * from "./FrameUpdateController.js";
+export * from "./SynchronizedFrameTimeline.js";
+export * from "./LargeWorldCoordinator.js";
+export * from "./IndirectLightingContext.js";
+export * from "./ProbeGridBaker.js";
+export * from "./PhysicsOriginAdapter.js";
+export * from "./LegacyMigrationCatalog.js";

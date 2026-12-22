@@ -1,8 +1,9 @@
 export class WebGPUCompilationManager {
   maximumEntries: number;
   stats: { requests: number; hits: number; joined: number; compiled: number; failed: number; evicted: number };
-  constructor(options?: { maximumEntries?: number });
+  constructor(options?: { maximumEntries?: number; maximumEvents?: number });
   objectId(value: unknown): string | number;
+  onEvent(listener: (event: any) => void): () => void;
   compile<T>(key: unknown, factory: () => T | Promise<T>): Promise<T>;
   compileRenderer(renderer: any, scene: any, camera: any): Promise<any>;
   compileCompute(renderer: any, node: any): Promise<any>;

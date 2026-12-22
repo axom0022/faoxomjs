@@ -23,6 +23,8 @@ export class WebGLRenderer {
     [key: string]: unknown;
   });
   setSize(width: number, height: number, updateStyle?: boolean): this;
+  frameAutoUpdate: boolean;
+  updateFrame(timestamp?: number, context?: unknown): unknown;
   render(scene: unknown, camera: unknown): unknown;
   setRenderTarget(target: WebGLRenderTarget | null): this;
   dispose(): void;
@@ -41,6 +43,8 @@ export class WebGPURenderer {
   });
   init(): Promise<this>;
   setSize(width: number, height: number, updateStyle?: boolean): this;
+  frameAutoUpdate: boolean;
+  updateFrame(timestamp?: number, context?: unknown): unknown;
   getVertexFormat(attribute: unknown): string;
   getVertexBufferLayout(attribute: any, shaderLocation?: number, stepMode?: "vertex" | "instance"): unknown;
   render(scene: unknown, camera: unknown): unknown;
