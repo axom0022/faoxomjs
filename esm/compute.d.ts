@@ -1,10 +1,11 @@
 import { Camera, Scene, ParticleFlowMap } from "./core.js";
 import type { WebGPURenderer } from "./renderer-compat.js";
+import type { SynchronizedFrameTimeline } from "./SynchronizedFrameTimeline.js";
 import { BufferGeometry } from "./geometry.js";
 
 export class FrameProfiler {
   renderer: any; history: any[]; stats: any; lastReadback: Promise<any> | null;
-  constructor(renderer?: any, options?: { enabled?: boolean; overlay?: boolean; history?: number; maxPasses?: number; gpuTimestamps?: boolean; timestampPeriod?: number });
+  constructor(renderer?: any, options?: { enabled?: boolean; overlay?: boolean; history?: number; maxPasses?: number; gpuTimestamps?: boolean; timestampPeriod?: number; timeline?: SynchronizedFrameTimeline });
   beginFrame(): this;
   passDescriptor(name: string, descriptor?: any): any;
   resolve(encoder: any): this | undefined;

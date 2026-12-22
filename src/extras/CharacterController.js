@@ -18,6 +18,15 @@ class CharacterController {
         this.stepHeight = faoxomvalue(zagna.stepHeight, .35);
         this.slopeLimit = faoxomvalue(zagna.slopeLimit, Math.PI / 4);
         this.stepUpEnabled = zagna.stepUpEnabled !== false;
+        this.acceleration = faoxomvalue(zagna.acceleration, 35);
+        this.airAcceleration = faoxomvalue(zagna.airAcceleration, 12);
+        this.coyoteTime = faoxomvalue(zagna.coyoteTime, .12);
+        this.jumpBufferTime = faoxomvalue(zagna.jumpBufferTime, .12);
+        this.groundSnapDistance = faoxomvalue(zagna.groundSnapDistance, .2);
+        this.skinWidth = faoxomvalue(zagna.skinWidth, .03);
+        this.maxFallSpeed = faoxomvalue(zagna.maxFallSpeed, 55);
+        this.coyoteRemaining = 0;
+        this.jumpBufferRemaining = 0;
         this.grounded = false;
         this.groundNormal = new Vector3(0, 1, 0);
         this.desired = new Vector3;
@@ -33,7 +42,9 @@ class CharacterController {
             position: zagnb,
             restitution: 0,
             friction: faoxomvalue(zagna.friction, .8),
-            linearDamping: faoxomvalue(zagna.linearDamping, .05)
+            linearDamping: faoxomvalue(zagna.linearDamping, .05),
+            ccd: zagna.ccd !== false,
+            ccdMotionThreshold: faoxomvalue(zagna.ccdMotionThreshold, this.skinWidth)
         });
         var zagnc = this;
         var zagnd = this.body.onCollision;
@@ -59,17 +70,24 @@ class CharacterController {
     }
     jump() {
         this.jumpQueued = true;
+        this.jumpBufferRemaining = this.jumpBufferTime;
         return this;
     }
     preStep(zagna) {
         this.body.angularVelocity.set(0, 0, 0);
-        if (this.desired.lengthSq() > 1e-8 || this.jumpQueued) this.body.wake();
-        this.body.velocity.x = this.desired.x * this.speed;
-        this.body.velocity.z = this.desired.z * this.speed;
-        if (this.jumpQueued && this.grounded) {
+        if (this.grounded) this.coyoteRemaining = this.coyoteTime; else this.coyoteRemaining = Math.max(0, this.coyoteRemaining - zagna);
+        this.jumpBufferRemaining = Math.max(0, this.jumpBufferRemaining - zagna);
+        if (this.desired.lengthSq() > 1e-8 || this.jumpBufferRemaining > 0) this.body.wake();
+        var targetX = this.desired.x * this.speed, targetZ = this.desired.z * this.speed, acceleration = this.grounded ? this.acceleration : this.airAcceleration, maximumChange = acceleration * zagna;
+        this.body.velocity.x += Math.max(-maximumChange, Math.min(maximumChange, targetX - this.body.velocity.x));
+        this.body.velocity.z += Math.max(-maximumChange, Math.min(maximumChange, targetZ - this.body.velocity.z));
+        if (this.jumpBufferRemaining > 0 && this.coyoteRemaining > 0) {
             this.body.velocity.y = this.jumpSpeed;
             this.grounded = false;
+            this.coyoteRemaining = 0;
+            this.jumpBufferRemaining = 0;
         }
+        if (this.body.velocity.y < -this.maxFallSpeed) this.body.velocity.y = -this.maxFallSpeed;
         this.jumpQueued = false;
         if (this.grounded && this.groundNormal.y < Math.cos(this.slopeLimit)) {
             var zagnb = this.groundNormal.x, zagnc = this.groundNormal.z;
@@ -87,6 +105,11 @@ class CharacterController {
         this.grounded = false;
     }
     postStep(zagna) {
+        if (!this.grounded && this.world && this.body.velocity.y <= 0 && this.groundSnapDistance > 0) {
+            var foot = new Vector3(this.body.position.x, this.body.position.y - this.height * .5 - this.radius + this.skinWidth, this.body.position.z);
+            var groundHits = this.world.raycast(new Ray(foot, new Vector3(0, -1, 0)), this.groundSnapDistance + this.skinWidth, this.body);
+            if (groundHits.length && groundHits[0].normal.y >= Math.cos(this.slopeLimit)) { var snap = Math.max(0, groundHits[0].distance - this.skinWidth); this.body.position.y -= snap; this.body.previousPosition.y -= snap; this.body.velocity.y = Math.max(0, this.body.velocity.y); this.grounded = true; this.groundNormal.copy(groundHits[0].normal); }
+        }
         if (this.body.velocity.y === 0 && this.body.position.y <= this.height * .5 + this.radius + this.stepHeight) this.grounded = true;
         if (this.stepUpEnabled && this.grounded && (this.desired.x !== 0 || this.desired.z !== 0)) {
             var zagnb = Math.sqrt(this.desired.x * this.desired.x + this.desired.z * this.desired.z) * this.speed * zagna;
@@ -127,7 +150,9 @@ class CharacterController {
             grounded: this.grounded,
             groundNormal: this.groundNormal.toArray(),
             desired: this.desired.toArray(),
-            jumpQueued: this.jumpQueued
+            jumpQueued: this.jumpQueued,
+            coyoteRemaining: this.coyoteRemaining,
+            jumpBufferRemaining: this.jumpBufferRemaining
         };
     }
     restoreState(zagna) {
@@ -136,6 +161,8 @@ class CharacterController {
         this.groundNormal.fromArray(zagna.groundNormal);
         this.desired.fromArray(zagna.desired);
         this.jumpQueued = zagna.jumpQueued === true;
+        this.coyoteRemaining = Number(zagna.coyoteRemaining) || 0;
+        this.jumpBufferRemaining = Number(zagna.jumpBufferRemaining) || 0;
         return this;
     }
     destroy() {

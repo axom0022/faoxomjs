@@ -20,6 +20,10 @@ import { PortableShaderIR } from "../src/renderers/PortableShaderIR.js";
 import { PersistentPipelineCache } from "../src/renderers/PersistentPipelineCache.js";
 import { LODStreamingController } from "../src/renderers/LODStreamingController.js";
 import { HTMLTextureContent } from "../src/renderers/HTMLTextureContent.js";
+import { FrameProfiler } from "../src/renderers/FrameProfiler.js";
+import { CharacterController } from "../src/extras/CharacterController.js";
+import { CCDSolver } from "../src/extras/CCDSolver.js";
+import { Vector3 } from "../src/math/index.js";
 import { Float16BufferAttribute, floatToHalf, halfToFloat } from "../src/core/BufferAttribute.js";
 import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
@@ -101,6 +105,9 @@ const frames = new FrameUpdateController({ frameAutoUpdate: false }); let frameU
 frames.updateFrame(1000); frames.updateFrame(1016); assert.equal(frameUpdates, 2); assert.ok(Math.abs(frames.delta - .016) < .00001);
 const timeline = new SynchronizedFrameTimeline(); timeline.calibrate(10, 8); timeline.beginFrame(1, 10); timeline.addEvent("main", 8, 9, { source: "gpu" }); timeline.endFrame(12);
 assert.equal(timeline.snapshot().frames[0].events[0].start, 10); assert.equal(timeline.toTrace().traceEvents.length, 1);
+const automaticTimeline = new SynchronizedFrameTimeline(), automaticProfiler = new FrameProfiler(null, { overlay: false, timeline: automaticTimeline });
+automaticProfiler._finishFrame({ frame: 2, tsUs: 20000, passes: [ { name: "main", gpuStart: 100, gpuEnd: 102, gpuMs: 2, cpuStart: 20, cpuMs: 3, slot: 0 } ], fps: 60, source: null });
+assert.equal(automaticTimeline.snapshot().frames[0].events[0].source, "gpu"); assert.equal(automaticTimeline.snapshot().frames[0].events[0].start, 20);
 const coordinatedOrigin = new LargeWorldOrigin({ threshold: 10, granularity: 10 }); let physicsShift = null;
 const physicsAdapter = new PhysicsOriginAdapter({ shiftOrigin(value) { physicsShift = value; } });
 const coordinator = new LargeWorldCoordinator(coordinatedOrigin).register("physics", physicsAdapter); coordinatedOrigin.update({ x: 22, y: 0, z: 0 });
@@ -108,10 +115,10 @@ assert.deepEqual(physicsShift, { x: 20, y: 0, z: 0 }); assert.equal(coordinator.
 const indirect = new IndirectLightingContext({ diffuse: [ .2, .3, .4 ], specular: function() { return [ .5, .6, .7 ]; } });
 assert.deepEqual(indirect.evaluateDiffuse(), [ .2, .3, .4 ]); assert.deepEqual(indirect.evaluateSpecular(), [ .5, .6, .7 ]);
 const bake = await new ProbeGridBaker({ raysPerProbe: 6 }).bake([ [ 0, 0, 0 ] ], async function() { return [ 1, .5, .25 ]; });
-assert.deepEqual(bake.probes[0].irradiance, [ 1, .5, .25 ]);
+assert.deepEqual(bake.probes[0].irradiance, [ 1, .5, .25 ]); assert.equal(bake.version, 2); assert.equal(bake.probes[0].sphericalHarmonics.length, 27); assert.equal(bake.probes[0].visibility.rays, 6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /lightType\[i\]==4/);
-assert.match(webGPUSource, /f \* energyCompensation/);
+assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
 
 const shaderIR = new PortableShaderIR(); shaderIR.addFunction("shared", { parameters: [ { name: "a", type: "f32" }, { name: "b", type: "f32" } ], returnType: "f32", instructions: [ { id: "x", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "y", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "z", op: "mul", type: "f32", args: [ "y", 2 ] } ], return: "z" }); shaderIR.optimize("shared");
@@ -125,6 +132,11 @@ assert.equal((await streaming.update("tile", 10, 1)).payload, "nearLoaded"); ass
 const htmlTexture = new HTMLTextureContent({ width: 64, height: 32 }); const htmlResult = await htmlTexture.update("<strong>safe</strong><script>bad()</script>");
 assert.match(htmlResult.source, /<strong>safe<\/strong>/); assert.doesNotMatch(htmlResult.source, /bad\(\)/);
 
+const character = new CharacterController({ acceleration: 10, airAcceleration: 2, coyoteTime: .2, jumpBufferTime: .2 }); character.grounded = true; character.move(new Vector3(1, 0, 0)); character.preStep(.1);
+assert.ok(Math.abs(character.body.velocity.x - 1) < 1e-6); character.grounded = true; character.jump(); character.preStep(.01); assert.equal(character.body.velocity.y, character.jumpSpeed); assert.equal(character.body.ccd, true);
+const advancedCcd = CCDSolver.conservativeAdvance(function(time) { return { distance: Math.max(0, 1 - time * 2), normal: new Vector3(-1, 0, 0) }; }, 2);
+assert.equal(advancedCcd.hit, true); assert.ok(advancedCcd.toi <= .5);
+
 const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compilation, timeline: timeline, deprecations: deprecations, frameBudgetMs: 8, profiler: { frameSnapshot() { return { totalGpuMs: 12, totalCpuMs: 4 }; } } });
 const diagnosticReport = diagnostics.inspect();
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "frameBudget"; }));
@@ -133,4 +145,4 @@ assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosti
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
-console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-4", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-5", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));

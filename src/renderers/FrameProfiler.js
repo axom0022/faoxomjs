@@ -19,6 +19,7 @@ class FrameProfiler {
         this.gpuTimestamps = zasrb.gpuTimestamps !== false;
         this.timestampPeriod = zasrb.timestampPeriod !== undefined ? zasrb.timestampPeriod : null;
         this.ledger = zasrb.ledger || null;
+        this.timeline = zasrb.timeline || null;
         this.history = [];
         this.stats = {
             frames: 0,
@@ -179,7 +180,7 @@ class FrameProfiler {
         }
         var zasre = this._readTimestamps();
         if (zasre) this.frame.gpuReadback = zasre; else {
-            this._finishFrame();
+            this._finishFrame(this.frame);
         }
         this._inFrame = false;
         return this;
@@ -192,25 +193,25 @@ class FrameProfiler {
         var zasrd = this;
         this._pending = true;
         var zasre = zasrb.mapAsync(1).then(function() {
-            var zasre = new BigInt64Array(zasrb.getMappedRange(), 0, zasrc / 8);
+            var zasre = new BigUint64Array(zasrb.getMappedRange(), 0, zasrc / 8);
             var zasrf = zasrd._period();
             for (var zasrg = 0; zasrg < zasra.passes.length; zasrg++) {
                 var zasrh = zasra.passes[zasrg];
                 if (zasrh.slot === undefined || zasrh.slot === null) continue;
                 var zasri = Number(zasre[zasrh.slot * 2]);
                 var zasrj = Number(zasre[zasrh.slot * 2 + 1]);
-                if (zasrj >= zasri) zasrh.gpuMs = (zasrj - zasri) * zasrf / 1e6;
+                if (zasrj >= zasri) { zasrh.gpuStart = zasri * zasrf / 1e6; zasrh.gpuEnd = zasrj * zasrf / 1e6; zasrh.gpuMs = zasrh.gpuEnd - zasrh.gpuStart; }
             }
             zasrb.unmap();
         }).catch(function() {}).then(function() {
             zasrd._pending = false;
-            zasrd._finishFrame();
+            zasrd._finishFrame(zasra);
         });
         this.lastReadback = zasre;
         return zasre;
     }
-    _finishFrame() {
-        var zasra = this.frame;
+    _finishFrame(zasra) {
+        zasra = zasra || this.frame;
         if (!zasra) return;
         zasra.totalGpuMs = 0;
         zasra.totalCpuMs = 0;
@@ -226,6 +227,13 @@ class FrameProfiler {
         this.stats.avgGpuMs = this.stats.avgGpuMs + (zasra.totalGpuMs - this.stats.avgGpuMs) / zasrc;
         this.stats.avgFps = zasra.fps || this.stats.avgFps;
         this.history.push(zasra);
+        if (this.timeline && typeof this.timeline.ingestFrame === "function") {
+            var firstGpu = null, timelineEvents = [];
+            for (var timelineIndex = 0; timelineIndex < zasra.passes.length; timelineIndex++) if (zasra.passes[timelineIndex].gpuStart !== undefined) { firstGpu = zasra.passes[timelineIndex].gpuStart; break; }
+            if (firstGpu !== null) this.timeline.calibrate(zasra.tsUs / 1e3, firstGpu);
+            for (var eventIndex = 0; eventIndex < zasra.passes.length; eventIndex++) { var pass = zasra.passes[eventIndex]; if (pass.gpuStart !== undefined) timelineEvents.push({ name: pass.name, start: pass.gpuStart, end: pass.gpuEnd, source: "gpu", category: "renderPass", data: { slot: pass.slot } }); else timelineEvents.push({ name: pass.name, start: pass.cpuStart, end: pass.cpuStart + (pass.cpuMs || 0), source: "cpu", category: "renderPass" }); }
+            this.timeline.ingestFrame(zasra.frame, zasra.tsUs / 1e3, this._now(), timelineEvents);
+        }
         if (this.history.length > this.historyLength) this.history.splice(0, this.history.length - this.historyLength);
         if (this.overlay) this._drawOverlay();
     }

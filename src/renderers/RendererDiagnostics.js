@@ -6,6 +6,7 @@ class RendererDiagnostics {
         this.compilation = options.compilation || null;
         this.timeline = options.timeline || null;
         this.deprecations = options.deprecations || null;
+        if (this.profiler && this.timeline) this.profiler.timeline = this.timeline;
         this.frameBudgetMs = Math.max(.1, Number(options.frameBudgetMs || 16.6667));
         this.maximumWarnings = Math.max(1, Math.floor(options.maximumWarnings || 128));
         this.warnings = [];

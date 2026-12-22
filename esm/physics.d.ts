@@ -127,6 +127,30 @@ export class TriMeshCollider {
 
 export class CCDSolver {
   static sweepSphere(sphere: { center: Vector3; radius: number }, velocity: Vector3, collider: any, dt: number): { hit: boolean; toi: number; point?: Vector3 };
+  static sweepCapsule(capsule: { center: Vector3; radius: number; height: number }, velocity: Vector3, collider: any, dt: number): { hit: boolean; toi: number; point?: Vector3 };
+  static conservativeAdvance(distanceAt: (time: number) => { distance: number; point?: Vector3; normal?: Vector3 }, speed: number, options?: { maximumIterations?: number; tolerance?: number }): { hit: boolean; toi: number; point?: Vector3; normal?: Vector3; iterations: number };
+}
+
+export class CharacterController {
+  constructor(options?: any);
+  body: RigidBody;
+  grounded: boolean;
+  acceleration: number;
+  airAcceleration: number;
+  coyoteTime: number;
+  jumpBufferTime: number;
+  groundSnapDistance: number;
+  skinWidth: number;
+  maxFallSpeed: number;
+  move(direction: Vector3, immediate?: boolean): this;
+  jump(): this;
+  preStep(dt: number): void;
+  postStep(dt: number): void;
+  getPosition(target?: Vector3): Vector3;
+  reset(position: Vector3): this;
+  snapshotState(): any;
+  restoreState(state: any): this;
+  destroy(): void;
 }
 
 export function sweptAABB(bodyA: RigidBody, bodyB: RigidBody, margin?: number): { toi: number; normal: Vector3; relativeMotion: Vector3 } | null;

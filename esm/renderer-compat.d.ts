@@ -44,6 +44,7 @@ export class WebGPURenderer {
   init(): Promise<this>;
   setSize(width: number, height: number, updateStyle?: boolean): this;
   frameAutoUpdate: boolean;
+  highPrecisionWorld: boolean;
   updateFrame(timestamp?: number, context?: unknown): unknown;
   getVertexFormat(attribute: unknown): string;
   getVertexBufferLayout(attribute: any, shaderLocation?: number, stepMode?: "vertex" | "instance"): unknown;
