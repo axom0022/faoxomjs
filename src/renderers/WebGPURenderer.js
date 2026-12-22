@@ -1,14 +1,14 @@
-import { ACESFilmicToneMapping, AdditiveBlending, DoubleSide, ReinhardToneMapping } from "../core/index.js";
+import { ACESFilmicToneMapping, AdditiveBlending, DoubleSide, ReinhardToneMapping } from "faoxomjs";
 
-import { DirectionalLight, Light } from "../lights/index.js";
+import { DirectionalLight, Light } from "faoxomjs";
 
-import { BasicMaterial, LineBasicMaterial, LineMaterial, PointsMaterial, parallaxOcclusionEnabled, parallaxOcclusionWGSL } from "../materials/index.js";
+import { BasicMaterial, LineBasicMaterial, LineMaterial, PointsMaterial, parallaxOcclusionEnabled, parallaxOcclusionWGSL } from "faoxomjs";
 
-import { Color, Matrix4, Vector3, faoxomvalue } from "../math/index.js";
+import { Color, Matrix4, Vector3, faoxomvalue } from "faoxomjs";
 
-import { InstancedMesh, Line, LineLoop, LineSegments, Mesh, Points } from "../objects/index.js";
+import { InstancedMesh, Line, LineLoop, LineSegments, Mesh, Points } from "faoxomjs";
 
-import { CubeTexture } from "../textures/index.js";
+import { CubeTexture } from "faoxomjs";
 
 import { GPUDrivenPipeline } from "./GPUDrivenPipeline.js";
 
@@ -199,6 +199,21 @@ class WebGPURenderer {
             });
         }
         return zaumb;
+    }
+    getVertexFormat(zauma) {
+        if (!zauma || !zauma.array) throw new Error("getVertexFormat requires a buffer attribute");
+        var zaumb = zauma.itemSize || 1;
+        if (zauma.isFloat16BufferAttribute) {
+            if (zaumb !== 2 && zaumb !== 4) throw new Error("WebGPU float16 vertex attributes require itemSize 2 or 4");
+            return "float16x" + zaumb;
+        }
+        var zaumc = zauma.array;
+        var zaumd = zaumc instanceof Uint8Array || zaumc instanceof Uint8ClampedArray ? zauma.normalized ? "unorm8" : "uint8" : zaumc instanceof Int8Array ? zauma.normalized ? "snorm8" : "sint8" : zaumc instanceof Uint16Array ? zauma.normalized ? "unorm16" : "uint16" : zaumc instanceof Int16Array ? zauma.normalized ? "snorm16" : "sint16" : zaumc instanceof Uint32Array ? "uint32" : zaumc instanceof Int32Array ? "sint32" : "float32";
+        return zaumb === 1 ? zaumd : zaumd + "x" + zaumb;
+    }
+    getVertexBufferLayout(zauma, zaumb, zaumc) {
+        zaumb = zaumb === undefined ? 0 : zaumb; zaumc = zaumc || "vertex";
+        return { arrayStride: zauma.array.BYTES_PER_ELEMENT * zauma.itemSize, stepMode: zaumc, attributes: [ { shaderLocation: zaumb, offset: 0, format: this.getVertexFormat(zauma) } ] };
     }
     setMegaMaterials(zauma) {
         zauma = zauma || [];

@@ -1456,3 +1456,7 @@ export * from "./WebGPUCompilationManager.js";
 export * from "./ResourceLedger.js";
 export * from "./PhysicalLightingModel.js";
 export * from "./RendererDiagnostics.js";
+export * from "./GaussianSplatRenderer.js";
+export * from "./GutterFillGenerator.js";
+
+export * from "./SeamStitchGenerator.js";

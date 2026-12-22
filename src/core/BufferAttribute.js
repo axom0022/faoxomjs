@@ -85,4 +85,53 @@ class BufferAttribute {
     }
 }
 
-export { BufferAttribute };
+function floatToHalf(value) {
+    if (Number.isNaN(value)) return 32256;
+    if (value === Infinity) return 31744;
+    if (value === -Infinity) return 64512;
+    var floatView = new Float32Array(1), intView = new Uint32Array(floatView.buffer);
+    floatView[0] = value;
+    var bits = intView[0], sign = bits >>> 16 & 32768, exponent = (bits >>> 23 & 255) - 127 + 15, mantissa = bits & 8388607;
+    if (exponent <= 0) {
+        if (exponent < -10) return sign;
+        mantissa = (mantissa | 8388608) >>> 1 - exponent;
+        return sign | mantissa + 4096 >>> 13;
+    }
+    if (exponent >= 31) return sign | 31744;
+    return sign | exponent << 10 | mantissa + 4096 >>> 13;
+}
+
+function halfToFloat(value) {
+    var sign = value & 32768 ? -1 : 1, exponent = value >>> 10 & 31, mantissa = value & 1023;
+    if (exponent === 0) return sign * Math.pow(2, -14) * (mantissa / 1024);
+    if (exponent === 31) return mantissa ? NaN : sign * Infinity;
+    return sign * Math.pow(2, exponent - 15) * (1 + mantissa / 1024);
+}
+
+class Float16BufferAttribute extends BufferAttribute {
+    constructor(array, itemSize, normalized) {
+        var NativeFloat16Array = typeof globalThis.Float16Array === "function" ? globalThis.Float16Array : null;
+        var values = typeof array === "number" ? new Array(array).fill(0) : Array.from(array || []), storage;
+        if (NativeFloat16Array) storage = new NativeFloat16Array(values); else {
+            storage = new Uint16Array(values.length);
+            for (var index = 0; index < values.length; index++) storage[index] = floatToHalf(values[index]);
+        }
+        super(storage, itemSize, normalized);
+        this.isFloat16BufferAttribute = true;
+        this.usesNativeFloat16Array = !!NativeFloat16Array;
+    }
+    _read(index) { return this.usesNativeFloat16Array ? this.array[index] : halfToFloat(this.array[index]); }
+    _write(index, value) { this.array[index] = this.usesNativeFloat16Array ? value : floatToHalf(value); this.needsUpdate = true; this.version++; return this; }
+    getX(index) { return this._read(index * this.itemSize); }
+    getY(index) { return this._read(index * this.itemSize + 1); }
+    getZ(index) { return this._read(index * this.itemSize + 2); }
+    getW(index) { return this._read(index * this.itemSize + 3); }
+    setX(index, value) { return this._write(index * this.itemSize, value); }
+    setY(index, value) { return this._write(index * this.itemSize + 1, value); }
+    setZ(index, value) { return this._write(index * this.itemSize + 2, value); }
+    setW(index, value) { return this._write(index * this.itemSize + 3, value); }
+    set(values, offset) { offset = offset || 0; for (var index = 0; index < values.length; index++) this._write(offset + index, values[index]); return this; }
+    clone() { var values = new Array(this.array.length); for (var index = 0; index < values.length; index++) values[index] = this._read(index); return new Float16BufferAttribute(values, this.itemSize, this.normalized).setUsage(this.usage); }
+}
+
+export { BufferAttribute, Float16BufferAttribute, floatToHalf, halfToFloat };

@@ -6,6 +6,11 @@ import { WebGPUCompilationManager } from "../src/renderers/WebGPUCompilationMana
 import { ResourceLedger } from "../src/renderers/ResourceLedger.js";
 import { PhysicalLightingModel } from "../src/renderers/PhysicalLightingModel.js";
 import { RendererDiagnostics } from "../src/renderers/RendererDiagnostics.js";
+import { GutterFillGenerator } from "../src/renderers/GutterFillGenerator.js";
+import { SeamStitchGenerator } from "../src/renderers/SeamStitchGenerator.js";
+import { Float16BufferAttribute, floatToHalf, halfToFloat } from "../src/core/BufferAttribute.js";
+import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
+import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
 
 const object = { position: { x: 125000, y: 20, z: -34000 }, updates: 0, updateMatrixWorld() { this.updates++; } };
 const world = new LargeWorldOrigin({ threshold: 100000, granularity: 1000 }).register(object);
@@ -57,6 +62,28 @@ assert.match(webGLSource, /specAO=specularOcclusion/);
 assert.match(webGPUSource, /aoColor = multiBounceAO/);
 assert.match(webGPUSource, /specularAO = specularOcclusion/);
 
+const half = new Float16BufferAttribute([ 1, .5, -2, 65504 ], 2);
+assert.ok(Math.abs(half.getY(0) - .5) < .001);
+half.setX(1, 3.25);
+assert.ok(Math.abs(half.getX(1) - 3.25) < .001);
+assert.ok(Math.abs(halfToFloat(floatToHalf(.333)) - .333) < .001);
+assert.equal(WebGPURenderer.prototype.getVertexFormat.call({}, half), "float16x2");
+assert.equal(WebGLRenderer.prototype.getAttributeType.call({ gl: { HALF_FLOAT: 5131 } }, half), 5131);
+const gutter = new GutterFillGenerator({ radius: 1 }).generate(new Uint8Array([ 255, 0, 0, 255, 0, 0, 0, 0 ]), 2, 1, { channels: 4 });
+assert.deepEqual(Array.from(gutter.data.slice(4)), [ 255, 0, 0, 255 ]);
+const seamGeometry = { attributes: { position: { array: new Float32Array([ 0, 0, 0, 0, 0, 0 ]), itemSize: 3 }, uv: { array: new Float32Array([ 0, 0, 1, 0 ]), itemSize: 2 } } };
+const seamGenerator = new SeamStitchGenerator();
+const seams = seamGenerator.generate(seamGeometry);
+assert.equal(seams.pairs.length, 1);
+const seamValues = { array: new Float32Array([ 1, 3 ]), itemSize: 1 };
+seamGenerator.stitchAttribute(seamValues, seams);
+assert.deepEqual(Array.from(seamValues.array), [ 2, 2 ]);
+assert.match(webGLSource, /HALF_FLOAT/);
+assert.match(webGPUSource, /float16x/);
+const gaussianSource = await readFile(new URL("../src/renderers/GaussianSplatRenderer.js", import.meta.url), "utf8");
+assert.match(gaussianSource, /setMipSplatOptions/);
+assert.match(gaussianSource, /camera\.mipSplat/);
+
 const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compilation, frameBudgetMs: 8, profiler: { frameSnapshot() { return { totalGpuMs: 12, totalCpuMs: 4 }; } } });
 const diagnosticReport = diagnostics.inspect();
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "frameBudget"; }));
@@ -64,4 +91,4 @@ assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
-console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-2", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-3", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));

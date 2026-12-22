@@ -1,20 +1,20 @@
-import { OrthographicCamera, PerspectiveCamera } from "../camera/index.js";
+import { OrthographicCamera, PerspectiveCamera } from "faoxomjs";
 
-import { ACESFilmicToneMapping, AdditiveBlending, BackSide, DoubleSide, FrontSide, MultiplyBlending, NormalBlending, ReinhardToneMapping, SRGBColorSpace, SubtractiveBlending, faoxomprepareshadersource, faoxomstate } from "../core/index.js";
+import { ACESFilmicToneMapping, AdditiveBlending, BackSide, DoubleSide, FrontSide, MultiplyBlending, NormalBlending, ReinhardToneMapping, SRGBColorSpace, SubtractiveBlending, faoxomprepareshadersource, faoxomstate } from "faoxomjs";
 
-import { faoxomfrustumvisible } from "../helpers/index.js";
+import { faoxomfrustumvisible } from "faoxomjs";
 
-import { Light } from "../lights/index.js";
+import { Light } from "faoxomjs";
 
-import { LTCLookup } from "../lights/LTCLookup.js";
+import { LTCLookup } from "faoxomjs";
 
-import { BlenderFidelityProfile } from "../loaders/index.js";
+import { BlenderFidelityProfile } from "faoxomjs";
 
-import { BasicMaterial, LineBasicMaterial, LineMaterial, Material, PointsMaterial, ShaderMaterial } from "../materials/index.js";
+import { BasicMaterial, LineBasicMaterial, LineMaterial, Material, PointsMaterial, ShaderMaterial } from "faoxomjs";
 
-import { Color, Matrix3, Matrix4, Vector2, Vector3, Vector4, faoxomclamp, faoxomvalue } from "../math/index.js";
+import { Color, Matrix3, Matrix4, Vector2, Vector3, Vector4, faoxomclamp, faoxomvalue } from "faoxomjs";
 
-import { InstancedMesh, LOD, Line, LineLoop, LineSegments, Mesh, Points, Sprite } from "../objects/index.js";
+import { InstancedMesh, LOD, Line, LineLoop, LineSegments, Mesh, Points, Sprite } from "faoxomjs";
 
 import { OcclusionCuller } from "./OcclusionCuller.js";
 
@@ -1516,6 +1516,10 @@ class WebGLRenderer {
         return this.renderQueue;
     }
     getAttributeType(zauga) {
+        if (zauga && zauga.isFloat16BufferAttribute) {
+            if (this.gl.HALF_FLOAT === undefined) throw new Error("Float16BufferAttribute requires half-float vertex support");
+            return this.gl.HALF_FLOAT;
+        }
         var zaugb = zauga.array;
         if (zaugb instanceof Uint8Array || zaugb instanceof Uint8ClampedArray) return this.gl.UNSIGNED_BYTE;
         if (zaugb instanceof Int8Array) return this.gl.BYTE;

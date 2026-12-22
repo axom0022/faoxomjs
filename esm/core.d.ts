@@ -19,6 +19,14 @@ export class BufferAttribute<TArray extends ArrayLike<number> = ArrayLike<number
   setXYZ(index: number, x: number, y: number, z: number): this;
 }
 
+export class Float16BufferAttribute extends BufferAttribute<ArrayLike<number>> {
+  readonly isFloat16BufferAttribute: true;
+  readonly usesNativeFloat16Array: boolean;
+  constructor(array: ArrayLike<number> | number, itemSize: number, normalized?: boolean);
+}
+export function floatToHalf(value: number): number;
+export function halfToFloat(value: number): number;
+
 export class Float32BufferAtt extends BufferAttribute<Float32Array> {
   constructor(array: ArrayLike<number> | Float32Array, itemSize: number, normalized?: boolean);
 }
