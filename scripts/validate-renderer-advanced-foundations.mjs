@@ -16,6 +16,10 @@ import { IndirectLightingContext } from "../src/renderers/IndirectLightingContex
 import { ProbeGridBaker } from "../src/renderers/ProbeGridBaker.js";
 import { PhysicsOriginAdapter } from "../src/renderers/PhysicsOriginAdapter.js";
 import { installLegacyMigrations } from "../src/renderers/LegacyMigrationCatalog.js";
+import { PortableShaderIR } from "../src/renderers/PortableShaderIR.js";
+import { PersistentPipelineCache } from "../src/renderers/PersistentPipelineCache.js";
+import { LODStreamingController } from "../src/renderers/LODStreamingController.js";
+import { HTMLTextureContent } from "../src/renderers/HTMLTextureContent.js";
 import { Float16BufferAttribute, floatToHalf, halfToFloat } from "../src/core/BufferAttribute.js";
 import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
@@ -109,6 +113,17 @@ assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(P
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /lightType\[i\]==4/);
 assert.match(webGPUSource, /f \* energyCompensation/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
+
+const shaderIR = new PortableShaderIR(); shaderIR.addFunction("shared", { parameters: [ { name: "a", type: "f32" }, { name: "b", type: "f32" } ], returnType: "f32", instructions: [ { id: "x", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "y", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "z", op: "mul", type: "f32", args: [ "y", 2 ] } ], return: "z" }); shaderIR.optimize("shared");
+assert.equal(shaderIR.report().stats.commonSubexpressions, 1); assert.doesNotMatch(shaderIR.emit("shared"), /let y/);
+const stored = new Map, storage = { getItem(key) { return stored.get(key) || null; }, setItem(key, value) { stored.set(key, value); } };
+const persistent = new PersistentPipelineCache({ storage: storage, adapterKey: "validation" }).set("physical", { shader: "hash" }); compilation.persistentCache = persistent;
+assert.equal(compilation.descriptor("physical").descriptor.shader, "hash"); assert.equal(compilation.report().persistent.entries, 1);
+const streamGraph = new LODRegionGraph().addNode("near", { minimumPixels: 0, payload: "near" }).setRegion("tile", "near");
+const streaming = new LODStreamingController(streamGraph, { loader: async function(selection) { return selection.payload + "Loaded"; } });
+assert.equal((await streaming.update("tile", 10, 1)).payload, "nearLoaded"); assert.equal(streaming.report().resident, 1);
+const htmlTexture = new HTMLTextureContent({ width: 64, height: 32 }); const htmlResult = await htmlTexture.update("<strong>safe</strong><script>bad()</script>");
+assert.match(htmlResult.source, /<strong>safe<\/strong>/); assert.doesNotMatch(htmlResult.source, /bad\(\)/);
 
 const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compilation, timeline: timeline, deprecations: deprecations, frameBudgetMs: 8, profiler: { frameSnapshot() { return { totalGpuMs: 12, totalCpuMs: 4 }; } } });
 const diagnosticReport = diagnostics.inspect();

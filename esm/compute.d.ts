@@ -1468,3 +1468,6 @@ export * from "./IndirectLightingContext.js";
 export * from "./ProbeGridBaker.js";
 export * from "./PhysicsOriginAdapter.js";
 export * from "./LegacyMigrationCatalog.js";
+export * from "./PersistentPipelineCache.js";
+export * from "./LODStreamingController.js";
+export * from "./HTMLTextureContent.js";

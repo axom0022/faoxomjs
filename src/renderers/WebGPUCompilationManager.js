@@ -7,6 +7,7 @@ class WebGPUCompilationManager {
         this.identity = new WeakMap;
         this.nextIdentity = 1;
         this.maximumEntries = Math.max(1, Math.floor(options.maximumEntries || 256));
+        this.persistentCache = options.persistentCache || null;
         this.maximumEvents = Math.max(1, Math.floor(options.maximumEvents || 256));
         this.events = [];
         this.listeners = new Set;
@@ -30,6 +31,8 @@ class WebGPUCompilationManager {
         this.pending.set(key, task);
         return task;
     }
+    rememberDescriptor(key, descriptor) { if (this.persistentCache && typeof this.persistentCache.set === "function") this.persistentCache.set(String(key), descriptor); return this; }
+    descriptor(key) { return this.persistentCache && typeof this.persistentCache.get === "function" ? this.persistentCache.get(String(key)) : undefined; }
     compileRenderer(renderer, scene, camera) {
         if (!renderer || typeof renderer.compileAsync !== "function") return Promise.reject(new TypeError("Renderer does not support compileAsync"));
         var key = "render:" + this.objectId(renderer) + ":" + this.objectId(scene) + ":" + this.objectId(camera);
@@ -43,7 +46,7 @@ class WebGPUCompilationManager {
     compileMany(entries) { return Promise.all(entries.map(function(entry) { return this.compile(entry.key, entry.factory); }, this)); }
     trim() { while (this.cache.size > this.maximumEntries) { this.cache.delete(this.cache.keys().next().value); this.stats.evicted++; } return this; }
     invalidate(key) { if (key === undefined) { this.cache.clear(); this.failures.clear(); } else { this.cache.delete(String(key)); this.failures.delete(String(key)); } return this; }
-    report() { return { cached: this.cache.size, pending: this.pending.size, failures: this.failures.size, maximumEntries: this.maximumEntries, stats: Object.assign({}, this.stats), events: this.events.slice() }; }
+    report() { return { cached: this.cache.size, pending: this.pending.size, failures: this.failures.size, maximumEntries: this.maximumEntries, persistent: this.persistentCache && typeof this.persistentCache.report === "function" ? this.persistentCache.report() : null, stats: Object.assign({}, this.stats), events: this.events.slice() }; }
 }
 
 export { WebGPUCompilationManager };

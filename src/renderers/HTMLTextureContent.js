@@ -1,0 +1,11 @@
+class HTMLTextureContent {
+    constructor(options) { options = options || {}; this.width = Math.max(1, Math.floor(options.width || 512)); this.height = Math.max(1, Math.floor(options.height || 512)); this.pixelRatio = Math.max(.25, Number(options.pixelRatio || 1)); this.background = options.background || "transparent"; this.version = 0; this.source = ""; this.canvas = options.canvas || null; }
+    setSize(width, height, pixelRatio) { this.width = Math.max(1, Math.floor(width)); this.height = Math.max(1, Math.floor(height)); if (pixelRatio !== undefined) this.pixelRatio = Math.max(.25, Number(pixelRatio)); return this; }
+    serialize(html, css) { var content = String(html).replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi, "").replace(/javascript:/gi, ""); var body = "<div xmlns=\"http://www.w3.org/1999/xhtml\" style=\"width:100%;height:100%;background:" + this.background + ";" + String(css || "") + "\">" + content + "</div>"; return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + this.width + "\" height=\"" + this.height + "\"><foreignObject width=\"100%\" height=\"100%\">" + body + "</foreignObject></svg>"; }
+    async update(html, css) {
+        this.source = this.serialize(html, css); if (typeof document === "undefined" || typeof Image === "undefined") { this.version++; return { source: this.source, width: this.width, height: this.height, canvas: null, version: this.version }; }
+        var canvas = this.canvas || document.createElement("canvas"), ratio = this.pixelRatio; canvas.width = Math.ceil(this.width * ratio); canvas.height = Math.ceil(this.height * ratio); var context = canvas.getContext("2d"); context.setTransform(ratio, 0, 0, ratio, 0, 0); var image = new Image, source = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(this.source); await new Promise(function(resolve, reject) { image.onload = resolve; image.onerror = reject; image.src = source; }); context.clearRect(0, 0, this.width, this.height); context.drawImage(image, 0, 0, this.width, this.height); this.canvas = canvas; this.version++; return { source: this.source, width: this.width, height: this.height, canvas: canvas, version: this.version };
+    }
+}
+
+export { HTMLTextureContent };
