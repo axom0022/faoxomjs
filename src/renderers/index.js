@@ -287,3 +287,5 @@ export * from "./VirtualGeometryPathTracingAdapter.js";
 export * from "./LargeWorldOrigin.js";
 export * from "./LODRegionGraph.js";
 export * from "./WebGPUCompilationManager.js";
+export * from "./PhysicalLightingModel.js";
+export * from "./RendererDiagnostics.js";

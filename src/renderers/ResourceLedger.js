@@ -83,6 +83,8 @@ class ResourceLedger {
         zatsa = zatsa || {};
         this.label = zatsa.label || "ledger";
         this.enabled = zatsa.enabled !== false;
+        this.captureCreators = zatsa.captureCreators === true;
+        this.budgets = Object.assign({}, zatsa.budgets || {});
         this._resources = typeof Map !== "undefined" ? new Map : null;
         this._live = {
             buffer: 0,
@@ -169,6 +171,8 @@ class ResourceLedger {
             type: zatsa,
             bytes: zatsd,
             label: zatsc.label || "",
+            creator: zatsc.creator || zatsc.label || "unlabeled",
+            stack: this.captureCreators ? (new Error).stack || "" : "",
             at: this.stats.created
         });
         if (this._live[zatsa] === undefined) {
@@ -226,49 +230,56 @@ class ResourceLedger {
                 var zatsd = zatsa.createBuffer(zatsc);
                 return zatsb.track("buffer", zatsd, {
                     bytes: zatsc && zatsc.size || 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createTexture: function(zatsc) {
                 var zatsd = zatsa.createTexture(zatsc);
                 return zatsb.track("texture", zatsd, {
                     bytes: ResourceLedger.textureByteSize(zatsc),
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createShaderModule: function(zatsc) {
                 var zatsd = zatsa.createShaderModule(zatsc);
                 return zatsb.track("shaderModule", zatsd, {
                     bytes: zatsc && zatsc.code ? zatsc.code.length : 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createRenderPipeline: function(zatsc) {
                 var zatsd = zatsa.createRenderPipeline(zatsc);
                 return zatsb.track("renderPipeline", zatsd, {
                     bytes: 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createComputePipeline: function(zatsc) {
                 var zatsd = zatsa.createComputePipeline(zatsc);
                 return zatsb.track("computePipeline", zatsd, {
                     bytes: 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createBindGroup: function(zatsc) {
                 var zatsd = zatsa.createBindGroup(zatsc);
                 return zatsb.track("bindGroup", zatsd, {
                     bytes: 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             },
             createSampler: function(zatsc) {
                 var zatsd = zatsa.createSampler(zatsc);
                 return zatsb.track("sampler", zatsd, {
                     bytes: 0,
-                    label: zatsc && zatsc.label
+                    label: zatsc && zatsc.label,
+                    creator: zatsc && zatsc.creator
                 });
             }
         };
@@ -289,6 +300,26 @@ class ResourceLedger {
         zatsa.ledger = this;
         return this;
     }
+    setBudget(type, bytes) { if (bytes === null || bytes === undefined) delete this.budgets[type]; else this.budgets[type] = Math.max(0, Number(bytes) || 0); return this; }
+    creatorReport() {
+        var groups = {};
+        if (this._resources) this._resources.forEach(function(resource) {
+            var key = resource.creator || "unlabeled";
+            if (!groups[key]) groups[key] = { creator: key, count: 0, bytes: 0, types: {} };
+            groups[key].count++; groups[key].bytes += resource.bytes;
+            groups[key].types[resource.type] = (groups[key].types[resource.type] || 0) + resource.bytes;
+        });
+        return Object.keys(groups).map(function(key) { return groups[key]; }).sort(function(a, b) { return b.bytes - a.bytes || b.count - a.count; });
+    }
+    budgetWarnings() {
+        var warnings = [], total = 0;
+        for (var type in this._liveBytes) total += this._liveBytes[type];
+        for (var budgetType in this.budgets) {
+            var used = budgetType === "total" ? total : this._liveBytes[budgetType] || 0, budget = this.budgets[budgetType];
+            if (budget > 0 && used > budget) warnings.push({ type: budgetType, used: used, budget: budget, over: used - budget, ratio: used / budget });
+        }
+        return warnings.sort(function(a, b) { return b.ratio - a.ratio; });
+    }
     snapshot() {
         var zatsa = {}, zatsb = {}, zatsc = 0;
         for (var zatsd in this._live) {
@@ -300,9 +331,12 @@ class ResourceLedger {
             live: zatsa,
             bytes: zatsb,
             totalBytes: zatsc,
-            created: this._created,
-            destroyed: this._destroyed,
+            created: Object.assign({}, this._created),
+            destroyed: Object.assign({}, this._destroyed),
             tracked: this._resources ? this._resources.size : 0,
+            creators: this.creatorReport(),
+            warnings: this.budgetWarnings(),
+            budgets: Object.assign({}, this.budgets),
             stats: {
                 created: this.stats.created,
                 destroyed: this.stats.destroyed,
@@ -317,7 +351,9 @@ class ResourceLedger {
                 zatsa.push({
                     type: zatsb.type,
                     bytes: zatsb.bytes,
-                    label: zatsb.label
+                    label: zatsb.label,
+                    creator: zatsb.creator,
+                    stack: zatsb.stack
                 });
             });
         }

@@ -1453,3 +1453,6 @@ export class NonlinearNeuralMaterialCodec {
 export * from "./LargeWorldOrigin.js";
 export * from "./LODRegionGraph.js";
 export * from "./WebGPUCompilationManager.js";
+export * from "./ResourceLedger.js";
+export * from "./PhysicalLightingModel.js";
+export * from "./RendererDiagnostics.js";
