@@ -4,6 +4,32 @@ import { RenderLayers } from "./RenderLayers.js";
 
 import { faoxomidnext } from "./faoxomidnext.js";
 
+function objectRotationChanged(rotation) {
+    var object = rotation && rotation._object3D;
+    if (!object) return;
+    if (!object._syncingRotation) {
+        object._syncingRotation = true;
+        object.quaternion.setFromEuler(object.rotation);
+        object._syncingRotation = false;
+    }
+    object._rotationSnapshotX = object.rotation.x;
+    object._rotationSnapshotY = object.rotation.y;
+    object._rotationSnapshotZ = object.rotation.z;
+    object._rotationSnapshotOrder = object.rotation.order;
+    object.matrixWorldNeedsUpdate = true;
+}
+
+function objectQuaternionChanged(quaternion) {
+    var object = quaternion && quaternion._object3D;
+    if (!object) return;
+    if (!object._syncingRotation) {
+        object._syncingRotation = true;
+        object.rotation.setFromQuaternion(object.quaternion, object.rotation.order);
+        object._syncingRotation = false;
+    }
+    object.matrixWorldNeedsUpdate = true;
+}
+
 class Object3D {
     constructor() {
         this.id = faoxomidnext();
@@ -12,6 +38,7 @@ class Object3D {
         this.type = "Object3D";
         this.parent = null;
         this.children = [];
+        this._hierarchyVersion = 0;
         this.position = new Vector3;
         this.rotation = new Euler(0, 0, 0, "XYZ");
         this.quaternion = new Quaternion;
@@ -43,27 +70,10 @@ class Object3D {
         this._transformSnapshotSX = 1;
         this._transformSnapshotSY = 1;
         this._transformSnapshotSZ = 1;
-        var zadba = this;
-        this.rotation.onChange = function() {
-            if (!zadba._syncingRotation) {
-                zadba._syncingRotation = true;
-                zadba.quaternion.setFromEuler(zadba.rotation);
-                zadba._syncingRotation = false;
-            }
-            zadba._rotationSnapshotX = zadba.rotation.x;
-            zadba._rotationSnapshotY = zadba.rotation.y;
-            zadba._rotationSnapshotZ = zadba.rotation.z;
-            zadba._rotationSnapshotOrder = zadba.rotation.order;
-            zadba.matrixWorldNeedsUpdate = true;
-        };
-        this.quaternion.onChange = function() {
-            if (!zadba._syncingRotation) {
-                zadba._syncingRotation = true;
-                zadba.rotation.setFromQuaternion(zadba.quaternion, zadba.rotation.order);
-                zadba._syncingRotation = false;
-            }
-            zadba.matrixWorldNeedsUpdate = true;
-        };
+        this.rotation._object3D = this;
+        this.quaternion._object3D = this;
+        this.rotation.onChange = objectRotationChanged;
+        this.quaternion.onChange = objectQuaternionChanged;
     }
     setRotation(zadba, zadbb, zadbc, zadbd) {
         this.rotation.set(zadba, zadbb, zadbc, zadbd);
@@ -81,14 +91,23 @@ class Object3D {
         this.matrixWorldNeedsUpdate = true;
         return this;
     }
+    markHierarchyChanged() {
+        var root = this;
+        while (root.parent) root = root.parent;
+        root._hierarchyVersion++;
+        return this;
+    }
     add() {
+        var changed = false;
         for (var zadba = 0; zadba < arguments.length; zadba++) {
             var zadbb = arguments[zadba];
             if (!zadbb || zadbb === this) continue;
             if (zadbb.parent) zadbb.parent.remove(zadbb);
             zadbb.parent = this;
             this.children.push(zadbb);
+            changed = true;
         }
+        if (changed) this.markHierarchyChanged();
         return this;
     }
     addMany(zadba) {
@@ -97,14 +116,17 @@ class Object3D {
         return this;
     }
     remove() {
+        var changed = false;
         for (var zadba = 0; zadba < arguments.length; zadba++) {
             var zadbb = arguments[zadba];
             var zadbc = this.children.indexOf(zadbb);
             if (zadbc !== -1) {
                 zadbb.parent = null;
                 this.children.splice(zadbc, 1);
+                changed = true;
             }
         }
+        if (changed) this.markHierarchyChanged();
         return this;
     }
     removeMany(zadba) {

@@ -72,6 +72,8 @@ FaoxomJS provides a complete, modern 3D graphics and physics runtime
 </script>
 ```
 
+The CDN module is the startup-optimized browser runtime. Advanced systems remain available from the full modular package, while embedded Meshopt, Draco, and Basis payloads are deferred until a decoder is requested.
+
 ### 3. NPM & Bundlers (Vite / Webpack / Next.js / Rollup)
 
 Installs straight from GitHub until the package lands on the npm registry:
@@ -80,6 +82,10 @@ npm install axom0022/faoxomjs
 ```
 
 ```ts
+// Lean browser runtime and optional decoder payloads
+import FaoxomJs, { Scene, WebGLRenderer } from "faoxomjs/browser";
+import { faoxomembeddeddecoderwasm } from "faoxomjs/decoders";
+
 // Granular modular subpath imports (100% tree-shakable)
 import { Vector3, Matrix4 } from "faoxomjs/math";
 import { Scene, PerspectiveCamera, WebGLRenderer, Mesh } from "faoxomjs/core";

@@ -19,35 +19,35 @@ class Euler {
     }
     set x(zaoda) {
         this._x = zaoda;
-        this.onChange();
+        this.onChange(this);
     }
     get y() {
         return this._y;
     }
     set y(zaoda) {
         this._y = zaoda;
-        this.onChange();
+        this.onChange(this);
     }
     get z() {
         return this._z;
     }
     set z(zaoda) {
         this._z = zaoda;
-        this.onChange();
+        this.onChange(this);
     }
     get order() {
         return this._order;
     }
     set order(zaoda) {
         this._order = zaoda || "XYZ";
-        this.onChange();
+        this.onChange(this);
     }
     set(zaoda, zaodb, zaodc, zaodd) {
         this._x = zaoda;
         this._y = zaodb;
         this._z = zaodc;
         if (zaodd) this._order = zaodd;
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     clone() {
@@ -58,7 +58,7 @@ class Euler {
         this._y = zaoda.y;
         this._z = zaoda.z;
         this._order = zaoda.order || "XYZ";
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     setFromRotationMatrix(zaoda, zaodb) {
@@ -121,7 +121,7 @@ class Euler {
             }
         }
         this._order = zaodm;
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     setFromQuaternion(zaoda, zaodb) {

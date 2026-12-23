@@ -1,2 +1,2 @@
-export { default } from "../src/index.js";
-export * from "../src/index.js";
+export { default } from "../src/browser.js";
+export * from "../src/browser.js";

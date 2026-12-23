@@ -17,35 +17,35 @@ class Quaternion {
     }
     set x(zaona) {
         this._x = zaona;
-        this.onChange();
+        this.onChange(this);
     }
     get y() {
         return this._y;
     }
     set y(zaona) {
         this._y = zaona;
-        this.onChange();
+        this.onChange(this);
     }
     get z() {
         return this._z;
     }
     set z(zaona) {
         this._z = zaona;
-        this.onChange();
+        this.onChange(this);
     }
     get w() {
         return this._w;
     }
     set w(zaona) {
         this._w = zaona;
-        this.onChange();
+        this.onChange(this);
     }
     set(zaona, zaonb, zaonc, zaond) {
         this._x = zaona;
         this._y = zaonb;
         this._z = zaonc;
         this._w = zaond;
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     clone() {
@@ -84,7 +84,7 @@ class Quaternion {
         this._x = -this._x;
         this._y = -this._y;
         this._z = -this._z;
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     multiply(zaona) {
@@ -106,7 +106,7 @@ class Quaternion {
         this.y = zaond * zaonj + zaonf * zaonh + zaone * zaong - zaonc * zaoni;
         this.z = zaone * zaonj + zaonf * zaoni + zaonc * zaonh - zaond * zaong;
         this.w = zaonf * zaonj - zaonc * zaong - zaond * zaonh - zaone * zaoni;
-        this.onChange();
+        this.onChange(this);
         return this;
     }
     setFromAxisAngle(zaona, zaonb) {
@@ -191,7 +191,7 @@ class Quaternion {
             this.y = (zaonh + zaonj) / zaonm;
             this.z = .25 * zaonm;
         }
-        this.onChange();
+        this.onChange(this);
         return this;
     }
 }

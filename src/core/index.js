@@ -60,10 +60,6 @@ export * from "./DynamicDrawUsage.js";
 
 export * from "./faoxomarray.js";
 
-export * from "./faoxomembeddeddecodersource.js";
-
-export * from "./faoxomembeddeddecoderwasm.js";
-
 export * from "./faoxombase64bytes.js";
 
 export * from "./faoxommodelstorefallback.js";

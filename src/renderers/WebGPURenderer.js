@@ -94,7 +94,7 @@ class WebGPURenderer {
         this.exposure = faoxomvalue(zauma.exposure, 1);
         this.toneMapping = zauma.toneMapping === "aces" || zauma.toneMapping === ACESFilmicToneMapping || zauma.toneMapping === 2 ? 2 : zauma.toneMapping === "reinhard" || zauma.toneMapping === ReinhardToneMapping || zauma.toneMapping === 1 ? 1 : faoxomvalue(zauma.toneMapping, 0);
         this.gamma = faoxomvalue(zauma.gamma, 2.2);
-        this.compiledWorldRuntime = zauma.compiledWorld === false ? null : new CompiledWorldRuntime(this, { evidence: zauma.visibilityEvidence || new WebGPUHiZEvidenceProvider, pipeline: zauma.gpuDrivenWorld || null, executionPlan: zauma.executionPlan, visibilityOptions: zauma.visibilityOptions });
+        this.compiledWorldRuntime = zauma.compiledWorld === false ? null : new CompiledWorldRuntime(this, { evidence: zauma.visibilityEvidence !== undefined ? zauma.visibilityEvidence : zauma.occlusion === false ? null : new WebGPUHiZEvidenceProvider, pipeline: zauma.gpuDrivenWorld || null, executionPlan: zauma.executionPlan, visibilityOptions: zauma.visibilityOptions });
     }
     async init() {
         if (this.initialized) return this;

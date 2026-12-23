@@ -2,7 +2,7 @@ import { AnimationClip, AnimationTrack } from "../animation/index.js";
 
 import { OrthographicCamera, PerspectiveCamera } from "../camera/index.js";
 
-import { DoubleSide, FrontSide, Node, faoxombase64bytes, faoxombytestotext, faoxomdecodehdr, faoxomembeddeddecodersource, faoxomembeddeddecoderwasm, faoxomfbxarray, faoxomfbxchild, faoxomfbxchildren, faoxomfbxcolor, faoxomfbxname, faoxomfbxnumber, faoxomfbxparsenode, faoxomfbxproperty, faoxomfbxresolvenode, faoxomfbxtext, faoxommodelstore, faoxomreadresponse, faoxomstate } from "../core/index.js";
+import { DoubleSide, FrontSide, Node, faoxombase64bytes, faoxombytestotext, faoxomdecodehdr, faoxomfbxarray, faoxomfbxchild, faoxomfbxchildren, faoxomfbxcolor, faoxomfbxname, faoxomfbxnumber, faoxomfbxparsenode, faoxomfbxproperty, faoxomfbxresolvenode, faoxomfbxtext, faoxommodelstore, faoxomreadresponse, faoxomstate } from "../core/index.js";
 
 import { Geometry, faoxomgeometry } from "../geometries/index.js";
 
@@ -84,12 +84,16 @@ class AssetLoader {
         if (!zalvb.ok) throw new Error("Decoder request failed: " + zalva);
         return zalvb;
     }
+    async embeddedDecoders() {
+        if (!this._embeddedDecoders) this._embeddedDecoders = Promise.all([ import("../core/faoxomembeddeddecodersource.js"), import("../core/faoxomembeddeddecoderwasm.js") ]).then(function(modules) { return { source: modules[0].faoxomembeddeddecodersource, wasm: modules[1].faoxomembeddeddecoderwasm }; });
+        return this._embeddedDecoders;
+    }
     async loadDecoderScript(zalva, zalvb) {
         if (this.decoderCache[zalvb]) return this.decoderCache[zalvb];
         var zalvc = zalvb === "MeshoptDecoder" ? "meshopt" : zalvb === "DracoDecoderModule" ? "draco" : zalvb === "BASIS" ? "basis" : null;
-        var zalvd = "";
-        if (zalvc && faoxomembeddeddecodersource[zalvc]) {
-            var zalve = faoxomembeddeddecodersource[zalvc];
+        var embedded = zalvc ? await this.embeddedDecoders() : null, zalvd = "";
+        if (embedded && embedded.source[zalvc]) {
+            var zalve = embedded.source[zalvc];
             zalvd = typeof atob === "function" ? (new TextDecoder).decode(new Uint8Array(faoxombase64bytes(zalve))) : typeof Buffer !== "undefined" ? Buffer.from(zalve.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8") : "";
         } else {
             var zalvf = await this.fetchDecoderResource(zalva);
@@ -109,7 +113,8 @@ class AssetLoader {
     async loadDracoDecoder() {
         if (this.decoderCache.dracoModule) return this.decoderCache.dracoModule;
         var zalva = await this.loadDecoderScript(this.decoderPaths.draco, "DracoDecoderModule");
-        var zalvb = faoxomembeddeddecoderwasm.draco ? faoxombase64bytes(faoxomembeddeddecoderwasm.draco) : await (await this.fetchDecoderResource(this.decoderPaths.dracoWasm)).arrayBuffer();
+        var embedded = await this.embeddedDecoders();
+        var zalvb = embedded.wasm.draco ? faoxombase64bytes(embedded.wasm.draco) : await (await this.fetchDecoderResource(this.decoderPaths.dracoWasm)).arrayBuffer();
         var zalvc = await zalva({
             wasmBinary: zalvb
         });
@@ -123,7 +128,8 @@ class AssetLoader {
         return zalva;
     }
     async loadBasisWasm() {
-        return faoxomembeddeddecoderwasm.basis ? faoxombase64bytes(faoxomembeddeddecoderwasm.basis) : await (await this.fetchDecoderResource(this.decoderPaths.basisWasm)).arrayBuffer();
+        var embedded = await this.embeddedDecoders();
+        return embedded.wasm.basis ? faoxombase64bytes(embedded.wasm.basis) : await (await this.fetchDecoderResource(this.decoderPaths.basisWasm)).arrayBuffer();
     }
     async loadBasisModule() {
         if (this.decoderCache.basisRuntime) return this.decoderCache.basisRuntime;
