@@ -128,6 +128,7 @@ export class TriMeshCollider {
 export class CCDSolver {
   static sweepSphere(sphere: { center: Vector3; radius: number }, velocity: Vector3, collider: any, dt: number): { hit: boolean; toi: number; point?: Vector3 };
   static sweepCapsule(capsule: { center: Vector3; radius: number; height: number }, velocity: Vector3, collider: any, dt: number): { hit: boolean; toi: number; point?: Vector3 };
+  static sweepCapsuleMesh(capsule: { center: Vector3; radius: number; height: number }, velocity: Vector3, mesh: { vertices: Vector3[]; indices?: ArrayLike<number>; options?: any }, dt: number): { hit: boolean; toi: number; point?: Vector3; normal?: Vector3; iterations: number };
   static conservativeAdvance(distanceAt: (time: number) => { distance: number; point?: Vector3; normal?: Vector3 }, speed: number, options?: { maximumIterations?: number; tolerance?: number }): { hit: boolean; toi: number; point?: Vector3; normal?: Vector3; iterations: number };
 }
 
