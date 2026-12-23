@@ -57,6 +57,16 @@ class TriMeshBVH {
         zajhc.isLeaf = false;
         return zajhc;
     }
+    queryBox(zajha, zajhb, zajhc) {
+        zajhc = zajhc || [];
+        this._queryBoxNode(this.root, zajha, zajhb, zajhc);
+        return zajhc;
+    }
+    _queryBoxNode(zajha, zajhb, zajhc, zajhd) {
+        if (!zajha || zajha.max.x < zajhb.x || zajha.min.x > zajhc.x || zajha.max.y < zajhb.y || zajha.min.y > zajhc.y || zajha.max.z < zajhb.z || zajha.min.z > zajhc.z) return;
+        if (zajha.isLeaf) { for (var zajhe = 0; zajhe < zajha.triangles.length; zajhe++) zajhd.push(zajha.triangles[zajhe]); return; }
+        this._queryBoxNode(zajha.left, zajhb, zajhc, zajhd); this._queryBoxNode(zajha.right, zajhb, zajhc, zajhd);
+    }
     raycast(zajha, zajhb) {
         zajhb = zajhb || [];
         this._raycastNode(this.root, zajha, zajhb);
