@@ -424,13 +424,13 @@ class PhysXom {
             if (((bodyA.collisionMask >>> 0) & (bodyB.collisionGroup >>> 0)) === 0 || ((bodyB.collisionMask >>> 0) & (bodyA.collisionGroup >>> 0)) === 0) continue;
             this.stats.narrowphaseTests++;
             var contact = faoxomcollisioncontact(bodyA, bodyB); if (!contact) continue;
-            this._stepContacts.set(this.contactKey(bodyA, bodyB), { bodyA: bodyA, bodyB: bodyB, normal: contact.normal.clone(), point: contact.point.clone(), penetration: contact.penetration, sensor: bodyA.isSensor || bodyB.isSensor, time: this.time });
+            if (iteration === 0) this._stepContacts.set(this.contactKey(bodyA, bodyB), { bodyA: bodyA, bodyB: bodyB, normal: contact.normal.clone(), point: contact.point.clone(), penetration: contact.penetration, sensor: bodyA.isSensor || bodyB.isSensor, time: this.time });
             if (!(bodyA.isSensor || bodyB.isSensor)) {
                 var points = contact.points && contact.points.length ? contact.points : null;
                 if (points) for (var pointIndex = 0; pointIndex < points.length; pointIndex++) this.manifolds.update(bodyA, bodyB, points[pointIndex]);
                 var state = this.manifolds.update(bodyA, bodyB, contact).point;
                 this.resolveContactPoint(bodyA, bodyB, contact, state, iteration, 1);
-                bodyA.syncObject(); bodyB.syncObject();
+                if (finalIteration) { bodyA.syncObject(); bodyB.syncObject(); }
             }
             if (finalIteration) {
                 if (bodyA.onCollision) bodyA.onCollision(bodyB, contact.normal, contact.penetration);

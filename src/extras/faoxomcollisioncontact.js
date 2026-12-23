@@ -68,7 +68,11 @@ function faoxomcollisioncontact(zajub, zajuc) {
         var zajui = faoxommeshcontact(zajuc, zajub, false);
         if (zajui) return zajui;
     }
-    if ((zajub.shape.type === "box" || zajub.shape.type === "obb") && (zajuc.shape.type === "box" || zajuc.shape.type === "obb")) return faoxomobbcontact(zajub, zajuc);
+    if ((zajub.shape.type === "box" || zajub.shape.type === "obb") && (zajuc.shape.type === "box" || zajuc.shape.type === "obb")) {
+        var rotationA = zajub.rotation, rotationB = zajuc.rotation;
+        if (Math.abs(rotationA.x) < 1e-12 && Math.abs(rotationA.y) < 1e-12 && Math.abs(rotationA.z) < 1e-12 && Math.abs(rotationB.x) < 1e-12 && Math.abs(rotationB.y) < 1e-12 && Math.abs(rotationB.z) < 1e-12) return faoxomaabbcontact(zajub, zajuc);
+        return faoxomobbcontact(zajub, zajuc);
+    }
     var zajuj = zajub.shape.type === "convex" || zajub.shape.type === "compound";
     var zajuk = zajuc.shape.type === "convex" || zajuc.shape.type === "compound";
     if (zajuj || zajuk) {
