@@ -15,7 +15,7 @@ import { LargeWorldCoordinator } from "../src/renderers/LargeWorldCoordinator.js
 import { IndirectLightingContext } from "../src/renderers/IndirectLightingContext.js";
 import { ProbeGridBaker } from "../src/renderers/ProbeGridBaker.js";
 import { PhysicsOriginAdapter } from "../src/renderers/PhysicsOriginAdapter.js";
-import { installLegacyMigrations } from "../src/renderers/LegacyMigrationCatalog.js";
+import { installLegacyMigrations, instrumentLegacyEntryPoints } from "../src/renderers/LegacyMigrationCatalog.js";
 import { PortableShaderIR } from "../src/renderers/PortableShaderIR.js";
 import { PersistentPipelineCache } from "../src/renderers/PersistentPipelineCache.js";
 import { LODStreamingController } from "../src/renderers/LODStreamingController.js";
@@ -105,7 +105,7 @@ assert.match(gaussianSource, /camera\.mipSplat/);
 
 const deprecations = installLegacyMigrations(new DeprecationRegistry({ version: "10" }));
 let deprecatedWarnings = 0; deprecations.onWarning(function() { deprecatedWarnings++; }); deprecations.use("iblIrradiance");
-assert.equal(deprecatedWarnings, 1); function repeatDeprecated() { deprecations.use("LightProbe"); } repeatDeprecated(); repeatDeprecated(); assert.equal(deprecations.report().events.filter(function(event) { return event.name === "LightProbe"; }).length, 1);
+assert.equal(deprecatedWarnings, 1); function repeatDeprecated() { deprecations.use("LightProbe"); } repeatDeprecated(); repeatDeprecated(); assert.equal(deprecations.report().events.filter(function(event) { return event.name === "LightProbe"; }).length, 1); const legacyTarget = { ScreenSpaceReflectionsPass: class ScreenSpaceReflectionsPass {} }, legacyInstrumentation = instrumentLegacyEntryPoints(legacyTarget, deprecations); assert.equal(legacyTarget.LegacySSRPass, legacyTarget.ScreenSpaceReflectionsPass); assert.ok(legacyInstrumentation.installed.includes("LegacySSRPass")); assert.equal(deprecations.report().entries.find(function(entry) { return entry.name === "LegacySSRPass"; }).count, 1); legacyInstrumentation.uninstall(); assert.equal("LegacySSRPass" in legacyTarget, false);
 const frames = new FrameUpdateController({ frameAutoUpdate: false }); let frameUpdates = 0; frames.add(function() { frameUpdates++; });
 frames.updateFrame(1000); frames.updateFrame(1016); assert.equal(frameUpdates, 2); assert.ok(Math.abs(frames.delta - .016) < .00001);
 const timeline = new SynchronizedFrameTimeline(); timeline.calibrate(10, 8); timeline.beginFrame(1, 10); timeline.addEvent("main", 8, 9, { source: "gpu" }); timeline.endFrame(12);
@@ -153,7 +153,7 @@ const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compi
 const diagnosticReport = diagnostics.inspect();
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "frameBudget"; }));
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "memoryBudget"; }));
-assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosticReport.deprecations.events.length, 2); assert.equal(diagnostics.capture("validation").trace.traceEvents.length, 1);
+assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosticReport.deprecations.events.length, 3); assert.equal(diagnostics.capture("validation").trace.traceEvents.length, 1);
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
