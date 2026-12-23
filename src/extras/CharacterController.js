@@ -25,6 +25,10 @@ class CharacterController {
         this.groundSnapDistance = faoxomvalue(zagna.groundSnapDistance, .2);
         this.skinWidth = faoxomvalue(zagna.skinWidth, .03);
         this.maxFallSpeed = faoxomvalue(zagna.maxFallSpeed, 55);
+        this.standingHeight = this.height;
+        this.crouchHeight = Math.max(this.radius * 2, faoxomvalue(zagna.crouchHeight, this.height * .55));
+        this.crouched = false;
+        this.groundBody = null;
         this.coyoteRemaining = 0;
         this.jumpBufferRemaining = 0;
         this.grounded = false;
@@ -54,7 +58,7 @@ class CharacterController {
         this.body.onCollision = function(zagna, zagnb, zagne) {
             var zagnf = zagnb.y;
             if (zagnf <= -.35) zagnc.groundNormal.set(-zagnb.x, -zagnb.y, -zagnb.z); else if (zagnf >= .35) zagnc.groundNormal.copy(zagnb);
-            if (Math.abs(zagnf) >= .35 && zagnc.body.velocity.y <= .5) zagnc.grounded = true;
+            if (Math.abs(zagnf) >= .35 && zagnc.body.velocity.y <= .5) { zagnc.grounded = true; zagnc.groundBody = zagna || null; }
             if (zagnd) zagnd(zagna, zagnb, zagne);
         };
         if (this.world) {
@@ -75,10 +79,10 @@ class CharacterController {
     }
     preStep(zagna) {
         this.body.angularVelocity.set(0, 0, 0);
-        if (this.grounded) this.coyoteRemaining = this.coyoteTime; else this.coyoteRemaining = Math.max(0, this.coyoteRemaining - zagna);
+        if (this.grounded) this.coyoteRemaining = this.coyoteTime; else { this.coyoteRemaining = Math.max(0, this.coyoteRemaining - zagna); if (this.coyoteRemaining === 0) this.groundBody = null; }
         this.jumpBufferRemaining = Math.max(0, this.jumpBufferRemaining - zagna);
         if (this.desired.lengthSq() > 1e-8 || this.jumpBufferRemaining > 0) this.body.wake();
-        var targetX = this.desired.x * this.speed, targetZ = this.desired.z * this.speed, acceleration = this.grounded ? this.acceleration : this.airAcceleration, maximumChange = acceleration * zagna;
+        var platformVelocity = this.grounded && this.groundBody && this.groundBody.velocity ? this.groundBody.velocity : new Vector3, targetX = this.desired.x * this.speed + platformVelocity.x, targetZ = this.desired.z * this.speed + platformVelocity.z, acceleration = this.grounded ? this.acceleration : this.airAcceleration, maximumChange = acceleration * zagna;
         this.body.velocity.x += Math.max(-maximumChange, Math.min(maximumChange, targetX - this.body.velocity.x));
         this.body.velocity.z += Math.max(-maximumChange, Math.min(maximumChange, targetZ - this.body.velocity.z));
         if (this.jumpBufferRemaining > 0 && this.coyoteRemaining > 0) {
@@ -136,6 +140,11 @@ class CharacterController {
         }
         if (this.object) this.object.position.copy(this.body.position);
     }
+    setCrouched(zagna) {
+        zagna = zagna === true; if (zagna === this.crouched) return true; var targetHeight = zagna ? this.crouchHeight : this.standingHeight, difference = targetHeight - this.height;
+        if (!zagna && this.world && difference > 0) { var clearance = this.world.raycast(new Ray(this.body.position, new Vector3(0, 1, 0)), difference + this.skinWidth, this.body); if (clearance.length) return false; }
+        this.height = targetHeight; this.body.shape.height = targetHeight; this.body.shape.size.y = targetHeight + this.radius * 2; this.body.position.y += difference * .5; this.body.previousPosition.y += difference * .5; this.crouched = zagna; return true;
+    }
     getPosition(zagna) {
         return (zagna || new Vector3).copy(this.body.position);
     }
@@ -152,7 +161,8 @@ class CharacterController {
             desired: this.desired.toArray(),
             jumpQueued: this.jumpQueued,
             coyoteRemaining: this.coyoteRemaining,
-            jumpBufferRemaining: this.jumpBufferRemaining
+            jumpBufferRemaining: this.jumpBufferRemaining,
+            crouched: this.crouched
         };
     }
     restoreState(zagna) {
@@ -163,6 +173,7 @@ class CharacterController {
         this.jumpQueued = zagna.jumpQueued === true;
         this.coyoteRemaining = Number(zagna.coyoteRemaining) || 0;
         this.jumpBufferRemaining = Number(zagna.jumpBufferRemaining) || 0;
+        if (zagna.crouched !== undefined) this.setCrouched(zagna.crouched === true);
         return this;
     }
     destroy() {

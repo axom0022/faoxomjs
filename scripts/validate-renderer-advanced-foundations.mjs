@@ -137,7 +137,7 @@ const htmlTexture = new HTMLTextureContent({ width: 64, height: 32 }); const htm
 assert.match(htmlResult.source, /<strong>safe<\/strong>/); assert.doesNotMatch(htmlResult.source, /bad\(\)/);
 
 const character = new CharacterController({ acceleration: 10, airAcceleration: 2, coyoteTime: .2, jumpBufferTime: .2 }); character.grounded = true; character.move(new Vector3(1, 0, 0)); character.preStep(.1);
-assert.ok(Math.abs(character.body.velocity.x - 1) < 1e-6); character.grounded = true; character.jump(); character.preStep(.01); assert.equal(character.body.velocity.y, character.jumpSpeed); assert.equal(character.body.ccd, true);
+assert.ok(Math.abs(character.body.velocity.x - 1) < 1e-6); character.grounded = true; character.groundBody = { velocity: new Vector3(2, 0, 0) }; character.preStep(.1); assert.ok(character.body.velocity.x > 1); assert.equal(character.setCrouched(true), true); assert.equal(character.crouched, true); assert.equal(character.setCrouched(false), true); character.grounded = true; character.jump(); character.preStep(.01); assert.equal(character.body.velocity.y, character.jumpSpeed); assert.equal(character.body.ccd, true);
 const advancedCcd = CCDSolver.conservativeAdvance(function(time) { return { distance: Math.max(0, 1 - time * 2), normal: new Vector3(-1, 0, 0) }; }, 2);
 assert.equal(advancedCcd.hit, true); assert.ok(advancedCcd.toi <= .5);
 

@@ -142,7 +142,12 @@ export class CharacterController {
   groundSnapDistance: number;
   skinWidth: number;
   maxFallSpeed: number;
+  standingHeight: number;
+  crouchHeight: number;
+  crouched: boolean;
+  groundBody: RigidBody | null;
   move(direction: Vector3, immediate?: boolean): this;
+  setCrouched(crouched: boolean): boolean;
   jump(): this;
   preStep(dt: number): void;
   postStep(dt: number): void;
