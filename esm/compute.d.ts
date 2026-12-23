@@ -1475,4 +1475,6 @@ export * from "./LODStreamingController.js";
 export * from "./HTMLTextureContent.js";
 export * from "./FixedStepScheduler.js";
 export * from "./ProbeVolume.js";
+export * from "./DynamicProbeEcosystem.js";
+export * from "./InfiniteWorldRadianceStreaming.js";
 export * from "./HighPrecisionInstances.js";
