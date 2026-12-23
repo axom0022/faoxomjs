@@ -21,6 +21,8 @@ import { PersistentPipelineCache } from "../src/renderers/PersistentPipelineCach
 import { LODStreamingController } from "../src/renderers/LODStreamingController.js";
 import { HTMLTextureContent } from "../src/renderers/HTMLTextureContent.js";
 import { FrameProfiler } from "../src/renderers/FrameProfiler.js";
+import { FixedStepScheduler } from "../src/renderers/FixedStepScheduler.js";
+import { ProbeVolume } from "../src/renderers/ProbeVolume.js";
 import { CharacterController } from "../src/extras/CharacterController.js";
 import { CCDSolver } from "../src/extras/CCDSolver.js";
 import { Vector3 } from "../src/math/index.js";
@@ -116,6 +118,8 @@ const indirect = new IndirectLightingContext({ diffuse: [ .2, .3, .4 ], specular
 assert.deepEqual(indirect.evaluateDiffuse(), [ .2, .3, .4 ]); assert.deepEqual(indirect.evaluateSpecular(), [ .5, .6, .7 ]);
 const bake = await new ProbeGridBaker({ raysPerProbe: 6 }).bake([ [ 0, 0, 0 ] ], async function() { return [ 1, .5, .25 ]; });
 assert.deepEqual(bake.probes[0].irradiance, [ 1, .5, .25 ]); assert.equal(bake.version, 2); assert.equal(bake.probes[0].sphericalHarmonics.length, 27); assert.equal(bake.probes[0].visibility.rays, 6);
+const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probeVolume.pack().data.length, 32); assert.ok(probeVolume.sample([ 0, 0, 0 ], [ 0, 1, 0 ]).every(Number.isFinite)); assert.match(ProbeVolume.wgsl(), /probeVolumeData/);
+const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /lightType\[i\]==4/);
 assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/);
@@ -145,4 +149,4 @@ assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosti
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
-console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-5", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-6", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));

@@ -302,3 +302,5 @@ export * from "./LegacyMigrationCatalog.js";
 export * from "./PersistentPipelineCache.js";
 export * from "./LODStreamingController.js";
 export * from "./HTMLTextureContent.js";
+export * from "./FixedStepScheduler.js";
+export * from "./ProbeVolume.js";
