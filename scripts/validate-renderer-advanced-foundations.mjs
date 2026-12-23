@@ -125,7 +125,7 @@ const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probe
 const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /modelPositionHigh/); assert.match(webGLSource, /cameraPositionLow/); assert.match(webGLSource, /lightType\[i\]==4/);
-assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/); assert.match(webGPUSource, /probeIndex \* 36u/); assert.match(webGPUSource, /dataOffset \+ 31u/);
+assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/); assert.match(webGPUSource, /probeIndex \* 36u/); assert.match(webGPUSource, /dataOffset \+ 31u/); assert.match(webGPUSource, /lodCoverage/); assert.match(webGLSource, /lodDither/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
 
 const shaderIR = new PortableShaderIR(); shaderIR.addFunction("shared", { parameters: [ { name: "a", type: "f32" }, { name: "b", type: "f32" } ], returnType: "f32", instructions: [ { id: "x", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "y", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "z", op: "mul", type: "f32", args: [ "y", 2 ] } ], return: "z" }); shaderIR.optimize("shared");
@@ -133,9 +133,9 @@ assert.equal(shaderIR.report().stats.commonSubexpressions, 1); assert.doesNotMat
 const stored = new Map, storage = { getItem(key) { return stored.get(key) || null; }, setItem(key, value) { stored.set(key, value); } };
 const persistent = new PersistentPipelineCache({ storage: storage, adapterKey: "validation" }).set("physical", { shader: "hash" }); compilation.persistentCache = persistent;
 assert.equal(compilation.descriptor("physical").descriptor.shader, "hash"); assert.equal(compilation.report().persistent.entries, 1);
-const streamGraph = new LODRegionGraph().addNode("near", { minimumPixels: 0, payload: "near" }).setRegion("tile", "near");
-const streaming = new LODStreamingController(streamGraph, { loader: async function(selection) { return selection.payload + "Loaded"; } });
-assert.equal((await streaming.update("tile", 10, 1)).payload, "nearLoaded"); assert.equal(streaming.report().resident, 1);
+const streamGraph = new LODRegionGraph({ transitionFrames: 4 }).addNode("near", { minimumPixels: 0, payload: "near" }).addNode("far", { minimumPixels: 100, payload: "far" }).connect("near", "far").setRegion("tile", "near");
+const streaming = new LODStreamingController(streamGraph, { loader: async function(selection) { return { name: selection.payload + "Loaded", material: {} }; } });
+assert.equal((await streaming.update("tile", 10, 1)).payload.name, "nearLoaded"); const streamedTransition = await streaming.update("tile", 200, 2); assert.equal(streamedTransition.payload.name, "farLoaded"); assert.equal(streamedTransition.previousPayload.name, "nearLoaded"); assert.equal(streamedTransition.payload.material.lodTransition, .25); assert.equal(streamedTransition.previousPayload.material.lodTransitionDirection, -1); assert.equal(streaming.report().resident, 2);
 const htmlTexture = new HTMLTextureContent({ width: 64, height: 32 }); const htmlResult = await htmlTexture.update("<strong>safe</strong><script>bad()</script>");
 assert.match(htmlResult.source, /<strong>safe<\/strong>/); assert.doesNotMatch(htmlResult.source, /bad\(\)/);
 
