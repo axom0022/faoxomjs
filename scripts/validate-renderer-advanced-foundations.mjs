@@ -121,7 +121,7 @@ assert.deepEqual(bake.probes[0].irradiance, [ 1, .5, .25 ]); assert.equal(bake.v
 const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probeVolume.pack().data.length, 32); assert.ok(probeVolume.sample([ 0, 0, 0 ], [ 0, 1, 0 ]).every(Number.isFinite)); assert.match(ProbeVolume.wgsl(), /probeVolumeData/);
 const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
-assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /lightType\[i\]==4/);
+assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /modelPositionHigh/); assert.match(webGLSource, /cameraPositionLow/); assert.match(webGLSource, /lightType\[i\]==4/);
 assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
 

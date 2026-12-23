@@ -24,6 +24,7 @@ export class WebGLRenderer {
   });
   setSize(width: number, height: number, updateStyle?: boolean): this;
   frameAutoUpdate: boolean;
+  highPrecisionWorld: boolean;
   updateFrame(timestamp?: number, context?: unknown): unknown;
   render(scene: unknown, camera: unknown): unknown;
   setRenderTarget(target: WebGLRenderTarget | null): this;
