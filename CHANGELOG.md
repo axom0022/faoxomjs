@@ -1,5 +1,85 @@
 # Changelog
 
+## v11.0.0
+
+FaoxomJS v11 is a coordinated engine and renderer release focused on compiled world execution, conservative visibility, exact adaptive simulation, deterministic parallel physics, lower frame latency, and a much smaller browser startup artifact.
+
+### Runtime execution
+
+- Added compiled world execution plans with reuse for large worlds and small scene fast paths.
+- Added hierarchy revision tracking and constant time reuse checks for unchanged scenes.
+- Added parallel worker task graphs with deterministic commit ordering.
+- Added production worker pools with transferable data, shared buffers, and inline fallback.
+- Reduced compiled runtime overhead by caching flattened scene structures and reusable preparation results.
+- Preserved explicit invalidation for geometry, material, hierarchy, visibility, and LOD changes.
+
+### Visibility and rendering
+
+- Added conservative WebGL query and WebGPU Hi-Z evidence providers.
+- Added multi-frame occlusion confirmation and evidence expiration.
+- Added camera and object version invalidation to prevent stale visibility.
+- Preserved LOD transitions and conservative rendering during uncertain evidence.
+- Kept occlusion candidate counts unlimited.
+- Integrated compiled world execution into WebGLRenderer and WebGPURenderer by default.
+- Removed duplicate WebGL visibility work when the renderer already owns conservative occlusion.
+- Reduced the measured 1,000 box compiled frame median from 1.60 ms to 0.50 ms in the headless WebGL2 certification workload.
+- Reduced measured P95 frame time from 2.70 ms to 1.00 ms in the same workload.
+
+### Simulation and synchronization
+
+- Added exact adaptive subsystem orchestration for physics, NPCs, animation, audio, navigation, civilization simulation, and destruction.
+- Added full, reduced, statistical, event-driven, and dormant execution levels.
+- Added exact transition replay so higher fidelity resumes with complete prior simulation output.
+- Added region synchronization with authority, sequencing, acknowledgements, correction, reconnect, and snapshot transfer.
+- Added incremental rollback checkpoints and optimized full-state restoration.
+
+### Physics
+
+- Added active island scheduling foundations with deterministic ordering.
+- Added sleeping validation and rejected unsafe sleep transitions.
+- Added persistent manifold, CCD, rotational CCD, large-world origin, profiling, rollback, and determinism certification.
+- Replaced per-step worker message fanout with persistent shared-memory worker loops and atomic epoch signaling.
+- Improved certified threaded WASM median performance beyond the required 10 percent advantage.
+- Reduced rigid stack P95 latency while preserving the certified final positions and physical error bounds.
+- Added axis-aligned box collision and primitive vertex cache fast paths.
+
+### Browser delivery
+
+- Added the `faoxomjs/browser` startup-optimized entry point.
+- Added the `faoxomjs/decoders` entry point.
+- Deferred embedded Meshopt, Draco, and Basis payloads until decoder use.
+- Reduced the browser module from 3,855,972 bytes to 745,806 bytes.
+- Reduced the gzip artifact from 1,246,108 bytes to 211,247 bytes.
+- Added reproducible browser artifact builds with esbuild.
+- Added release gates for raw size, gzip size, required renderer exports, and decoder payload leakage.
+
+### Object and transform performance
+
+- Replaced per-object rotation synchronization closures with shared owner-aware callbacks.
+- Reduced retained heap for the 20,000 object benchmark.
+- Improved paired object creation, transform median, and transform P95 measurements.
+- Preserved direct Euler and quaternion synchronization behavior.
+
+### Advanced systems
+
+- Added neural radiance baking, infinite radiance streaming, dynamic probes, material baking, and reality compilation.
+- Added neural geometry, planetary precision, hybrid reconstruction, adaptive world simulation, and content systems.
+- Added high precision rendering, shader LOD crossfades, persistent probe volumes, GPU diagnostics, and physical occlusion foundations.
+
+### Validation
+
+- Added maintained V10 compatibility assets and six executable validation tests.
+- Added browser physics certification with real Chromium, cross-origin isolation, SharedArrayBuffer, and threaded WASM.
+- Passed engine type checking, package dry runs, physics correctness, physics fuzzing, rotational CCD, renderer foundations, and 100,000 object execution certification.
+- Passed renderer source mirror verification for 184 files, declaration checking, and package dry runs.
+
+### Compatibility and migration
+
+- The full modular package remains available from the primary package entry.
+- The CDN module now targets the lean browser runtime.
+- Embedded decoder constants moved from the root export to `faoxomjs/decoders`.
+- Renderer peer dependency support advances to FaoxomJS 11.
+
 ## v9.0.0
 
 FaoxomJS v9 is the stable release focused on GPU-driven rendering, deterministic runtime systems, large-world foundations, XR, collaboration, audio, and controlled intelligence integration.
