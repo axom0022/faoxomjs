@@ -25,6 +25,9 @@ import { FixedStepScheduler } from "../src/renderers/FixedStepScheduler.js";
 import { ProbeVolume } from "../src/renderers/ProbeVolume.js";
 import { CharacterController } from "../src/extras/CharacterController.js";
 import { CCDSolver } from "../src/extras/CCDSolver.js";
+import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
+import { RigidBody } from "../src/extras/RigidBody.js";
+import { CollisionShape } from "../src/extras/CollisionShape.js";
 import { Vector3 } from "../src/math/index.js";
 import { Float16BufferAttribute, floatToHalf, halfToFloat } from "../src/core/BufferAttribute.js";
 import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
@@ -140,6 +143,7 @@ const character = new CharacterController({ acceleration: 10, airAcceleration: 2
 assert.ok(Math.abs(character.body.velocity.x - 1) < 1e-6); character.grounded = true; character.groundBody = { velocity: new Vector3(2, 0, 0) }; character.preStep(.1); assert.ok(character.body.velocity.x > 1); assert.equal(character.setCrouched(true), true); assert.equal(character.crouched, true); assert.equal(character.setCrouched(false), true); character.grounded = true; character.jump(); character.preStep(.01); assert.equal(character.body.velocity.y, character.jumpSpeed); assert.equal(character.body.ccd, true);
 const advancedCcd = CCDSolver.conservativeAdvance(function(time) { return { distance: Math.max(0, 1 - time * 2), normal: new Vector3(-1, 0, 0) }; }, 2);
 assert.equal(advancedCcd.hit, true); assert.ok(advancedCcd.toi <= .5);
+const meshCcdWorld = new PhysicsWorld({ gravity: new Vector3, iterations: 2 }); meshCcdWorld.addBody(new RigidBody({ mass: 0, shape: new CollisionShape("mesh", { vertices: [ new Vector3(-10, 0, -10), new Vector3(10, 0, -10), new Vector3(0, 0, 10) ] }) })); const meshCcdBody = meshCcdWorld.addBody(new RigidBody({ mass: 1, shape: new CollisionShape("capsule", { radius: .5, height: 1 }), position: new Vector3(0, 2, 0), velocity: new Vector3(0, -200, 0), ccd: true, ccdMotionThreshold: .01 })); meshCcdWorld.step(1 / 60); assert.ok(meshCcdBody.position.y >= .99); assert.equal(meshCcdBody.velocity.y, 0);
 
 const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compilation, timeline: timeline, deprecations: deprecations, frameBudgetMs: 8, profiler: { frameSnapshot() { return { totalGpuMs: 12, totalCpuMs: 4 }; } } });
 const diagnosticReport = diagnostics.inspect();

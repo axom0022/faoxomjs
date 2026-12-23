@@ -1,4 +1,4 @@
-import { faoxominverseinertia, faoxomshapeextents } from "../core/index.js";
+import { faoxominverseinertia, faoxomshapeextents, faoxomworldpoint } from "../core/index.js";
 
 import { Box3, Ray, Vector3, faoxomclamp, faoxomvalue } from "../math/index.js";
 
@@ -6,6 +6,7 @@ import { faoxomcollisioncontact } from "./faoxomcollisioncontact.js";
 import { ContactManifoldCache } from "./ContactManifold.js";
 import { sweptAABB, sweptPlane, sweptRotationalAABB } from "./ContinuousCollision.js";
 import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
+import { CCDSolver } from "./CCDSolver.js";
 
 // PhysXom is the canonical full FaoxomJS physics engine. PhysicsWorld remains a compatibility alias.
 class PhysXom {
@@ -271,7 +272,12 @@ class PhysXom {
                 var zaikf = this.bodies[zaike];
                 if (zaikf === zaikb || zaikf.isSensor) continue;
                 if (((zaikb.collisionMask >>> 0) & (zaikf.collisionGroup >>> 0)) === 0 || ((zaikf.collisionMask >>> 0) & (zaikb.collisionGroup >>> 0)) === 0) continue;
-                var zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
+                var zaikg;
+                if (zaikb.shape.type === "capsule" && zaikf.shape.type === "mesh" && zaikf.shape.vertices && zaikf.shape.vertices.length >= 3) {
+                    var meshVertices = new Array(zaikf.shape.vertices.length); for (var meshVertex = 0; meshVertex < meshVertices.length; meshVertex++) meshVertices[meshVertex] = faoxomworldpoint(zaikf.position, zaikf.rotation, zaikf.shape.vertices[meshVertex]);
+                    zaikg = CCDSolver.sweepCapsuleMesh({ center: zaikb.previousPosition, radius: zaikb.shape.radius, height: zaikb.shape.height }, (new Vector3).subVectors(zaikb.position, zaikb.previousPosition), { vertices: meshVertices, indices: zaikf.shape.indices }, 1);
+                    if (!zaikg.hit) zaikg = null;
+                } else zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
                 var rotationalHit = zaikf.shape.type === "plane" ? null : sweptRotationalAABB(zaikb, zaikf, 1e-4);
                 if (rotationalHit && (!zaikg || rotationalHit.toi < zaikg.toi)) zaikg = rotationalHit;
                 if (zaikg && (!zaikc || zaikg.toi < zaikc.toi)) { zaikc = zaikg; zaikd = zaikf; }
