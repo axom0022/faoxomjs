@@ -23,6 +23,7 @@ import { HTMLTextureContent } from "../src/renderers/HTMLTextureContent.js";
 import { FrameProfiler } from "../src/renderers/FrameProfiler.js";
 import { FixedStepScheduler } from "../src/renderers/FixedStepScheduler.js";
 import { ProbeVolume } from "../src/renderers/ProbeVolume.js";
+import { enableHighPrecisionInstances, getHighPrecisionMatrixAt, setHighPrecisionMatrixAt } from "../src/renderers/HighPrecisionInstances.js";
 import { CharacterController } from "../src/extras/CharacterController.js";
 import { CCDSolver } from "../src/extras/CCDSolver.js";
 import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
@@ -41,6 +42,7 @@ assert.deepEqual(object.position, { x: 0, y: 20, z: 0 });
 assert.deepEqual(world.localToGlobal(object.position), { x: 125000, y: 20, z: -34000 });
 const split = world.split({ x: 1000000000.125, y: -2000000000.25, z: 3.5 });
 assert.ok(Math.abs(split.high[0] + split.low[0] - 1000000000.125) < 1e-5);
+const preciseMesh = { count: 1, instanceMatrices: new Float32Array(16) }; enableHighPrecisionInstances(preciseMesh); const preciseMatrix = [ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1000000000.125, 2, 3, 1 ]; setHighPrecisionMatrixAt(preciseMesh, 0, preciseMatrix); assert.equal(getHighPrecisionMatrixAt(preciseMesh, 0)[12], 1000000000.125); assert.notEqual(preciseMesh.instanceMatrices[12], preciseMesh.instanceMatrix64[12]);
 
 const graph = new LODRegionGraph({ transitionFrames: 4 });
 graph.addNode("low", { minimumPixels: 0, payload: "low" }).addNode("medium", { minimumPixels: 100, payload: "medium" }).addNode("high", { minimumPixels: 500, payload: "high" });
@@ -125,7 +127,7 @@ const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probe
 const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /modelPositionHigh/); assert.match(webGLSource, /cameraPositionLow/); assert.match(webGLSource, /lightType\[i\]==4/);
-assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/); assert.match(webGPUSource, /probeIndex \* 36u/); assert.match(webGPUSource, /dataOffset \+ 31u/); assert.match(webGPUSource, /lodCoverage/); assert.match(webGLSource, /lodDither/);
+assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/); assert.match(webGPUSource, /probeIndex \* 36u/); assert.match(webGPUSource, /dataOffset \+ 31u/); assert.match(webGPUSource, /lodCoverage/); assert.match(webGLSource, /lodDither/); assert.match(webGPUSource, /instanceMatrix64/); assert.match(webGPUSource, /cameraRelative/); assert.match(webGLSource, /preciseArray/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
 
 const shaderIR = new PortableShaderIR(); shaderIR.addFunction("shared", { parameters: [ { name: "a", type: "f32" }, { name: "b", type: "f32" } ], returnType: "f32", instructions: [ { id: "x", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "y", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "z", op: "mul", type: "f32", args: [ "y", 2 ] } ], return: "z" }); shaderIR.optimize("shared");

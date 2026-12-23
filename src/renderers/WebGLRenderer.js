@@ -1824,16 +1824,18 @@ class WebGLRenderer {
                 zaugz = {};
                 if (this.instanceBufferCache) this.instanceBufferCache.set(zauga, zaugz);
             }
-            var zaugaa = zaugz.instanceBuffer || zaugf.createBuffer();
-            if (!zaugz.instanceBuffer || zauga.instanceNeedsUpdate) {
+            var zaugaa = zaugz.instanceBuffer || zaugf.createBuffer(), preciseInstances = this.highPrecisionWorld, zaugaaa = zauga.instanceMatrix64 || zauga.instanceMatrices, zaugaab = zauga.instanceUpdateRange;
+            if (preciseInstances) {
+                var preciseArray = zaugz.preciseArray && zaugz.preciseArray.length >= zauga.count * 16 ? zaugz.preciseArray : new Float32Array(zauga.count * 16), instanceMatrix = new Matrix4, worldInstance = new Matrix4;
+                for (var preciseIndex = 0; preciseIndex < zauga.count; preciseIndex++) { instanceMatrix.fromArray(zaugaaa, preciseIndex * 16); worldInstance.multiplyMatrices(zauga.matrixWorld, instanceMatrix); worldInstance.elements[12] -= zaugb.matrixWorld.elements[12]; worldInstance.elements[13] -= zaugb.matrixWorld.elements[13]; worldInstance.elements[14] -= zaugb.matrixWorld.elements[14]; preciseArray.set(worldInstance.elements, preciseIndex * 16); }
+                zaugz.preciseArray = preciseArray; zaugf.bindBuffer(zaugf.ARRAY_BUFFER, zaugaa); zaugf.bufferData(zaugf.ARRAY_BUFFER, preciseArray, zaugf.DYNAMIC_DRAW); zaugz.instanceBuffer = zaugaa;
+            } else if (!zaugz.instanceBuffer || zauga.instanceNeedsUpdate) {
                 zaugf.bindBuffer(zaugf.ARRAY_BUFFER, zaugaa);
-                var zaugaaa = zauga.instanceMatrices, zaugaab = zauga.instanceUpdateRange;
                 var zaugaac = zauga.instanceUsage === "static" ? zaugf.STATIC_DRAW : zauga.instanceUsage === "stream" ? zaugf.STREAM_DRAW : zaugf.DYNAMIC_DRAW;
                 if (!zaugz.instanceBuffer || !zaugaab || zaugaab.count <= 0 || zaugaab.count >= zaugaaa.length || !zaugf.bufferSubData) zaugf.bufferData(zaugf.ARRAY_BUFFER, zaugaaa, zaugaac); else zaugf.bufferSubData(zaugf.ARRAY_BUFFER, zaugaab.offset * zaugaaa.BYTES_PER_ELEMENT, zaugaaa.subarray(zaugaab.offset, zaugaab.offset + zaugaab.count));
                 zaugz.instanceBuffer = zaugaa;
-                zauga.instanceNeedsUpdate = false;
-                if (zaugaab) zaugaab.count = 0;
             }
+            zauga.instanceNeedsUpdate = false; if (zaugaab) zaugaab.count = 0;
             zaugf.bindBuffer(zaugf.ARRAY_BUFFER, zaugaa);
             for (var zaugab = 0; zaugab < 4; zaugab++) {
                 var zaugac = 6 + zaugab;
@@ -1847,7 +1849,7 @@ class WebGLRenderer {
                 this.setInstanceDivisor(6 + zaugad, 0);
             }
         }
-        var zaugae = zauga.matrixWorld.clone().invert().transpose().elements;
+        var zaugae = preciseInstances ? (new Matrix4).elements : zauga.matrixWorld.clone().invert().transpose().elements;
         var zaugaf = new Float32Array([ zaugae[0], zaugae[1], zaugae[2], zaugae[4], zaugae[5], zaugae[6], zaugae[8], zaugae[9], zaugae[10] ]);
         var cameraX = zaugb.matrixWorld.elements[12], cameraY = zaugb.matrixWorld.elements[13], cameraZ = zaugb.matrixWorld.elements[14], cameraHighX = Math.fround(cameraX), cameraHighY = Math.fround(cameraY), cameraHighZ = Math.fround(cameraZ), preciseView = this.highPrecisionWorld ? (new Matrix4).multiplyMatrices(zaugb.matrixWorldInverse, (new Matrix4).makeTranslation(cameraX, cameraY, cameraZ)) : zaugb.matrixWorldInverse;
         if (zaugj.cameraPositionHigh) zaugf.uniform3f(zaugj.cameraPositionHigh, cameraHighX, cameraHighY, cameraHighZ);
@@ -2163,7 +2165,7 @@ class WebGLRenderer {
             count: Infinity
         };
         var zaugcs = function(zaugb, zaugc) {
-            var modelMatrixValue = zaugb, modelX = zaugb.elements[12], modelY = zaugb.elements[13], modelZ = zaugb.elements[14], modelHighX = Math.fround(modelX), modelHighY = Math.fround(modelY), modelHighZ = Math.fround(modelZ);
+            var modelMatrixValue = preciseInstances ? new Matrix4 : zaugb, modelX = preciseInstances ? cameraX : zaugb.elements[12], modelY = preciseInstances ? cameraY : zaugb.elements[13], modelZ = preciseInstances ? cameraZ : zaugb.elements[14], modelHighX = Math.fround(modelX), modelHighY = Math.fround(modelY), modelHighZ = Math.fround(modelZ);
             if (this.highPrecisionWorld) { modelMatrixValue = zaugb.clone(); modelMatrixValue.elements[12] = 0; modelMatrixValue.elements[13] = 0; modelMatrixValue.elements[14] = 0; }
             if (zaugj.modelPositionHigh) zaugf.uniform3f(zaugj.modelPositionHigh, modelHighX, modelHighY, modelHighZ);
             if (zaugj.modelPositionLow) zaugf.uniform3f(zaugj.modelPositionLow, modelX - modelHighX, modelY - modelHighY, modelZ - modelHighZ);

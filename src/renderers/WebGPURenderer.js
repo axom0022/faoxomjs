@@ -591,44 +591,14 @@ class WebGPURenderer {
         this._identityInstanceBuffer.unmap();
         return this._identityInstanceBuffer;
     }
-    instanceResource(zauma) {
-        var zaumb = this._instanceData && this._instanceData.get(zauma);
-        var zaumc = zauma instanceof InstancedMesh ? Math.max(1, zauma.count | 0) : 1;
-        if (zaumb && zaumb.count >= zaumc) {
-            for (var zaumd = 0; zaumd < zaumc; zaumd++) {
-                zauma.getMatrixAt(zaumd, zaumb.matrix);
-                zaumb.array.set(zaumb.matrix.elements, zaumd * 16);
-            }
-            this.device.queue.writeBuffer(zaumb.buffer, 0, zaumb.array, 0, zaumc * 16);
-            return {
-                buffer: zaumb.buffer,
-                count: zaumc
-            };
+    instanceResource(zauma, zaumb, zaumc) {
+        var zaumd = this._instanceData && this._instanceData.get(zauma), zaume = zauma instanceof InstancedMesh ? Math.max(1, zauma.count | 0) : 1, zaumf = zauma.instanceMatrix64 || zauma.instanceMatrices || zauma.instanceMatrix && zauma.instanceMatrix.array, zaumg = this.highPrecisionWorld && zaumb && zaumc, zaumh = zaumd && zaumd.count >= zaume ? zaumd.array : new Float32Array(zaume * 16), zaumi = new Matrix4, zaumj = new Matrix4;
+        for (var zaumk = 0; zaumk < zaume; zaumk++) {
+            if (zaumf && zaumf.length >= (zaumk + 1) * 16) zaumi.fromArray(zaumf, zaumk * 16); else zauma.getMatrixAt(zaumk, zaumi);
+            if (zaumg) { zaumj.multiplyMatrices(zauma.matrixWorld, zaumi); zaumj.elements[12] -= zaumc.x; zaumj.elements[13] -= zaumc.y; zaumj.elements[14] -= zaumc.z; zaumh.set(zaumj.elements, zaumk * 16); } else zaumh.set(zaumi.elements, zaumk * 16);
         }
-        var zaume = new Float32Array(zaumc * 16);
-        var zaumf = new Matrix4;
-        for (var zaumg = 0; zaumg < zaumc; zaumg++) {
-            zauma.getMatrixAt(zaumg, zaumf);
-            zaume.set(zaumf.elements, zaumg * 16);
-        }
-        var zaumh = this.device.createBuffer({
-            size: zaumc * 64 + 3 & ~3,
-            usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
-            mappedAtCreation: true
-        });
-        new Float32Array(zaumh.getMappedRange()).set(zaume);
-        zaumh.unmap();
-        zaumb = {
-            buffer: zaumh,
-            array: zaume,
-            matrix: zaumf,
-            count: zaumc
-        };
-        if (this._instanceData) this._instanceData.set(zauma, zaumb);
-        return {
-            buffer: zaumh,
-            count: zaumc
-        };
+        if (zaumd && zaumd.count >= zaume) { this.device.queue.writeBuffer(zaumd.buffer, 0, zaumh, 0, zaume * 16); return { buffer: zaumd.buffer, count: zaume, cameraRelative: !!zaumg }; }
+        var zauml = this.device.createBuffer({ size: zaume * 64 + 3 & ~3, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST, mappedAtCreation: true }); new Float32Array(zauml.getMappedRange()).set(zaumh); zauml.unmap(); zaumd = { buffer: zauml, array: zaumh, matrix: zaumi, count: zaume }; if (this._instanceData) this._instanceData.set(zauma, zaumd); return { buffer: zauml, count: zaume, cameraRelative: !!zaumg };
     }
     collectLights(zauma) {
         var zaumb = [];
@@ -776,11 +746,11 @@ class WebGPURenderer {
             var zaumt = zaumo.morphPackFor(zaumb.geometry, zaumq);
             var zaumu = zaumo.resourceManager.buffer(zaumt, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST);
             var zaumv = zaumb instanceof InstancedMesh && zaumb.count > 0;
-            var zaumw = zaumv ? zaumo.instanceResource(zaumb) : null;
+            var zaumw = zaumv ? zaumo.instanceResource(zaumb, zaumb, zaumc) : null;
             var zaumx = zaumv ? zaumw.buffer : zaumo.identityInstanceBuffer();
             var zaumy = zaumv ? zaumw.count : 1;
-            var worldX = zaumb.matrixWorld.elements[12], worldY = zaumb.matrixWorld.elements[13], worldZ = zaumb.matrixWorld.elements[14];
-            var zaumz = zaumo._originShift ? zaumb.matrixWorld.clone() : zaumb.matrixWorld;
+            var preciseInstances = zaumv && zaumw.cameraRelative, worldX = preciseInstances ? zaumc.x : zaumb.matrixWorld.elements[12], worldY = preciseInstances ? zaumc.y : zaumb.matrixWorld.elements[13], worldZ = preciseInstances ? zaumc.z : zaumb.matrixWorld.elements[14];
+            var zaumz = preciseInstances ? new Matrix4 : zaumo._originShift ? zaumb.matrixWorld.clone() : zaumb.matrixWorld;
             if (zaumo.highPrecisionWorld) { if (zaumz === zaumb.matrixWorld) zaumz = zaumb.matrixWorld.clone(); zaumz.elements[12] = 0; zaumz.elements[13] = 0; zaumz.elements[14] = 0; } else if (zaumo._originShift) {
                 zaumz.elements[12] -= zaumo._originShift.x;
                 zaumz.elements[13] -= zaumo._originShift.y;
