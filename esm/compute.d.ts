@@ -1485,3 +1485,8 @@ export * from "./ProbeVolume.js";
 export * from "./DynamicProbeEcosystem.js";
 export * from "./InfiniteWorldRadianceStreaming.js";
 export * from "./HighPrecisionInstances.js";
+export * from "./RealTimeDestructionCompiler.js";
+export * from "./UnifiedMultiphysicsWorld.js";
+export * from "./NeuralCharacterMotionEngine.js";
+export * from "./SemanticWorldSystem.js";
+export * from "./SelfOptimizingAssetPipeline.js";

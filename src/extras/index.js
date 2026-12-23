@@ -292,3 +292,9 @@ export * from "./HierarchicalAgentRuntime.js";
 export * from "./PredictiveStateChannel.js";
 
 export * from "./ReducedFEMFracture.js";
+
+export * from "./RealTimeDestructionCompiler.js";
+export * from "./UnifiedMultiphysicsWorld.js";
+export * from "./NeuralCharacterMotionEngine.js";
+export * from "./SemanticWorldSystem.js";
+export * from "./SelfOptimizingAssetPipeline.js";
