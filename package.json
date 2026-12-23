@@ -111,6 +111,9 @@
     },
     "./worker": {
       "default": "./src/extras/faoxom-worker.js"
+    },
+    "./production-worker": {
+      "default": "./src/extras/production-worker.js"
     }
   },
   "files": [
@@ -181,7 +184,8 @@
     "validate:renderer:exports": "node scripts/validate-root-renderer-exports.mjs",
     "validate:renderer:advanced": "node scripts/validate-renderer-advanced-foundations.mjs",
     "validate:futuristic": "node scripts/validate-futuristic-systems.mjs",
-    "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs"
+    "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs",
+    "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs"
   },
   "publishConfig": {
     "access": "public"

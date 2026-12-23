@@ -1,0 +1,1 @@
+export class IncrementalRollbackStore { constructor(options?: any); capture(tick: number, providers: any): any; nearest(tick: number): number | null; restore(tick: number, handlers?: any): any; correct(tick: number, packet: any, handlers?: any): any; packet(tick: number): any; report(): any; }

@@ -8,6 +8,7 @@ export class WebGLRenderTarget {
 }
 
 export class WebGLRenderer {
+  compiledWorldRuntime: any;
   canvas: HTMLCanvasElement;
   domElement: HTMLCanvasElement;
   width: number;
@@ -32,6 +33,7 @@ export class WebGLRenderer {
 }
 
 export class WebGPURenderer {
+  compiledWorldRuntime: any;
   canvas: HTMLCanvasElement;
   domElement: HTMLCanvasElement;
   device?: unknown;

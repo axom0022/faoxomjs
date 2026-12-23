@@ -1,0 +1,1 @@
+export class ProductionWorkloadGraph { constructor(options?: any); register(name: string, adapter: any): this; install(adapters: any): this; build(context?: any): this; execute(context?: any): Promise<any>; report(): any; }

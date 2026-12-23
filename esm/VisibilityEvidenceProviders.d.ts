@@ -1,0 +1,2 @@
+export class WebGLQueryEvidenceProvider { constructor(culler: any); beginFrame(cameraToken: any): this; query(object: any, drawBounds?: Function): boolean; update(): this; evidence(object: any): any; report(): any; }
+export class WebGPUHiZEvidenceProvider { constructor(options?: any); beginFrame(cameraToken: any): this; update(records: any[], values: ArrayLike<any>, stamp?: number): this; evidence(object: any): any; invalidate(id?: any): this; report(): any; }

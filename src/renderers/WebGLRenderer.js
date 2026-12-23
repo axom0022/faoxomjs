@@ -22,6 +22,8 @@ import { ShaderChunk, resolveShaderIncludes } from "./ShaderChunk.js";
 
 import { WebGLRenderTarget } from "./WebGLRenderTarget.js";
 import { FrameUpdateController } from "./FrameUpdateController.js";
+import { CompiledWorldRuntime } from "./CompiledWorldRuntime.js";
+import { WebGLQueryEvidenceProvider } from "./VisibilityEvidenceProviders.js";
 
 class WebGLRenderer {
     constructor(zauga) {
@@ -81,6 +83,8 @@ class WebGLRenderer {
             }
         };
         this.initContext(zauga);
+        if (zauga.compiledWorld !== false) { this.occlusionCuller.enabled = zauga.occlusion !== false; this.occlusionCuller.maxQueriesPerFrame = Infinity; this.occlusionCuller.interval = 1; this.occlusionCuller.minObjects = 1; }
+        this.compiledWorldRuntime = zauga.compiledWorld === false ? null : new CompiledWorldRuntime(this, { evidence: zauga.visibilityEvidence || new WebGLQueryEvidenceProvider(this.occlusionCuller), executionPlan: zauga.executionPlan, visibilityOptions: zauga.visibilityOptions });
     }
     initContext(zauga) {
         if (!this.canvas || !this.canvas.getContext) return;

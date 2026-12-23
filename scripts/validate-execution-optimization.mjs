@@ -6,6 +6,13 @@ import { ParallelWorkerTaskGraph } from "../src/extras/ParallelWorkerTaskGraph.j
 import { ExactAdaptiveSimulationScheduler } from "../src/extras/ExactAdaptiveSimulationScheduler.js";
 import { IncrementalStateArchive } from "../src/extras/IncrementalStateArchive.js";
 import { DeterministicIslandScheduler } from "../src/extras/DeterministicIslandScheduler.js";
+import { CompiledWorldRuntime } from "../src/renderers/CompiledWorldRuntime.js";
+import { WebGPUHiZEvidenceProvider } from "../src/renderers/VisibilityEvidenceProviders.js";
+import { ProductionWorkloadGraph } from "../src/extras/ProductionWorkloadGraph.js";
+import { AdaptiveSubsystemOrchestrator } from "../src/extras/AdaptiveSubsystemOrchestrator.js";
+import { RegionSynchronizationSession } from "../src/extras/RegionSynchronizationSession.js";
+import { IncrementalRollbackStore } from "../src/extras/IncrementalRollbackStore.js";
+import { ProductionWorkerPool } from "../src/extras/ProductionWorkerPool.js";
 
 const objects = [ { id: "a", geometryId: 1, materialId: 1, version: 0 }, { id: "b", geometryId: 1, materialId: 1, version: 0 } ];
 const plan = new WorldExecutionPlan({ smallSceneThreshold: 8 }).compile(objects);
@@ -88,4 +95,41 @@ assert.equal(solved, 1);
 const parallelCommits = [], parallelReport = await islands.solve([ island ], { prepare(value) { return value.id; }, solvePrepared(value) { return value * 2; }, commit(value, result) { parallelCommits.push([ value, result ]); } }, 1 / 60, new ParallelWorkerTaskGraph());
 assert.equal(parallelReport.deterministic, true);
 assert.deepEqual(parallelCommits, [ [ 1, 2 ] ]);
+
+let renders = 0;
+const fakeRenderer = { domElement: { height: 720 }, render() { renders++; return "rendered"; } }, compiledRuntime = new CompiledWorldRuntime(fakeRenderer), runtimeScene = { version: 1, objects: [ { id: "visible", geometryId: 1, materialId: 1, visible: true, bounds: { center: [ 0, 0, 0 ], radius: 1 } } ] };
+assert.equal(fakeRenderer.render(runtimeScene, { position: { x: 0, y: 0, z: 10 } }), "rendered");
+assert.equal(renders, 1);
+assert.equal(compiledRuntime.report().plan.records, 1);
+compiledRuntime.detach();
+
+const hizEvidence = new WebGPUHiZEvidenceProvider().beginFrame("camera");
+hizEvidence.update([ { id: "visible", version: 1 } ], new Uint32Array([ 0 ]));
+assert.equal(hizEvidence.evidence({ id: "visible", version: 1 }).occluded, true);
+assert.equal(hizEvidence.evidence({ id: "visible", version: 2 }), null);
+
+const workload = new ProductionWorkloadGraph().install({ physics: { run() { return 4; } }, animation: { dependencies: [ "physics" ], run(context, dependencies) { return dependencies.physics + 1; } } });
+assert.equal((await workload.execute()).outputs.get("animation"), 5);
+
+const orchestratedCounter = new CounterSystem, orchestrator = new AdaptiveSubsystemOrchestrator().addRegion("world", { physics: orchestratedCounter }, { importance: 0 });
+for (let tick = 0; tick < 5; tick++) orchestrator.update([]);
+assert.equal(orchestrator.materialize("world").state.systems.physics.value, 5);
+
+const syncMessages = [], syncSession = new RegionSynchronizationSession({ localId: "host", scheduler: adaptive, archive: archive, send(message) { syncMessages.push(message); } });
+syncSession.setAuthority("far", "host").publish(0, "peer");
+assert.equal(syncMessages[0].type, "state");
+assert.equal(syncMessages[0].payload.regions.length, 1);
+syncSession.addPeer("peer").disconnect("peer").reconnect("peer");
+assert.equal(syncSession.report().peers[0].connected, true);
+
+const rollback = new IncrementalRollbackStore({ capacity: 3 });
+rollback.capture(1, { simulation: { value: 1 } });
+rollback.capture(2, { simulation: { value: 2 } });
+assert.equal(rollback.restore(2).result.sections.simulation.value, 2);
+assert.equal(new IncrementalRollbackStore().correct(2, rollback.packet(2)).sections.simulation.value, 2);
+
+const productionPool = new ProductionWorkerPool({ workers: 1 });
+const integrated = await productionPool.integratePhysics(new Float32Array([ 0, 0, 0, 1, 0, 0 ]), 1, [ 0, 0, 0 ]);
+assert.deepEqual(Array.from(integrated.state), [ 1, 0, 0, 1, 0, 0 ]);
+productionPool.terminate();
 console.log("Execution optimization validation passed");

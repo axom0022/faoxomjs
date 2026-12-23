@@ -20,6 +20,8 @@ import { AdvancedLightingFrameGraph } from "./AdvancedLightingFrameGraph.js";
 
 import { AdvancedLightingQualityController } from "./AdvancedLightingQualityController.js";
 import { FrameUpdateController } from "./FrameUpdateController.js";
+import { CompiledWorldRuntime } from "./CompiledWorldRuntime.js";
+import { WebGPUHiZEvidenceProvider } from "./VisibilityEvidenceProviders.js";
 
 function splitWorldValue(value) { var high = Math.fround(Number(value) || 0); return [ high, Number(value) - high ]; }
 
@@ -92,6 +94,7 @@ class WebGPURenderer {
         this.exposure = faoxomvalue(zauma.exposure, 1);
         this.toneMapping = zauma.toneMapping === "aces" || zauma.toneMapping === ACESFilmicToneMapping || zauma.toneMapping === 2 ? 2 : zauma.toneMapping === "reinhard" || zauma.toneMapping === ReinhardToneMapping || zauma.toneMapping === 1 ? 1 : faoxomvalue(zauma.toneMapping, 0);
         this.gamma = faoxomvalue(zauma.gamma, 2.2);
+        this.compiledWorldRuntime = zauma.compiledWorld === false ? null : new CompiledWorldRuntime(this, { evidence: zauma.visibilityEvidence || new WebGPUHiZEvidenceProvider, pipeline: zauma.gpuDrivenWorld || null, executionPlan: zauma.executionPlan, visibilityOptions: zauma.visibilityOptions });
     }
     async init() {
         if (this.initialized) return this;
