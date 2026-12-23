@@ -1067,7 +1067,7 @@ class WebGPURenderer {
             this._cameraBindCache = typeof Map !== "undefined" ? new Map : null;
         }
         var zaumd = zaumb.shadow.camera;
-        var zaume = this._originShift;
+        var zaume = this.highPrecisionWorld ? { x: zaumb.position.x, y: zaumb.position.y, z: zaumb.position.z } : this._originShift;
         zaumd.position.copy(zaumb.position);
         if (zaume) {
             zaumd.position.x -= zaume.x;
@@ -1157,7 +1157,7 @@ class WebGPURenderer {
             var zaumg = zauma instanceof InstancedMesh && zauma.count > 0 ? zauma.count : 1;
             for (var zaumh = 0; zaumh < zaumg; zaumh++) {
                 if (zauma instanceof InstancedMesh && zauma.count > 0) {
-                    zauma.getMatrixAt(zaumh, zaump);
+                    if (zauma.instanceMatrix64) zaump.fromArray(zauma.instanceMatrix64, zaumh * 16); else zauma.getMatrixAt(zaumh, zaump);
                     zaumq.multiplyMatrices(zauma.matrixWorld, zaump);
                 } else zaumq.copy(zauma.matrixWorld);
                 if (zaume) {

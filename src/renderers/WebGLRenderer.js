@@ -1272,14 +1272,12 @@ class WebGLRenderer {
                 zaugd.disableVertexAttribArray(1 + zaugg);
                 zaugf.setInstanceDivisor(1 + zaugg, 0);
             }
-            if (zauge.viewMatrix) zaugd.uniformMatrix4fv(zauge.viewMatrix, false, zaugb.matrixWorldInverse.elements);
+            var depthCameraX = zaugb.matrixWorld.elements[12], depthCameraY = zaugb.matrixWorld.elements[13], depthCameraZ = zaugb.matrixWorld.elements[14], depthView = zaugf.highPrecisionWorld ? (new Matrix4).multiplyMatrices(zaugb.matrixWorldInverse, (new Matrix4).makeTranslation(depthCameraX, depthCameraY, depthCameraZ)) : zaugb.matrixWorldInverse;
+            if (zauge.viewMatrix) zaugd.uniformMatrix4fv(zauge.viewMatrix, false, depthView.elements);
             if (zauge.projectionMatrix) zaugd.uniformMatrix4fv(zauge.projectionMatrix, false, zaugb.projectionMatrix.elements);
-            if (zauge.modelMatrix) zaugd.uniformMatrix4fv(zauge.modelMatrix, false, zauga.matrixWorld.elements);
-            if (zauga.geometry.index) {
-                var zaugh = zauga.geometry.index;
-                zaugd.bindBuffer(zaugd.ELEMENT_ARRAY_BUFFER, zaugf.getIndexBuffer(zauga.geometry, zaugh));
-                zaugd.drawElements(zaugd.TRIANGLES, zaugh.length, zaugh instanceof Uint32Array ? zaugd.UNSIGNED_INT : zaugd.UNSIGNED_SHORT, 0);
-            } else zaugd.drawArrays(zaugd.TRIANGLES, 0, zaugc.array.length / zaugc.itemSize);
+            var depthCount = zauga instanceof InstancedMesh && zauga.count > 0 ? zauga.count : 1, depthInstance = new Matrix4, depthModel = new Matrix4, depthSource = zauga.instanceMatrix64 || zauga.instanceMatrices || zauga.instanceMatrix && zauga.instanceMatrix.array;
+            if (zauga.geometry.index) { var zaugh = zauga.geometry.index; zaugd.bindBuffer(zaugd.ELEMENT_ARRAY_BUFFER, zaugf.getIndexBuffer(zauga.geometry, zaugh)); }
+            for (var depthIndex = 0; depthIndex < depthCount; depthIndex++) { if (depthCount > 1) { depthInstance.fromArray(depthSource, depthIndex * 16); depthModel.multiplyMatrices(zauga.matrixWorld, depthInstance); } else depthModel.copy(zauga.matrixWorld); if (zaugf.highPrecisionWorld) { depthModel.elements[12] -= depthCameraX; depthModel.elements[13] -= depthCameraY; depthModel.elements[14] -= depthCameraZ; } if (zauge.modelMatrix) zaugd.uniformMatrix4fv(zauge.modelMatrix, false, depthModel.elements); if (zauga.geometry.index) zaugd.drawElements(zaugd.TRIANGLES, zaugh.length, zaugh instanceof Uint32Array ? zaugd.UNSIGNED_INT : zaugd.UNSIGNED_SHORT, 0); else zaugd.drawArrays(zaugd.TRIANGLES, 0, zaugc.array.length / zaugc.itemSize); }
         });
         zaugd.bindFramebuffer(zaugd.FRAMEBUFFER, null);
         return true;
