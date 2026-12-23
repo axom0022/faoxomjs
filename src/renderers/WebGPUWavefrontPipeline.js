@@ -1,4 +1,4 @@
-const wavefrontQueuePreparationWGSL=/* wgsl */`
+const wavefrontQueuePreparationWGSL=`
 struct Queue { count:atomic<u32>, capacity:u32, overflow:atomic<u32>, padding:u32, indices:array<u32> };
 struct DispatchArguments { x:u32, y:u32, z:u32, padding:u32 };
 @group(0) @binding(0) var<storage,read_write> inputQueue:Queue;

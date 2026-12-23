@@ -1,4 +1,4 @@
-const wavefrontQueueWGSL = /* wgsl */`
+const wavefrontQueueWGSL = `
 struct WavefrontQueue { count: atomic<u32>, capacity: u32, overflow: atomic<u32>, padding: u32, indices: array<u32> };
 struct WavefrontPath {
   origin: vec4<f32>, direction: vec4<f32>, throughput: vec4<f32>, radiance: vec4<f32>,

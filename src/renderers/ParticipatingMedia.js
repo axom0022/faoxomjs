@@ -1,4 +1,4 @@
-const participatingMediaWGSL = /* wgsl */`
+const participatingMediaWGSL = `
 fn hgPhase(cosTheta: f32, anisotropy: f32) -> f32 {
   let g=clamp(anisotropy,-0.999,0.999);let denominator=max(1.0e-6,1.0+g*g-2.0*g*cosTheta);
   return (1.0-g*g)/(12.566370614359172*pow(denominator,1.5));

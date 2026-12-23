@@ -9,7 +9,6 @@ import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
 import { CCDSolver } from "./CCDSolver.js";
 import { TriMeshBVH } from "./TriMeshBVH.js";
 
-// PhysXom is the canonical full FaoxomJS physics engine. PhysicsWorld remains a compatibility alias.
 class PhysXom {
     constructor(zaika) {
         zaika = zaika || {};

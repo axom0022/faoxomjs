@@ -34,7 +34,6 @@ class PhysXomJSBackend {
     dispose() { this.world.bodies.length = 0; this.world.constraints.length = 0; return this; }
 }
 
-// Low-level data-oriented execution component used by the full PhysXom engine and bulk workloads.
 class PhysXomAccelerator {
     constructor(options) { this.options = options || {}; this.registry = this.options.registry || new PhysicsBackendRegistry; this.bodyStore = new PhysXomBodyStore(this.options.capacity); this.backend = null; this.backendName = null; this.registerStaticBackends(); }
     registerStaticBackends() { if (!this.registry.has("js")) this.registry.register("js", async options => new PhysXomJSBackend(options), [ "rigid", "ccd", "constraints", "queries", "determinism", "rollback" ]); if (typeof WebAssembly !== "undefined" && !this.registry.has("wasm-scalar")) this.registry.register("wasm-scalar", createPhysXomWasmBackend, [ "data-oriented-core", "integration", "wasm" ]); if (typeof WebAssembly !== "undefined" && typeof SharedArrayBuffer !== "undefined" && !this.registry.has("wasm-threads")) this.registry.register("wasm-threads", createPhysXomThreadedWasmBackend, [ "data-oriented-core", "integration", "wasm", "threads" ]); return this; }
@@ -49,7 +48,6 @@ class PhysXomReleaseGate {
     evaluate(evidence) { evidence = evidence || {}; var failures = [], areas = evidence.areas || {}; for (var index = 0; index < PHYSXOM_REQUIRED_AREAS.length; index++) { var name = PHYSXOM_REQUIRED_AREAS[index], result = areas[name]; if (!result || result.ok !== true) failures.push(name + " is not certified"); } var comparisons = evidence.comparisons || {}; for (var engine in comparisons) { var comparison = comparisons[engine]; if (!comparison.correctness) failures.push(engine + " correctness failed"); if (!(comparison.medianAdvantagePercent >= this.options.minimumAdvantagePercent)) failures.push(engine + " median advantage is below threshold"); if (!(comparison.p95AdvantagePercent >= -this.options.maximumP95RegressionPercent)) failures.push(engine + " p95 regressed"); if (!(comparison.memoryAdvantagePercent >= -this.options.maximumMemoryRegressionPercent)) failures.push(engine + " memory regressed"); } return { ok: failures.length === 0, failures: failures, requiredAreas: PHYSXOM_REQUIRED_AREAS.slice(), thresholds: Object.assign({}, this.options) }; }
 }
 
-// PhysXomEngine now names the full engine. Use PhysXomAccelerator only for low-level SoA/WASM/native batch execution.
 const PhysXomEngine = PhysXom;
 const PhysXomBackendEngine = PhysXomAccelerator;
 

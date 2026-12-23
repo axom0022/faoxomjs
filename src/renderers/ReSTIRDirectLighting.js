@@ -1,4 +1,4 @@
-const restirDirectLightingWGSL = /* wgsl */`
+const restirDirectLightingWGSL = `
 struct ReSTIRReservoir {
   sample: vec4<u32>,
   weightSum: f32,

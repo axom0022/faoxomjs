@@ -1497,8 +1497,6 @@ class WebGLRenderer {
             if (zauga instanceof LOD) zauga.update(zaugb);
             if (!(zauga instanceof Mesh) || !zauga.geometry || !zauga.material) return;
             if (zauge.occlusionCuller && !zauge.occlusionCuller.shouldRender(zauga)) return;
-            // The scene root was updated before collection. Recompute only nodes
-            // mutated during traversal (for example camera-facing sprites).
             if (zauga.matrixWorldNeedsUpdate) zauga.updateMatrixWorld(false);
             if (zauga.frustumCulled && !faoxomfrustumvisible(zauga, zaugb)) return;
             var zaugc = zauga.material, zaugd = !zaugc.transparent && zaugc.depthTest !== false, zaugg = zauga.matrixWorld.elements, zaugh = zaugg[12] - zaugf.x, zaugi = zaugg[13] - zaugf.y, zaugj = zaugg[14] - zaugf.z;
