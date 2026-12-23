@@ -29,7 +29,7 @@ import { CCDSolver } from "../src/extras/CCDSolver.js";
 import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
 import { RigidBody } from "../src/extras/RigidBody.js";
 import { CollisionShape } from "../src/extras/CollisionShape.js";
-import { Vector3 } from "../src/math/index.js";
+import { Quaternion, Vector3 } from "../src/math/index.js";
 import { Float16BufferAttribute, floatToHalf, halfToFloat } from "../src/core/BufferAttribute.js";
 import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
@@ -149,6 +149,7 @@ const meshCcdWorld = new PhysicsWorld({ gravity: new Vector3, iterations: 2 }); 
 const convexVertices = [ new Vector3(-1, -1, -1), new Vector3(-1, -1, 1), new Vector3(-1, 1, -1), new Vector3(-1, 1, 1), new Vector3(1, -1, -1), new Vector3(1, -1, 1), new Vector3(1, 1, -1), new Vector3(1, 1, 1) ], convexShape = new CollisionShape("convex", { vertices: convexVertices });
 const convexCcdWorld = new PhysicsWorld({ gravity: new Vector3, iterations: 2 }); convexCcdWorld.addBody(new RigidBody({ mass: 0, shape: convexShape })); const convexCcdBody = convexCcdWorld.addBody(new RigidBody({ mass: 1, shape: new CollisionShape("capsule", { radius: .5, height: 1 }), position: new Vector3(5, 0, 0), velocity: new Vector3(-600, 0, 0), ccd: true, ccdMotionThreshold: .01 })); convexCcdWorld.step(1 / 60); assert.ok(convexCcdBody.position.x >= 1.49); assert.ok(convexCcdBody.velocity.x > -1e-4);
 const movingConvexCcd = CCDSolver.sweepCapsuleConvex({ center: new Vector3(5, 0, 0), radius: .5, height: 1 }, new Vector3(-10, 0, 0), { shape: convexShape, position: new Vector3, rotation: convexCcdBody.rotation }, 1, new Vector3(2, 0, 0)); assert.equal(movingConvexCcd.hit, true); assert.ok(Math.abs(movingConvexCcd.toi - 3.5 / 12) < 1e-3);
+const rotatingShape = new CollisionShape("convex", { vertices: [ new Vector3(-.1, -3, -.1), new Vector3(-.1, -3, .1), new Vector3(.1, -3, -.1), new Vector3(.1, -3, .1), new Vector3(-.1, 3, -.1), new Vector3(-.1, 3, .1), new Vector3(.1, 3, -.1), new Vector3(.1, 3, .1) ] }), rotatingConvexCcd = CCDSolver.sweepCapsuleConvex({ center: new Vector3(2.5, 0, 0), radius: .3, height: .5 }, new Vector3, { shape: rotatingShape, position: new Vector3, rotation: new Quaternion, endRotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI * .5) }, 1, new Vector3); assert.equal(rotatingConvexCcd.hit, true); assert.ok(rotatingConvexCcd.toi > 0 && rotatingConvexCcd.toi < 1);
 const segmentMeshCcd = CCDSolver.sweepCapsuleMesh({ center: new Vector3(2, 0, 0), radius: .2, height: 4 }, new Vector3(-4, 0, 0), { vertices: [ new Vector3(0, -1.2, -.2), new Vector3(0, -.8, -.2), new Vector3(0, -1, .2) ] }, 1); assert.equal(segmentMeshCcd.hit, true); assert.ok(Math.abs(segmentMeshCcd.toi - .45) < 1e-3);
 
 const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compilation, timeline: timeline, deprecations: deprecations, frameBudgetMs: 8, profiler: { frameSnapshot() { return { totalGpuMs: 12, totalCpuMs: 4 }; } } });
