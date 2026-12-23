@@ -1,0 +1,1 @@
+export class AutonomousEngineCertificationSuite { constructor(options?: any); register(name: string, test: Function): this; registerGenerator(name: string, generator: Function): this; random(): number; minimize(input: any, predicate: Function): Promise<any>; run(options?: any): Promise<any>; report(): any; }

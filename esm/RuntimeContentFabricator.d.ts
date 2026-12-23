@@ -1,0 +1,1 @@
+export class RuntimeContentFabricator { constructor(options?: any); register(type: string, generator: Function): this; hash(value: any): string; generate(type: string, request: any, context?: any): Promise<any>; invalidate(type?: string): this; report(): any; }

@@ -440,3 +440,17 @@ export function hashRollbackState(value: any, seed?: number): number;
 
 export { PhysXom as PhysXomEngine };
 export { PhysXomAccelerator, PhysXomBackendEngine, PhysXomBodyStore, PhysXomReleaseGate } from "./physxom.js";
+export * from "./RealTimeDestructionCompiler.js";
+export * from "./UnifiedMultiphysicsWorld.js";
+export * from "./NeuralCharacterMotionEngine.js";
+export * from "./SemanticWorldSystem.js";
+export * from "./SelfOptimizingAssetPipeline.js";
+export * from "./PersistentSimulationRegions.js";
+export * from "./CausalTimeTravel.js";
+export * from "./NeuralAudioPropagation.js";
+export * from "./ProceduralCivilizationGenerator.js";
+export * from "./LiveSceneCollaboration.js";
+export * from "./RuntimeContentFabricator.js";
+export * from "./AdaptiveNPCMind.js";
+export * from "./AutomaticCinematicSystem.js";
+export * from "./AutonomousEngineCertificationSuite.js";

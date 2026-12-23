@@ -1,0 +1,1 @@
+export class AutomaticCinematicSystem { constructor(options?: any); addRule(rule: any): this; track(subject: any): this; candidates(context?: any): any[]; compose(subject: any, context?: any): any; update(delta: number, context?: any): any; generateTimeline(duration?: number, step?: number, context?: any): any[]; report(): any; }

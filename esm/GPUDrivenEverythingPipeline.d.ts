@@ -1,0 +1,1 @@
+export class GPUDrivenEverythingPipeline { constructor(options?: any); addStage(id: string, stage: any): this; setResource(id: string, resource: any): this; order(): any[]; execute(context?: any): Promise<any>; installDefault(stages?: any): this; report(): any; dispose(): this; }

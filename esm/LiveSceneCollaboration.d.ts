@@ -1,0 +1,1 @@
+export class LiveSceneCollaboration { constructor(options?: any); operation(type: string, id: any, path?: string, value?: any): any; apply(operation: any): boolean; merge(operations: any[]): number; value(id: any): any; delta(known?: Record<string, number>): any[]; vector(): Record<string, number>; snapshot(): any; restore(snapshot: any): this; report(): any; }
