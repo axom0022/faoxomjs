@@ -297,6 +297,7 @@ export * from "./SynchronizedFrameTimeline.js";
 export * from "./LargeWorldCoordinator.js";
 export * from "./IndirectLightingContext.js";
 export * from "./ProbeGridBaker.js";
+export * from "./NeuralRadianceLightBaker.js";
 export * from "./PhysicsOriginAdapter.js";
 export * from "./LegacyMigrationCatalog.js";
 export * from "./PersistentPipelineCache.js";

@@ -14,6 +14,7 @@ import { SynchronizedFrameTimeline } from "../src/renderers/SynchronizedFrameTim
 import { LargeWorldCoordinator } from "../src/renderers/LargeWorldCoordinator.js";
 import { IndirectLightingContext } from "../src/renderers/IndirectLightingContext.js";
 import { ProbeGridBaker } from "../src/renderers/ProbeGridBaker.js";
+import { NeuralRadianceLightBaker } from "../src/renderers/NeuralRadianceLightBaker.js";
 import { PhysicsOriginAdapter } from "../src/renderers/PhysicsOriginAdapter.js";
 import { installLegacyMigrations, instrumentLegacyEntryPoints } from "../src/renderers/LegacyMigrationCatalog.js";
 import { PortableShaderIR } from "../src/renderers/PortableShaderIR.js";
@@ -123,6 +124,7 @@ const indirect = new IndirectLightingContext({ diffuse: [ .2, .3, .4 ], specular
 assert.deepEqual(indirect.evaluateDiffuse(), [ .2, .3, .4 ]); assert.deepEqual(indirect.evaluateSpecular(), [ .5, .6, .7 ]);
 const bake = await new ProbeGridBaker({ raysPerProbe: 6 }).bake([ [ 0, 0, 0 ] ], async function() { return [ 1, .5, .25 ]; });
 assert.deepEqual(bake.probes[0].irradiance, [ 1, .5, .25 ]); assert.equal(bake.version, 2); assert.equal(bake.probes[0].sphericalHarmonics.length, 27); assert.equal(bake.probes[0].visibility.rays, 6);
+const neuralBaker = new NeuralRadianceLightBaker({ raysPerProbe: 6, hiddenSize: 8, epochs: 2, seed: 7 }); const neuralBake = await neuralBaker.bake({ positions: [ [ 0, 0, 0 ] ], dimensions: [ 1, 1, 1 ], raysPerProbe: 6, epochs: 2, trace: async function() { return { radiance: [ 1, .5, .25 ], distance: 2 }; } }); assert.equal(neuralBake.format, "faoxom-neural-radiance-bake-1"); assert.ok(Array.from(neuralBaker.predict([ 0, 0, 0 ], [ 0, 1, 0 ])).every(Number.isFinite)); assert.equal(neuralBaker.bakeLightmap([ { position: [ 0, 0, 0 ], normal: [ 0, 1, 0 ] } ]).data.length, 4); assert.equal(new NeuralRadianceLightBaker().restore(neuralBaker.serialize()).volume.probes.length, 1);
 const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probeVolume.pack().data.length, 36); assert.ok(probeVolume.sample([ 0, 0, 0 ], [ 0, 1, 0 ]).every(Number.isFinite)); probeVolume.classify({ minimumHits: 1 }).relocate(function(position) { return [ position[0] + 2, position[1], position[2] ]; }, { maximumOffset: .25 }); assert.ok(Math.abs(probeVolume.probes[0].position[0] - .25) < 1e-6); assert.equal(probeVolume.pack().data[32], .25); assert.equal(ProbeVolume.fromJSON(probeVolume.serialize()).probes[0].active, false); assert.match(ProbeVolume.wgsl(), /probeVolumeData/);
 const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
