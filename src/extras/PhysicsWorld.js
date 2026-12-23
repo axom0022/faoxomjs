@@ -279,7 +279,7 @@ class PhysXom {
                     if (!zaikg.hit) zaikg = null;
                 } else if (zaikb.shape.type === "capsule" && zaikf.shape.type === "mesh" && zaikf.shape.vertices && zaikf.shape.vertices.length >= 3) {
                     var meshVertices = new Array(zaikf.shape.vertices.length), meshMotion = (new Vector3).subVectors(zaikf.position, zaikf.previousPosition); for (var meshVertex = 0; meshVertex < meshVertices.length; meshVertex++) meshVertices[meshVertex] = faoxomworldpoint(zaikf.previousPosition, zaikf.previousRotation, zaikf.shape.vertices[meshVertex]);
-                    zaikg = CCDSolver.sweepCapsuleMesh({ center: zaikb.previousPosition, radius: zaikb.shape.radius, height: zaikb.shape.height }, (new Vector3).subVectors(zaikb.position, zaikb.previousPosition), { vertices: meshVertices, indices: zaikf.shape.indices }, 1, meshMotion);
+                    zaikg = CCDSolver.sweepCapsuleMesh({ center: zaikb.previousPosition, radius: zaikb.shape.radius, height: zaikb.shape.height, rotation: zaikb.previousRotation }, (new Vector3).subVectors(zaikb.position, zaikb.previousPosition), { vertices: meshVertices, indices: zaikf.shape.indices }, 1, meshMotion);
                     if (!zaikg.hit) zaikg = null;
                 } else zaikg = zaikf.shape.type === "plane" ? sweptPlane(zaikb, zaikf, 1e-4) : sweptAABB(zaikb, zaikf, 1e-4);
                 var rotationalHit = zaikf.shape.type === "plane" ? null : sweptRotationalAABB(zaikb, zaikf, 1e-4);
