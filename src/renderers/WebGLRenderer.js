@@ -23,6 +23,7 @@ import { ShaderChunk, resolveShaderIncludes } from "./ShaderChunk.js";
 import { WebGLRenderTarget } from "./WebGLRenderTarget.js";
 import { FrameUpdateController } from "./FrameUpdateController.js";
 import { CompiledWorldRuntime } from "./CompiledWorldRuntime.js";
+import { Inspector } from "../extras/Inspector.js";
 
 class WebGLRenderer {
     constructor(zauga) {
@@ -2583,7 +2584,19 @@ class WebGLRenderer {
         });
         return this;
     }
+    enableInspector(zauga) {
+        if (!this._inspector) this._inspector = new Inspector(this, zauga);
+        return this._inspector;
+    }
+    disableInspector() {
+        if (this._inspector) {
+            this._inspector.dispose();
+            this._inspector = null;
+        }
+        return this;
+    }
     dispose() {
+        this.disableInspector();
         if (this.postProcessing) {
             this.postProcessing.dispose();
             this.postProcessing = null;

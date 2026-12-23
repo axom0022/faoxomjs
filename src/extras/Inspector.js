@@ -1,5 +1,3 @@
-import { WebGLRenderer } from "../renderers/index.js";
-
 import { CrossOrigin } from "./CrossOrigin.js";
 
 import { TaskPool } from "./TaskPool.js";
@@ -116,10 +114,11 @@ class Inspector {
         var zahva = this.renderer;
         var zahvb = this;
         if (!zahva || typeof zahva.render !== "function" || zahva.__inspectorWrapped) return;
-        var zahvc = zahva.render.bind(zahva);
+        var zahvc = zahva.render;
+        zahva.__inspectorOriginalRender = zahvc;
         zahva.render = function(zahva, zahvd) {
             zahvb._lastScene = zahva;
-            return zahvc(zahva, zahvd);
+            return zahvc.call(this, zahva, zahvd);
         };
         zahva.__inspectorWrapped = true;
     }
@@ -183,26 +182,13 @@ class Inspector {
         this._dom = null;
         var zahva = this.renderer;
         if (zahva && zahva.__inspectorWrapped) {
+            zahva.render = zahva.__inspectorOriginalRender;
+            delete zahva.__inspectorOriginalRender;
             delete zahva.__inspectorWrapped;
-            zahva.render = WebGLRenderer.prototype.render;
         }
         if (zahva && zahva._inspector === this) zahva._inspector = null;
         return this;
     }
-}
-
-if (typeof WebGLRenderer !== "undefined" && WebGLRenderer && WebGLRenderer.prototype) {
-    WebGLRenderer.prototype.enableInspector = function(zahva) {
-        if (!this._inspector) this._inspector = new Inspector(this, zahva);
-        return this._inspector;
-    };
-    WebGLRenderer.prototype.disableInspector = function() {
-        if (this._inspector) {
-            this._inspector.dispose();
-            this._inspector = null;
-        }
-        return this;
-    };
 }
 
 export { Inspector };

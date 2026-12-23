@@ -12,6 +12,8 @@ import { WebGPURenderer } from "./renderers/WebGPURenderer.js";
 import { WebGLRenderTarget } from "./renderers/WebGLRenderTarget.js";
 
 const FaoxomJs = Object.assign({}, core, math, camera, scenes, objects, geometries, materials, textures, lights, { WebGLRenderer, WebGPURenderer, WebGLRenderTarget });
+FaoxomJs.BufferGeometry = geometries.Geometry;
+FaoxomJs.MeshBasicMaterial = materials.BasicMaterial;
 
 export * from "./math/index.js";
 export * from "./core/index.js";
@@ -20,6 +22,8 @@ export * from "./scenes/index.js";
 export * from "./objects/index.js";
 export * from "./geometries/index.js";
 export * from "./materials/index.js";
+export { BasicMaterial as MeshBasicMaterial } from "./materials/BasicMaterial.js";
+export { Geometry as BufferGeometry } from "./geometries/Geometry.js";
 export * from "./textures/index.js";
 export * from "./lights/index.js";
 export { WebGLRenderer, WebGPURenderer, WebGLRenderTarget };

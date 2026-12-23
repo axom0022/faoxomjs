@@ -1,2 +1,2 @@
-export { default } from "../src/browser.js";
-export * from "../src/browser.js";
+export { default } from "../dist/faoxom.module.min.js";
+export * from "../dist/faoxom.module.min.js";

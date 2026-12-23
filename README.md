@@ -54,19 +54,16 @@ FaoxomJS provides a complete, modern 3D graphics and physics runtime
     WebGLRenderer, 
     Mesh, 
     BoxGeometry, 
-    PhysicalMaterial, 
-    DirectionalLight 
+    BasicMaterial
   } from "https://cdn.jsdelivr.net/gh/axom0022/faoxomjs@main/dist/faoxom.module.min.js";
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.appendChild(renderer.domElement);
 
-  const mesh = new Mesh(new BoxGeometry(1, 1, 1), new PhysicalMaterial({ color: 0xff3366 }));
+  const mesh = new Mesh(new BoxGeometry(1, 1, 1), new BasicMaterial({ color: 0xff3366 }));
   scene.add(mesh);
-  scene.add(new DirectionalLight(0xffffff, 2.0));
 
   renderer.render(scene, camera);
 </script>
@@ -76,13 +73,13 @@ The CDN module is the startup-optimized browser runtime. Advanced systems remain
 
 ### 3. NPM & Bundlers (Vite / Webpack / Next.js / Rollup)
 
-Installs straight from GitHub until the package lands on the npm registry:
+Install the latest package from npm:
 ```bash
-npm install axom0022/faoxomjs
+npm install faoxomjs
 ```
 
 ```ts
-// Lean browser runtime and optional decoder payloads
+// Certified browser runtime and optional decoder payloads
 import FaoxomJs, { Scene, WebGLRenderer } from "faoxomjs/browser";
 import { faoxomembeddeddecoderwasm } from "faoxomjs/decoders";
 
@@ -98,6 +95,11 @@ import { GLTFLoader } from "faoxomjs/loaders";
 import { PositionalAudio, AudioListener } from "faoxomjs/audio";
 import { WebXRHandTracker } from "faoxomjs/xr";
 ```
+
+The canonical runtime names are `Geometry` and `BasicMaterial`. The certified browser entry also exports `BufferGeometry` and `MeshBasicMaterial` as compatibility aliases.
+
+`WebGLRenderer` exposes its canvas as `renderer.canvas`. When no canvas is supplied, the renderer creates and appends one automatically unless `{ append: false }` is set.
+
 ---
 
 ## PhysXom Physics Engine

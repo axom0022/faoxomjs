@@ -38,8 +38,8 @@
     },
     "./browser": {
       "types": "./esm/browser.d.ts",
-      "import": "./esm/browser.js",
-      "default": "./esm/browser.js"
+      "import": "./dist/faoxom.module.min.js",
+      "default": "./dist/faoxom.module.min.js"
     },
     "./performance": {
       "types": "./esm/performance.d.ts",
@@ -216,6 +216,6 @@
     "typescript": "^5.9.3"
   },
   "bin": {
-    "faoxom": "./bin/faoxom.mjs"
+    "faoxom": "bin/faoxom.mjs"
   }
 }
