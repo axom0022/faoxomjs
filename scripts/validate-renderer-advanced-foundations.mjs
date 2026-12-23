@@ -102,7 +102,7 @@ assert.match(gaussianSource, /camera\.mipSplat/);
 
 const deprecations = installLegacyMigrations(new DeprecationRegistry({ version: "10" }));
 let deprecatedWarnings = 0; deprecations.onWarning(function() { deprecatedWarnings++; }); deprecations.use("iblIrradiance");
-assert.equal(deprecatedWarnings, 1);
+assert.equal(deprecatedWarnings, 1); function repeatDeprecated() { deprecations.use("LightProbe"); } repeatDeprecated(); repeatDeprecated(); assert.equal(deprecations.report().events.filter(function(event) { return event.name === "LightProbe"; }).length, 1);
 const frames = new FrameUpdateController({ frameAutoUpdate: false }); let frameUpdates = 0; frames.add(function() { frameUpdates++; });
 frames.updateFrame(1000); frames.updateFrame(1016); assert.equal(frameUpdates, 2); assert.ok(Math.abs(frames.delta - .016) < .00001);
 const timeline = new SynchronizedFrameTimeline(); timeline.calibrate(10, 8); timeline.beginFrame(1, 10); timeline.addEvent("main", 8, 9, { source: "gpu" }); timeline.endFrame(12);
@@ -145,7 +145,7 @@ const diagnostics = new RendererDiagnostics({ ledger: ledger, compilation: compi
 const diagnosticReport = diagnostics.inspect();
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "frameBudget"; }));
 assert.ok(diagnosticReport.warnings.some(function(warning) { return warning.code === "memoryBudget"; }));
-assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosticReport.deprecations.events.length, 1); assert.equal(diagnostics.capture("validation").trace.traceEvents.length, 1);
+assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosticReport.deprecations.events.length, 2); assert.equal(diagnostics.capture("validation").trace.traceEvents.length, 1);
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
