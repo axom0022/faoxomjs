@@ -122,7 +122,7 @@ const probeVolume = new ProbeVolume({ probes: bake.probes }); assert.equal(probe
 const fixedScheduler = new FixedStepScheduler({ step: .01, maximumSubsteps: 4 }); let fixedSteps = 0; fixedScheduler.add({ fixedUpdate() { fixedSteps++; } }); const fixedResult = fixedScheduler.update(.025); assert.equal(fixedSteps, 2); assert.ok(Math.abs(fixedResult.alpha - .5) < 1e-6);
 assert.match(PhysicalLightingModel.wgsl(), /energyCompensation/); assert.match(PhysicalLightingModel.glsl(), /energyCompensation/);
 assert.match(webGLSource, /F\*energyCompensation/); assert.match(webGLSource, /lightType\[i\]==4/);
-assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/);
+assert.match(webGPUSource, /f \* energyCompensation/); assert.match(webGPUSource, /hemiColor = mix\(light\.kind\.yzw/); assert.match(webGPUSource, /worldOriginHigh/); assert.match(webGPUSource, /preciseTranslation/); assert.match(webGPUSource, /sampleProbeVolume\(input\.worldPosition, n\)/); assert.match(webGPUSource, /binding: 17/); assert.match(webGPUSource, /probeVolumeResources/);
 assert.ok(compilation.report().events.some(function(event) { return event.type === "complete"; }));
 
 const shaderIR = new PortableShaderIR(); shaderIR.addFunction("shared", { parameters: [ { name: "a", type: "f32" }, { name: "b", type: "f32" } ], returnType: "f32", instructions: [ { id: "x", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "y", op: "add", type: "f32", args: [ "a", "b" ] }, { id: "z", op: "mul", type: "f32", args: [ "y", 2 ] } ], return: "z" }); shaderIR.optimize("shared");
@@ -149,4 +149,4 @@ assert.equal(diagnosticReport.timeline.frames.length, 1); assert.equal(diagnosti
 resourceA.destroy(); resourceB.destroy();
 assert.equal(ledger.snapshot().totalBytes, 0);
 
-console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-6", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-renderer-advanced-foundations-7", largeWorld: world.snapshot(), lod: { medium: medium, high: restored.select("center", 800, 9) }, compilation: compilation.report(), memory: memory, lighting: { multiBounce: multiBounce }, diagnostics: { warnings: diagnosticReport.warnings.length }, correctness: true }, null, 2));

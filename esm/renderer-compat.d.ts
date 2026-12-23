@@ -45,6 +45,8 @@ export class WebGPURenderer {
   setSize(width: number, height: number, updateStyle?: boolean): this;
   frameAutoUpdate: boolean;
   highPrecisionWorld: boolean;
+  probeVolume: unknown;
+  setProbeVolume(volume: unknown): this;
   updateFrame(timestamp?: number, context?: unknown): unknown;
   getVertexFormat(attribute: unknown): string;
   getVertexBufferLayout(attribute: any, shaderLocation?: number, stepMode?: "vertex" | "instance"): unknown;
