@@ -6,6 +6,7 @@ import { faoxomcollisioncontact } from "./faoxomcollisioncontact.js";
 import { ContactManifoldCache } from "./ContactManifold.js";
 import { sweptAABB, sweptPlane, sweptRotationalAABB } from "./ContinuousCollision.js";
 import { PhysicsIslandBuilder } from "./PhysicsIsland.js";
+import { DeterministicIslandScheduler } from "./DeterministicIslandScheduler.js";
 import { CCDSolver } from "./CCDSolver.js";
 import { TriMeshBVH } from "./TriMeshBVH.js";
 
@@ -40,6 +41,7 @@ class PhysXom {
         this._broadphaseScratch = new Box3;
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
+        this.islandScheduler = zaika.islandScheduler || (zaika.islandScheduling ? new DeterministicIslandScheduler(zaika.islandScheduling) : null);
         this.islands = [];
         this._islandSleepTimes = new Map;
         this._awakeDynamicBodies = 0;
@@ -216,6 +218,7 @@ class PhysXom {
                 }
             } else {
             this.islands = this.islandBuilder.build(this.bodies, this._stepPairs, this.constraints);
+            if (this.islandScheduler) { var classifiedIslands = this.islandScheduler.classify(this.islands); for (var classifiedIndex = 0; classifiedIndex < classifiedIslands.length; classifiedIndex++) classifiedIslands[classifiedIndex].island.sleeping = !classifiedIslands[classifiedIndex].active; }
             this.stats.islands = this.islands.length;
             this.stats.activeIslands = 0;
             for (var zaikh = 0; zaikh < this.islands.length; zaikh++) if (!this.islands[zaikh].sleeping) this.stats.activeIslands++;

@@ -180,7 +180,8 @@
     "test:physics:fuzz": "node scripts/fuzz-physxom.mjs",
     "validate:renderer:exports": "node scripts/validate-root-renderer-exports.mjs",
     "validate:renderer:advanced": "node scripts/validate-renderer-advanced-foundations.mjs",
-    "validate:futuristic": "node scripts/validate-futuristic-systems.mjs"
+    "validate:futuristic": "node scripts/validate-futuristic-systems.mjs",
+    "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs"
   },
   "publishConfig": {
     "access": "public"

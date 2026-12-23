@@ -307,3 +307,7 @@ export * from "./RuntimeContentFabricator.js";
 export * from "./AdaptiveNPCMind.js";
 export * from "./AutomaticCinematicSystem.js";
 export * from "./AutonomousEngineCertificationSuite.js";
+export * from "./ParallelWorkerTaskGraph.js";
+export * from "./ExactAdaptiveSimulationScheduler.js";
+export * from "./IncrementalStateArchive.js";
+export * from "./DeterministicIslandScheduler.js";

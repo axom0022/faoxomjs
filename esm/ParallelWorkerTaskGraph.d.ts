@@ -1,0 +1,1 @@
+export class ParallelWorkerTaskGraph { constructor(options?: any); add(id: string, definition: any): this; validate(): true; waves(): any[][]; execute(context?: any): Promise<any>; clear(): this; report(): any; }

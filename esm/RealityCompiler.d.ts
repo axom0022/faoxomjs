@@ -7,6 +7,7 @@ export class RealityCompiler {
     order(requested: string[]): any[];
     compile(world: any, options?: any): Promise<any>;
     installProductionStages(adapters?: any): this;
+    compileWorldExecutionPlan(world: any, plan: any, options?: any): Promise<any>;
     invalidate(stageName?: string): this;
     manifest(artifact: any): any;
     report(): any;

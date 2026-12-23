@@ -1,0 +1,1 @@
+export class DeterministicIslandScheduler { constructor(options?: any); classify(islands: any[]): any[]; wakeForBody(body: any, islands: any[]): boolean; solve(islands: any[], solver: any, delta: number, taskGraph?: any): Promise<any>; prune(maximumAge?: number): this; report(): any; }

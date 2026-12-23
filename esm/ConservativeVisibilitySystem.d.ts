@@ -1,0 +1,1 @@
+export class ConservativeVisibilitySystem { constructor(options?: any); invalidate(id?: any): this; beginFrame(cameraToken: any): this; sphereInFrustum(bounds: any, planes?: any[]): boolean; test(object: any, context?: any): any; evaluate(objects: any[], context?: any): any[]; prune(maximumAge?: number): this; report(): any; }

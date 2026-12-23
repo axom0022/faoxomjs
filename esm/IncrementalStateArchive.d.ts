@@ -1,0 +1,1 @@
+export class IncrementalStateArchive { constructor(options?: any); capture(sections: Record<string, any>, options?: any): any; restore(manifestOrId: any, handlers?: Record<string, Function>): any; export(manifestOrId: any): any; import(packet: any): string; report(): any; }

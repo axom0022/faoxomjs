@@ -1,0 +1,1 @@
+export class WorldExecutionPlan { constructor(options?: any); compile(world: any): this; update(id: any, changes: any): boolean; flush(upload: Function): number; addDependency(task: string, dependency: string): this; executionOrder(tasks?: string[]): string[]; executeSmall(callback: Function, context?: any): any; snapshot(): any; report(): any; }

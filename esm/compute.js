@@ -13,3 +13,7 @@ export * from "../src/extras/RuntimeContentFabricator.js";
 export * from "../src/extras/AdaptiveNPCMind.js";
 export * from "../src/extras/AutomaticCinematicSystem.js";
 export * from "../src/extras/AutonomousEngineCertificationSuite.js";
+export * from "../src/extras/ParallelWorkerTaskGraph.js";
+export * from "../src/extras/ExactAdaptiveSimulationScheduler.js";
+export * from "../src/extras/IncrementalStateArchive.js";
+export * from "../src/extras/DeterministicIslandScheduler.js";
