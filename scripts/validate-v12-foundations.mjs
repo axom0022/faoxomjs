@@ -28,6 +28,7 @@ import { SafeGPUResourceRegistry } from "../src/renderers/SafeGPUResourceRegistr
 import { StaticMegaBuffer } from "../src/renderers/StaticMegaBuffer.js";
 import { SparseVoxelOctreeReflections, sparseVoxelReflectionWGSL } from "../src/renderers/SparseVoxelOctreeReflections.js";
 import { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
+import { gpuCloudLightingWGSL } from "../src/renderers/GPUCloudVolume.js";
 import { GPUSoftBodySimulation, gpuFluidDensityWGSL, gpuFluidHashWGSL, gpuFluidIntegrateWGSL, gpuSoftBodyWGSL } from "../src/renderers/GPUDeformableSimulation.js";
 import { FramePresentationPacer, frameInterpolationWGSL } from "../src/renderers/TemporalFrameSynthesis.js";
 import { SpatialContextCompiler } from "../src/extras/SpatialContext.js";
@@ -40,7 +41,7 @@ import { WorldExecutionPlan } from "../src/renderers/WorldExecutionPlan.js";
 var cost = new ExecutionCostModel({ sampleRate: 1, confidenceSamples: 2 });
 cost.observe("compiled", 1, 100, 1000); cost.observe("compiled", 1, 100, 1000);
 assert.equal(cost.confidence("compiled"), 1);
-assert.equal(cost.choose([ { name: "compiled", cost: 1 }, { name: "direct", cost: 3 } ]), "compiled"); var framepacer = new FramePresentationPacer({ refreshRate: 100, maximumQueue: 3 }); framepacer.enqueue("a", 0).enqueue("b", 20); var pacedframe = framepacer.sample(10); assert.equal(pacedframe.previous, "a"); assert.equal(pacedframe.current, "b"); assert.equal(pacedframe.interpolation, .5); assert.match(frameInterpolationWGSL, /forwardFlowTexture/); assert.match(frameInterpolationWGSL, /repaired/); assert.match(gpuFluidHashWGSL, /atomicExchange/); assert.match(gpuFluidDensityWGSL, /while\(link!=0u\)/); assert.match(gpuFluidIntegrateWGSL, /while\(link!=0u\)/); assert.match(gpuSoftBodyWGSL, /adjacencyOffsets/); assert.match(gpuSoftBodyWGSL, /alpha=p\.gravity\.w/);
+assert.equal(cost.choose([ { name: "compiled", cost: 1 }, { name: "direct", cost: 3 } ]), "compiled"); var framepacer = new FramePresentationPacer({ refreshRate: 100, maximumQueue: 3 }); framepacer.enqueue("a", 0).enqueue("b", 20); var pacedframe = framepacer.sample(10); assert.equal(pacedframe.previous, "a"); assert.equal(pacedframe.current, "b"); assert.equal(pacedframe.interpolation, .5); assert.match(frameInterpolationWGSL, /forwardFlowTexture/); assert.match(frameInterpolationWGSL, /repaired/); assert.match(gpuFluidHashWGSL, /atomicExchange/); assert.match(gpuFluidDensityWGSL, /while\(link!=0u\)/); assert.match(gpuFluidIntegrateWGSL, /while\(link!=0u\)/); assert.match(gpuSoftBodyWGSL, /adjacencyOffsets/); assert.match(gpuSoftBodyWGSL, /alpha=p\.gravity\.w/); assert.match(gpuCloudLightingWGSL, /previousLighting/); assert.match(gpuCloudLightingWGSL, /outputShadow/); assert.match(gpuCloudLightingWGSL, /outputPrecipitation/);
 
 var entities = new TypedEntityStore({ capacity: 16 }), entity = entities.create({ id: 7, position: { x: 1, y: 2, z: 3 } });
 assert.equal(entity.position.y, 2); entity.destroy(); assert.equal(entity.alive, false); assert.throws(function() { return entity.id; }, /stale/);

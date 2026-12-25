@@ -63,14 +63,16 @@ export class GPUIndirectDrawBuffer {
 
 export class GPUCloudVolume {
   width: number; height: number; depth: number; texture: any; view: any; stats: any;
-  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number });
-  update(weather?: any, options?: { position?: any; time?: number; encoder?: any }): this;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number; temporalWeight?: number });
+  update(weather?: any, options?: { position?: any; time?: number; encoder?: any; sunDirection?: ArrayLike<number> | { x: number; y: number; z: number }; sunColor?: ArrayLike<number> | { r: number; g: number; b: number }; sunIntensity?: number; lightStep?: number; extinction?: number; powder?: number }): this;
   samplingWGSL(group?: number, binding?: number, name?: string): string;
-  bindings(): { texture: any; dimensions: number[]; format: string };
+  weatherSamplingWGSL(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): { texture: any; lighting: any; shadow: any; precipitation: any; dimensions: number[]; format: string; lightingFormat: string; weatherFormat: string };
   readDensity(x: number, y: number, z: number): Promise<number>;
   report(): any;
   dispose(): this;
 }
+export const gpuCloudLightingWGSL: string;
 export const gpuCloudVolumeWGSL: string;
 
 export class GPUFluidSimulation {
