@@ -105,6 +105,11 @@
       "types": "./esm/react.d.ts",
       "default": "./esm/react.js"
     },
+    "./react-fiber": {
+      "types": "./esm/react-fiber.d.ts",
+      "import": "./esm/react-fiber.js",
+      "default": "./esm/react-fiber.js"
+    },
     "./controls": {
       "types": "./esm/controls.d.ts",
       "default": "./esm/controls.js"
@@ -200,6 +205,14 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@babylonjs/core": "9.26.1",
