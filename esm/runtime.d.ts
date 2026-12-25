@@ -321,6 +321,21 @@ export class StateArchive {
   restore(bytes: Uint8Array | ArrayBuffer, handlers?: Record<string, (value: any, inspection: any) => void>, options?: any): { metadata: any; created: number; checksum: string; sections: Record<string, any> };
   report(): any;
 }
+export interface BinaryStateSection { hash: number; bytes: Uint8Array; }
+export interface BinaryStateSnapshot { format: "faoxom-binary-state-1"; id: string; tick: number; metadata: any; sections: Record<string, BinaryStateSection>; bytes: number; }
+export interface BinaryStateDiff { format: "faoxom-binary-diff-1"; base: string; id: string; tick: number; metadata: any; changed: Record<string, BinaryStateSection>; removed: string[]; }
+export class BinaryStateArchive {
+  constructor(options?: { maximumBytes?: number; maximumSnapshots?: number });
+  readonly stats: Record<string, number>;
+  encode(value: any): Uint8Array;
+  decode(bytes: Uint8Array): any;
+  capture(sections: Record<string, any | (() => any)>, options?: { tick?: number; metadata?: any }): BinaryStateSnapshot;
+  restore(snapshotOrId: BinaryStateSnapshot | string, handlers?: Record<string, (value: any, snapshot: BinaryStateSnapshot) => void>): { id: string; tick: number; metadata: any; sections: Record<string, any> };
+  diff(base: BinaryStateSnapshot | string, next: BinaryStateSnapshot | string): BinaryStateDiff;
+  apply(base: BinaryStateSnapshot | string, diff: BinaryStateDiff): BinaryStateSnapshot;
+  report(): any;
+}
+export function binaryhash(bytes: Uint8Array): number;
 export interface WorkflowNode { id: string; handler: string; depends?: string[]; input?: any; condition?: boolean | ((state: any) => boolean | Promise<boolean>); retries?: number; timeout?: number; capability?: string; options?: any; }
 export class WorkflowRuntime {
   handlers: Map<string, Function>; nodes: Map<string, WorkflowNode>; order: string[] | null; lastRun: any; stats: Record<string, number>;
