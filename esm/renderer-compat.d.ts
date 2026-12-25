@@ -21,11 +21,14 @@ export class WebGLRenderer {
     stencil?: boolean;
     preserveDrawingBuffer?: boolean;
     powerPreference?: WebGLPowerPreference;
+    maxShaderDiagnostics?: number;
+    onShaderDiagnostic?: (diagnostic: { phase: string; type: string; log: string; source: string; frame: number }, renderer: WebGLRenderer) => void;
     [key: string]: unknown;
   });
   setSize(width: number, height: number, updateStyle?: boolean): this;
   frameAutoUpdate: boolean;
   highPrecisionWorld: boolean;
+  shaderDiagnostics: Array<{ phase: string; type: string; log: string; source: string; frame: number }>;
   updateFrame(timestamp?: number, context?: unknown): unknown;
   render(scene: unknown, camera: unknown): unknown;
   setRenderTarget(target: WebGLRenderTarget | null): this;
