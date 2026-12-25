@@ -336,6 +336,15 @@ export class BinaryStateArchive {
   report(): any;
 }
 export function binaryhash(bytes: Uint8Array): number;
+export class MicroSceneCodec {
+  constructor(options?: { maximumBytes?: number; prefix?: string });
+  encode(state: any, metadata?: any): string;
+  decode(hash: string): { state: any; metadata: any; hash: string };
+  write(state: any, metadata?: any, locationTarget?: { hash: string }): string;
+  read(hash?: string): { state: any; metadata: any; hash: string };
+  report(): any;
+}
+export function microscenehash(bytes: Uint8Array): string;
 export interface CollaborationTransport { send(packet: any): void; subscribe(listener: (packet: any) => void): (() => void); close?(): void; }
 export class CollaborationTransportHub {
   constructor(collaboration: any, options?: { room?: string; maximumSeen?: number; enabled?: boolean });

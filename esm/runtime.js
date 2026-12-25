@@ -12,4 +12,5 @@ export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive
 export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
 export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "../src/extras/SpatialContext.js";
 export { CollaborationTransportHub } from "../src/extras/CollaborationTransport.js";
+export { MicroSceneCodec, microscenehash } from "../src/extras/MicroSceneCodec.js";
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";

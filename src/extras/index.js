@@ -317,6 +317,7 @@ export * from "./IncrementalStateArchive.js";
 export * from "./BinaryStateArchive.js";
 export * from "./SpatialAccessibilityTree.js";
 export * from "./SpatialContext.js";
+export * from "./MicroSceneCodec.js";
 export * from "./DeterministicIslandScheduler.js";
 export * from "./ProductionWorkloadGraph.js";
 export * from "./AdaptiveSubsystemOrchestrator.js";
