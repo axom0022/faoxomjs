@@ -1516,3 +1516,4 @@ export * from "./RegionSynchronizationSession.js";
 export * from "./IncrementalRollbackStore.js";
 export * from "./ExecutionOptimizationCertification.js";
 export * from "./ProductionWorkerPool.js";
+export * from "./ParallelRadixSorter.js";

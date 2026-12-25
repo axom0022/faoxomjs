@@ -23,3 +23,4 @@ export * from "../src/extras/RegionSynchronizationSession.js";
 export * from "../src/extras/IncrementalRollbackStore.js";
 export * from "../src/extras/ExecutionOptimizationCertification.js";
 export * from "../src/extras/ProductionWorkerPool.js";
+export * from "../src/extras/ParallelRadixSorter.js";
