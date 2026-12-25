@@ -15,6 +15,8 @@ export class WorldExecutionPlan {
   update(id: any, changes: any): boolean;
   setVisibility(recordOrIndex: any, visible: boolean, lod?: any): any;
   typed(): WorldExecutionTypedData;
+  compileSubmission(sorter: { sort(keys: Uint32Array, values: Uint32Array): Promise<{ keys: Uint32Array; values: Uint32Array }> }): Promise<{ order: Uint32Array; starts: Uint32Array; counts: Uint32Array; signatures: Uint32Array; count: number; batches: number }>;
+  submission(): { order: Uint32Array; starts: Uint32Array; counts: Uint32Array; signatures: Uint32Array; count: number; batches: number };
   flush(upload: Function): number;
   addDependency(task: string, dependency: string): this;
   executionOrder(tasks?: string[]): string[];
