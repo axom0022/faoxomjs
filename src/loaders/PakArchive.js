@@ -5,6 +5,10 @@ var pakmagic = new Uint8Array([ 70, 65, 79, 88, 80, 65, 75, 12 ]);
 function pakhash(zauqa) { var zauqb = 2166136261; for (var zauqc = 0; zauqc < zauqa.length; zauqc++) zauqb = Math.imul(zauqb ^ zauqa[zauqc], 16777619) >>> 0; return zauqb >>> 0; }
 function pakpath(zauqa) { zauqa = String(zauqa).replace(/\\/g, "/").replace(/^\/+/, ""); var zauqb = zauqa.split("/"), zauqc = []; for (var zauqd = 0; zauqd < zauqb.length; zauqd++) { var zauqe = zauqb[zauqd]; if (!zauqe || zauqe === ".") continue; if (zauqe === "..") throw new Error("Pak archive path cannot escape its root"); zauqc.push(zauqe); } if (!zauqc.length) throw new Error("Pak archive path is empty"); return zauqc.join("/"); }
 function pakalign(zauqa) { return zauqa + 15 & ~15; }
+function pakbase64(zauqa) { if (typeof Buffer !== "undefined") return Buffer.from(zauqa).toString("base64"); var zauqb = ""; for (var zauqc = 0; zauqc < zauqa.length; zauqc++) zauqb += String.fromCharCode(zauqa[zauqc]); return btoa(zauqb); }
+function pakunbase64(zauqa) { if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(zauqa, "base64")); var zauqb = atob(zauqa), zauqc = new Uint8Array(zauqb.length); for (var zauqd = 0; zauqd < zauqb.length; zauqd++) zauqc[zauqd] = zauqb.charCodeAt(zauqd); return zauqc; }
+function paksubtle(zauqa) { var zauqb = zauqa || typeof crypto !== "undefined" && crypto; if (!zauqb || !zauqb.subtle) throw new Error("Pak archive signing requires WebCrypto"); return zauqb.subtle; }
+function paksignedbytes(zauqa) { return paktextencoder.encode(JSON.stringify({ format: "faoxom-pak-12", entries: zauqa })); }
 
 class PakArchiveBuilder {
     constructor(zauqa) { zauqa = zauqa || {}; this.entries = new Map; this.maximumbytes = Math.max(1024, Number(zauqa.maximumBytes || 2147483647)); this.stats = { files: 0, sourceBytes: 0, packageBytes: 0, deduplicatedBytes: 0 }; }
@@ -30,12 +34,15 @@ class PakArchiveBuilder {
         var zauqn = new Uint8Array(zauqm), zauqo = new DataView(zauqn.buffer); zauqn.set(pakmagic, 0); zauqo.setUint32(8, 12, true); zauqo.setUint32(12, zauqd.length, true); zauqo.setUint32(16, zauqk, true); zauqo.setUint32(20, zauql.length, true);
         zauqc.forEach(function(zauqa) { zauqn.set(zauqa.bytes, zauqa.offset); }); zauqn.set(zauql, zauqk); this.stats.packageBytes = zauqn.length; return zauqn;
     }
+    async buildSigned(zauqa, zauqb) {
+        zauqb = zauqb || {}; var zauqc = this.build(), zauqd = new DataView(zauqc.buffer, zauqc.byteOffset, zauqc.byteLength), zauqe = zauqd.getUint32(16, true), zauqf = zauqd.getUint32(20, true), zauqg = JSON.parse(paktextdecoder.decode(zauqc.subarray(zauqe, zauqe + zauqf))), zauqh = await paksubtle(zauqb.crypto).sign({ name: "Ed25519" }, zauqa, paksignedbytes(zauqg.entries)), zauqi = { algorithm: "Ed25519", keyId: zauqb.keyId === undefined ? null : String(zauqb.keyId), value: pakbase64(new Uint8Array(zauqh)) }, zauqj = paktextencoder.encode(JSON.stringify({ format: "faoxom-pak-12", entries: zauqg.entries, signature: zauqi })), zauqk = new Uint8Array(zauqe + zauqj.length); zauqk.set(zauqc.subarray(0, zauqe)); zauqk.set(zauqj, zauqe); var zauql = new DataView(zauqk.buffer); zauql.setUint32(20, zauqj.length, true); if (zauqk.length > this.maximumbytes) throw new Error("Pak archive exceeds maximum size"); this.stats.packageBytes = zauqk.length; return zauqk;
+    }
     report() { return { entries: this.entries.size, maximumBytes: this.maximumbytes, stats: Object.assign({}, this.stats) }; }
 }
 
 class PakArchiveReader {
     constructor(zauqa, zauqb) {
-        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0 }; this.cache = new Map;
+        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.publickey = zauqb.publicKey || null; this.requiresignature = zauqb.requireSignature === true; this.cryptoprovider = zauqb.crypto || null; this.signature = null; this.signatureverified = false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0, signatureChecks: 0, signatureFailures: 0 }; this.cache = new Map;
     }
     async range(zauqa, zauqb) {
         if (!Number.isSafeInteger(zauqa) || !Number.isSafeInteger(zauqb) || zauqa < 0 || zauqb < zauqa || this.size && zauqb > this.size) throw new RangeError("Invalid pak archive range");
@@ -47,6 +54,7 @@ class PakArchiveReader {
         var zauqa = await this.range(0, 24); for (var zauqb = 0; zauqb < pakmagic.length; zauqb++) if (zauqa[zauqb] !== pakmagic[zauqb]) throw new Error("Pak archive magic mismatch");
         var zauqc = new DataView(zauqa.buffer, zauqa.byteOffset, zauqa.byteLength), zauqd = zauqc.getUint32(8, true), zauqe = zauqc.getUint32(12, true), zauqf = zauqc.getUint32(16, true), zauqg = zauqc.getUint32(20, true); if (zauqd !== 12) throw new Error("Pak archive version mismatch"); if (this.size && zauqf + zauqg > this.size) throw new Error("Pak archive index range is invalid");
         var zauqh = JSON.parse(paktextdecoder.decode(await this.range(zauqf, zauqf + zauqg))); if (!zauqh || zauqh.format !== "faoxom-pak-12" || !Array.isArray(zauqh.entries) || zauqh.entries.length !== zauqe) throw new Error("Pak archive index is invalid");
+        this.signature = zauqh.signature || null; if ((this.requiresignature || this.publickey) && !this.signature) { this.stats.signatureFailures++; throw new Error("Pak archive signature is required"); } if (this.signature) { if (this.signature.algorithm !== "Ed25519") { this.stats.signatureFailures++; throw new Error("Pak archive signature algorithm is unsupported"); } if (this.publickey) { this.stats.signatureChecks++; var signaturevalid = await paksubtle(this.cryptoprovider).verify({ name: "Ed25519" }, this.publickey, pakunbase64(this.signature.value), paksignedbytes(zauqh.entries)); if (!signaturevalid) { this.stats.signatureFailures++; throw new Error("Pak archive signature verification failed"); } this.signatureverified = true; } else if (this.requiresignature) { this.stats.signatureFailures++; throw new Error("Pak archive public key is required"); } }
         for (var zauqi = 0; zauqi < zauqh.entries.length; zauqi++) { var zauqj = zauqh.entries[zauqi]; zauqj.path = pakpath(zauqj.path); if (!Number.isSafeInteger(zauqj.offset) || !Number.isSafeInteger(zauqj.length) || zauqj.offset < 24 || zauqj.length < 0 || zauqj.offset + zauqj.length > zauqf) throw new Error("Pak archive entry range is invalid"); if (this.entries.has(zauqj.path)) throw new Error("Pak archive index contains duplicate paths"); this.entries.set(zauqj.path, zauqj); var zauqk = this.groups.get(zauqj.group) || []; zauqk.push(zauqj.path); this.groups.set(zauqj.group, zauqk); }
         this.ready = true; return this;
     }
@@ -63,7 +71,7 @@ class PakArchiveReader {
         var zauqg = [], zauqh = Math.min(this.maximumconcurrency, zauqc.length); for (var zauqi = 0; zauqi < zauqh; zauqi++) zauqg.push(pakworker()); await Promise.all(zauqg); return zauqe;
     }
     clearCache() { this.cache.clear(); return this; }
-    report() { return { ready: this.ready, entries: this.entries.size, groups: this.groups.size, cached: this.cache.size, maximumConcurrency: this.maximumconcurrency, stats: Object.assign({}, this.stats) }; }
+    report() { return { ready: this.ready, entries: this.entries.size, groups: this.groups.size, cached: this.cache.size, maximumConcurrency: this.maximumconcurrency, signed: !!this.signature, signatureVerified: this.signatureverified, keyId: this.signature && this.signature.keyId, stats: Object.assign({}, this.stats) }; }
 }
 
 export { PakArchiveBuilder, PakArchiveReader, pakhash, pakpath };

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
 import { WorldSubmissionExecutor } from "../src/renderers/WorldSubmissionExecutor.js";
 import { AdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 import { BinaryStateArchive } from "../src/extras/BinaryStateArchive.js";
@@ -34,6 +35,8 @@ assert.equal(restored.sections.world.tick, 2); assert.deepEqual(Array.from(resto
 
 var packagebytes = new PakArchiveBuilder().add("startup/config.json", "{\"ready\":true}", { group: "startup" }).add("shared/a.bin", new Uint8Array([ 1, 2, 3 ])).add("shared/b.bin", new Uint8Array([ 1, 2, 3 ])).build(), packageReader = new PakArchiveReader(packagebytes, { size: packagebytes.length }); await packageReader.open(); assert.equal(await packageReader.readText("startup/config.json"), "{\"ready\":true}"); assert.deepEqual(Array.from(await packageReader.read("shared/a.bin")), [ 1, 2, 3 ]);
 
+var pakkeys = await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, [ "sign", "verify" ]), signedpackage = await new PakArchiveBuilder().add("signed/config.json", "{}").buildSigned(pakkeys.privateKey, { keyId: "validation", crypto: webcrypto }), signedreader = new PakArchiveReader(signedpackage, { publicKey: pakkeys.publicKey, requireSignature: true, crypto: webcrypto }); await signedreader.open(); assert.equal(signedreader.report().signatureVerified, true); assert.equal(await signedreader.readText("signed/config.json"), "{}");
+
 var spatial = new TypedSpatialBVH({ leafSize: 2 }), center = spatial.insert({ center: [ 0, 0, 0 ], radius: 1 }, "center", { id: 1 }); spatial.insert({ center: [ 8, 0, 0 ], radius: 1 }, "right", { id: 2 }); assert.deepEqual(spatial.querySphere([ 0, 0, 0 ], 2), [ 1 ]); assert.deepEqual(spatial.queryRay([ -5, 0, 0 ], [ 1, 0, 0 ], 20, { first: true }), [ 1 ]); spatial.remove(center); assert.equal(spatial.valid(center), false);
 
 var sortkeys = new Uint32Array([ 9, 1, 9, 2, 1 ]), sortvalues = new Uint32Array([ 0, 1, 2, 3, 4 ]), sorter = new ParallelRadixSorter({ workers: 2, minimumParallel: 2 }), sorted = await sorter.sort(sortkeys, sortvalues); assert.deepEqual(Array.from(sorted.keys), [ 1, 1, 2, 9, 9 ]); assert.deepEqual(Array.from(sorted.values), [ 1, 4, 3, 0, 2 ]);
@@ -53,4 +56,4 @@ var accessibility = new SpatialAccessibilityTree({ reducedMotion: true }); acces
 
 var compilation = new WebGPUCompilationManager, shadermodule = await compilation.createShaderModule({ createShaderModule: function() { return { getCompilationInfo: async function() { return { messages: [] }; } }; } }, "valid", { code: "@compute @workgroup_size(1) fn main() {}" }); assert.ok(shadermodule); compilation.assertReady([ "valid" ]);
 
-console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), spatial: spatial.report(), physics: islandscheduler.report(), submission: { records: submission.count, batches: submission.batches, cpu: submissionexecutor.report(), webgl: webglsubmission.report() }, scheduler: scheduler.report(), adaptive: adaptive.report(), accessibility: accessibility.report(), compilation: compilation.report() }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), signedPak: signedreader.report(), spatial: spatial.report(), physics: islandscheduler.report(), submission: { records: submission.count, batches: submission.batches, cpu: submissionexecutor.report(), webgl: webglsubmission.report() }, scheduler: scheduler.report(), adaptive: adaptive.report(), accessibility: accessibility.report(), compilation: compilation.report() }, null, 2));

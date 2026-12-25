@@ -121,10 +121,11 @@ export class PakArchiveBuilder {
   add(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, options?: PakArchiveEntryOptions): this;
   remove(path: string): boolean;
   build(): Uint8Array;
+  buildSigned(privateKey: CryptoKey, options?: { keyId?: string; crypto?: Crypto }): Promise<Uint8Array>;
   report(): any;
 }
 export class PakArchiveReader {
-  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number });
+  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto });
   open(): Promise<this>;
   entry(path: string): any;
   read(path: string, options?: { verify?: boolean; cache?: boolean }): Promise<Uint8Array>;
