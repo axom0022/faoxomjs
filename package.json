@@ -205,8 +205,12 @@
     "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs",
     "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs",
     "certify:v12:reference": "node --expose-gc scripts/certify-v12-reference-scene.mjs",
-    "certify:v12:release": "npm test && npm run validate:futuristic && npm run validate:execution-optimization && npm run certify:execution-optimization && npm run certify:v12:reference && npm run build:browser && npm run validate:browser-artifact && npm run validate:v12:package",
-    "validate:v12:package": "node scripts/validate-v12-release-package.mjs"
+    "certify:v12:release": "npm test && npm run validate:futuristic && npm run validate:execution-optimization && npm run certify:execution-optimization && npm run certify:v12:reference && npm run build:browser && npm run validate:browser-artifact && npm run validate:v12:xr && npm run validate:v12:package",
+    "validate:v12:package": "node scripts/validate-v12-release-package.mjs",
+    "benchmark:v11-v12": "node benchmarks/v11-v12-comparison.mjs",
+    "certify:v12:profiles": "node scripts/certify-v12-device-profiles.mjs",
+    "validate:v12:xr": "node scripts/validate-v12-xr-contract.mjs",
+    "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js"
   },
   "publishConfig": {
     "access": "public"
