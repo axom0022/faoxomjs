@@ -173,7 +173,8 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12",
+    "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v10": "node scripts/validate-v10.mjs",
     "validate:browser-artifact": "node scripts/validate-browser-artifact.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
