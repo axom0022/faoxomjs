@@ -34,6 +34,7 @@ import { SpatialContextCompiler } from "../src/extras/SpatialContext.js";
 import { TypedEntityStore } from "../src/extras/TypedEntityStore.js";
 import { TypedSpatialBVH } from "../src/extras/TypedSpatialBVH.js";
 import { WebGPUCompilationManager } from "../src/renderers/WebGPUCompilationManager.js";
+import { buildLinearBVH, webgpuSpectralPathTracingWGSL } from "../src/renderers/WebGPUSpectralPathTracingProvider.js";
 import { WorldExecutionPlan } from "../src/renderers/WorldExecutionPlan.js";
 
 var cost = new ExecutionCostModel({ sampleRate: 1, confidenceSamples: 2 });
@@ -63,7 +64,7 @@ var pakkeys = await webcrypto.subtle.generateKey({ name: "Ed25519" }, true, [ "s
 
 var encryptionkey = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [ "encrypt", "decrypt" ]), encryptedbuilder = new PakArchiveBuilder(); await encryptedbuilder.addEncrypted("private/state.json", "{\"tick\":9}", encryptionkey, { keyId: "state", crypto: webcrypto }); var encryptedpackage = encryptedbuilder.build(), encryptedreader = new PakArchiveReader(encryptedpackage, { decryptionKeys: new Map([ [ "state", encryptionkey ] ]), crypto: webcrypto }); await encryptedreader.open(); assert.equal(await encryptedreader.readText("private/state.json"), "{\"tick\":9}"); assert.equal(encryptedreader.report().stats.decryptions, 1);
 
-var spatial = new TypedSpatialBVH({ leafSize: 2 }), center = spatial.insert({ center: [ 0, 0, 0 ], radius: 1 }, "center", { id: 1 }); spatial.insert({ center: [ 8, 0, 0 ], radius: 1 }, "right", { id: 2 }); assert.deepEqual(spatial.querySphere([ 0, 0, 0 ], 2), [ 1 ]); assert.deepEqual(spatial.queryRay([ -5, 0, 0 ], [ 1, 0, 0 ], 20, { first: true }), [ 1 ]); spatial.remove(center); assert.equal(spatial.valid(center), false);
+var spectralbvh = buildLinearBVH(Array.from({ length: 17 }, function(_, index) { return { a: [ index, 0, 0 ], b: [ index, 1, 0 ], c: [ index, 0, 1 ] }; }), 2); assert.equal(spectralbvh.nodes[0].escape, spectralbvh.nodes.length); assert.ok(spectralbvh.nodes.every(function(node) { return node.escape > 0 && node.escape <= spectralbvh.nodes.length; })); assert.match(webgpuSpectralPathTracingWGSL, /nodeIndex=escape/); assert.doesNotMatch(webgpuSpectralPathTracingWGSL, /array<u32,64>/); var spatial = new TypedSpatialBVH({ leafSize: 2 }), center = spatial.insert({ center: [ 0, 0, 0 ], radius: 1 }, "center", { id: 1 }); spatial.insert({ center: [ 8, 0, 0 ], radius: 1 }, "right", { id: 2 }); assert.deepEqual(spatial.querySphere([ 0, 0, 0 ], 2), [ 1 ]); assert.deepEqual(spatial.queryRay([ -5, 0, 0 ], [ 1, 0, 0 ], 20, { first: true }), [ 1 ]); spatial.remove(center); assert.equal(spatial.valid(center), false);
 
 var sortkeys = new Uint32Array([ 9, 1, 9, 2, 1 ]), sortvalues = new Uint32Array([ 0, 1, 2, 3, 4 ]), sorter = new ParallelRadixSorter({ workers: 2, minimumParallel: 2 }), sorted = await sorter.sort(sortkeys, sortvalues); assert.deepEqual(Array.from(sorted.keys), [ 1, 1, 2, 9, 9 ]); assert.deepEqual(Array.from(sorted.values), [ 1, 4, 3, 0, 2 ]);
 
