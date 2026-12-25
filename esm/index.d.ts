@@ -22,6 +22,8 @@ export { DirtyFrameScheduler, installDirtyFrameScheduler } from "./DirtyFrameSch
 export type { DirtyFrameSchedulerOptions } from "./DirtyFrameScheduler.js";
 export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "./AdaptiveRendererRuntime.js";
 export type { AdaptiveRendererPolicy, AdaptiveRendererQuality } from "./AdaptiveRendererRuntime.js";
+export { WorldSubmissionExecutor } from "./WorldSubmissionExecutor.js";
+export type { WorldSubmissionExecutorOptions } from "./WorldSubmissionExecutor.js";
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";
