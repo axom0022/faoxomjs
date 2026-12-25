@@ -86,6 +86,13 @@ export class STLLoader {
   parse(data: ArrayBuffer | string): BufferGeometry;
 }
 
+export class OfflineArchiveExporter {
+  constructor(options?: { maximumBytes?: number; maximumContextTokens?: number; collector?: PrintMeshExporter; contextCompiler?: any });
+  export(scene: any, options?: { title?: string; createdAt?: number; sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; maximumContextTokens?: number; background?: string; foreground?: string }): { format: "html"; html: string; bytes: Uint8Array; hash: string; payloadHash: string; vertices: number; triangles: number; context: any };
+  report(): any;
+}
+export function offlinearchivehash(bytes: Uint8Array): string;
+
 export class BlueprintExporter {
   constructor(options?: { tolerance?: number; collector?: PrintMeshExporter });
   export(scene: any, options?: { sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; view?: "front" | "top" | "side" | "isometric" | [number, number, number]; creaseAngle?: number; width?: number; height?: number; padding?: number; title?: string; background?: string; stroke?: string; strokeWidth?: number; dimensions?: boolean }): { format: "svg"; svg: string; bytes: Uint8Array; edges: number; width: number; height: number; bounds: number[] };

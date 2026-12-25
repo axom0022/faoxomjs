@@ -69,6 +69,7 @@ export * from "./OBJExporter.js";
 export * from "./STLExporter.js";
 export * from "./PrintMeshExporter.js";
 export * from "./BlueprintExporter.js";
+export * from "./OfflineArchiveExporter.js";
 
 export * from "./PLYExporter.js";
 
