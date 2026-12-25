@@ -38,6 +38,8 @@ export * from "./WebGPUResourceManager.js";
 
 export * from "./SafeGPUResourceRegistry.js";
 
+export * from "./DirtyFrameScheduler.js";
+
 export * from "./WebGPURenderer.js";
 
 export * from "./WebGPUPostProcessPass.js";

@@ -18,6 +18,8 @@ export * from "./world.js";
 export { DynamicResolutionScaler, ExecutionCostModel, HardwareTierProfiler, WebGLRenderer, WebGPURenderer, WebGLRenderTarget } from "./renderer-compat.js";
 export { SafeGPUResourceRegistry } from "./SafeGPUResourceRegistry.js";
 export type { SafeGPUResourceHandle, SafeGPUResourceRegistryOptions } from "./SafeGPUResourceRegistry.js";
+export { DirtyFrameScheduler, installDirtyFrameScheduler } from "./DirtyFrameScheduler.js";
+export type { DirtyFrameSchedulerOptions } from "./DirtyFrameScheduler.js";
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";
