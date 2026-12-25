@@ -314,6 +314,7 @@ export * from "./ParallelWorkerTaskGraph.js";
 export * from "./ExactAdaptiveSimulationScheduler.js";
 export * from "./IncrementalStateArchive.js";
 export * from "./BinaryStateArchive.js";
+export * from "./SpatialAccessibilityTree.js";
 export * from "./DeterministicIslandScheduler.js";
 export * from "./ProductionWorkloadGraph.js";
 export * from "./AdaptiveSubsystemOrchestrator.js";

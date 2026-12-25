@@ -9,4 +9,5 @@ export { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.j
 export { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
 export { StateArchive } from "../src/extras/StateArchive.js";
 export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive.js";
+export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";

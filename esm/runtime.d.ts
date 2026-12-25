@@ -336,6 +336,25 @@ export class BinaryStateArchive {
   report(): any;
 }
 export function binaryhash(bytes: Uint8Array): number;
+export interface SpatialAccessibilityOptions { id?: string | number; label?: string; description?: string; role?: string; disabled?: boolean; hidden?: boolean; position?: any | ((object: any) => any); activate?: (object: any, node: any, tree: SpatialAccessibilityTree) => void; actions?: Record<string, Function>; group?: string; order?: number; }
+export class SpatialAccessibilityTree {
+  constructor(options?: { enabled?: boolean; wrap?: boolean; reducedMotion?: boolean; highContrast?: boolean; onFocus?: Function; onActivate?: Function });
+  register(object: any, options?: SpatialAccessibilityOptions): string;
+  update(id: string | number, options?: Partial<SpatialAccessibilityOptions>): boolean;
+  remove(id: string | number): boolean;
+  attach(container?: any): this;
+  detach(): this;
+  sync(): this;
+  focus(id: string | number, moveDomFocus?: boolean): boolean;
+  first(): string | null;
+  move(direction: "left" | "right" | "up" | "down" | "forward" | "back"): string | null;
+  activate(id?: string | number, action?: string): boolean;
+  announce(message: string): this;
+  preferences(): { reducedMotion: boolean; highContrast: boolean };
+  snapshot(): any;
+  report(): any;
+  dispose(): this;
+}
 export interface WorkflowNode { id: string; handler: string; depends?: string[]; input?: any; condition?: boolean | ((state: any) => boolean | Promise<boolean>); retries?: number; timeout?: number; capability?: string; options?: any; }
 export class WorkflowRuntime {
   handlers: Map<string, Function>; nodes: Map<string, WorkflowNode>; order: string[] | null; lastRun: any; stats: Record<string, number>;

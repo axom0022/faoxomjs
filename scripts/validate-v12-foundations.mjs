@@ -6,6 +6,7 @@ import { FrameArena } from "../src/extras/FrameArena.js";
 import { PakArchiveBuilder, PakArchiveReader } from "../src/loaders/PakArchive.js";
 import { ParallelRadixSorter } from "../src/extras/ParallelRadixSorter.js";
 import { SafeGPUResourceRegistry } from "../src/renderers/SafeGPUResourceRegistry.js";
+import { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
 import { TypedEntityStore } from "../src/extras/TypedEntityStore.js";
 import { TypedSpatialBVH } from "../src/extras/TypedSpatialBVH.js";
 import { WebGPUCompilationManager } from "../src/renderers/WebGPUCompilationManager.js";
@@ -37,6 +38,8 @@ var objects = []; for (var objectindex = 0; objectindex < 256; objectindex++) ob
 
 var queued = new Map, nextframe = 1, renders = 0, scheduler = new DirtyFrameScheduler({ render: function() { renders++; } }, { scene: {}, camera: {}, requestFrame: function(callback) { var id = nextframe++; queued.set(id, callback); return id; }, cancelFrame: function(id) { queued.delete(id); } }); scheduler.markDirty(); assert.equal(queued.size, 0); scheduler.start(); var queuedframe = Array.from(queued.entries())[0]; queued.delete(queuedframe[0]); queuedframe[1](10); assert.equal(renders, 1); scheduler.stop();
 
+var accessibility = new SpatialAccessibilityTree({ reducedMotion: true }); accessibility.register({ id: 1, name: "Center", position: { x: 0, y: 0, z: 0 } }); accessibility.register({ id: 2, name: "Right", position: { x: 2, y: 0, z: 0 } }); assert.equal(accessibility.first(), "1"); assert.equal(accessibility.move("right"), "2");
+
 var compilation = new WebGPUCompilationManager, shadermodule = await compilation.createShaderModule({ createShaderModule: function() { return { getCompilationInfo: async function() { return { messages: [] }; } }; } }, "valid", { code: "@compute @workgroup_size(1) fn main() {}" }); assert.ok(shadermodule); compilation.assertReady([ "valid" ]);
 
-console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), spatial: spatial.report(), submission: { records: submission.count, batches: submission.batches }, scheduler: scheduler.report(), compilation: compilation.report() }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), spatial: spatial.report(), submission: { records: submission.count, batches: submission.batches }, scheduler: scheduler.report(), accessibility: accessibility.report(), compilation: compilation.report() }, null, 2));
