@@ -1042,7 +1042,7 @@ export const gpuDirectionalRadiancePropagationWGSL: string;
 export const glossyRadianceEvaluationWGSL: string;
 export class GlossyDirectionalRadianceCache {
   readonly resolution: number; readonly cascadeCount: number; readonly lobeCount: number; readonly cascades: any[];
-  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; device?: any; renderer?: any; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
   configure(center: any): GlossyDirectionalRadianceCache;
   position(cascade: number, x: number, y: number, z: number): number[];
   inject(sample: { position: any; direction: any; radiance?: any; color?: any; cascade?: number; weight?: number; sharpness?: number; distance?: number; mergeThreshold?: number }): boolean;
@@ -1050,6 +1050,7 @@ export class GlossyDirectionalRadianceCache {
   updateFromRays(provider: any, options?: any): Promise<any[]>;
   invalidate(bounds: { min: any; max: any }): number;
   upload(): any;
+  bindings(): { parameters: { buffer: any }; lobes: { buffer: any }; cascadeBytes: number; cascadeCount: number; lobeCount: number } | null;
   snapshot(): any;
   restore(state: any): GlossyDirectionalRadianceCache;
   report(): any;
