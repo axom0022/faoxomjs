@@ -322,8 +322,9 @@ export class GPUOpticalFlowEstimator {
   constructor(deviceOrRenderer: any, options?: { searchRadius?: number; errorScale?: number });
   resize(width: number, height: number): this;
   encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
-  execute(inputs: any, options?: any): this;
-  bindings(): { flow: any; flowTexture: any };
+  encodeBidirectional(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, options?: { width?: number; height?: number; bidirectional?: boolean }): this;
+  bindings(): { flow: any; flowTexture: any; backwardFlow: any; forwardFlow: any; forwardFlowTexture: any };
   report(): any;
   dispose(): this;
 }
@@ -332,11 +333,23 @@ export class ArtifactGatedFrameInterpolator {
   width: number; height: number; outputTexture: any; outputView: any; artifactTexture: any; artifactView: any; stats: Record<string, number | boolean>;
   constructor(deviceOrRenderer: any, options?: { confidenceThreshold?: number; differenceThreshold?: number; reactiveThreshold?: number });
   resize(width: number, height: number): this;
-  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; forwardFlowView?: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
   execute(inputs: any, options?: any): this;
   bindings(): { output: any; outputTexture: any; artifactMap: any; artifactTexture: any };
   report(): any;
   dispose(): this;
+}
+
+export class FramePresentationPacer {
+  interval: number;
+  maximumqueue: number;
+  frames: Array<{ frame: any; timestamp: number }>;
+  stats: Record<string, number>;
+  constructor(options?: { refreshRate?: number; maximumQueue?: number });
+  enqueue(frame: any, timestamp: number): this;
+  sample(timestamp: number): { previous: any; current: any; interpolation: number; presentationTime: number; sourceStart: number; sourceEnd: number } | null;
+  reset(): this;
+  report(): any;
 }
 
 export const opticalFlowWGSL: string;
