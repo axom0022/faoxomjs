@@ -43,7 +43,7 @@ class PakArchiveBuilder {
 
 class PakArchiveReader {
     constructor(zauqa, zauqb) {
-        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.publickey = zauqb.publicKey || null; this.requiresignature = zauqb.requireSignature === true; this.cryptoprovider = zauqb.crypto || null; this.decryptionkeys = zauqb.decryptionKeys || null; this.signature = null; this.signatureverified = false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0, signatureChecks: 0, signatureFailures: 0, decryptions: 0, decryptionFailures: 0 }; this.cache = new Map;
+        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.publickey = zauqb.publicKey || null; this.requiresignature = zauqb.requireSignature === true; this.cryptoprovider = zauqb.crypto || null; this.decryptionkeys = zauqb.decryptionKeys || null; this.signature = null; this.signatureverified = false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.maximumcachebytes = Math.max(0, Number(zauqb.maximumCacheBytes === undefined ? 67108864 : zauqb.maximumCacheBytes)); this.cachebytes = 0; this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0, signatureChecks: 0, signatureFailures: 0, decryptions: 0, decryptionFailures: 0, cacheEvictions: 0 }; this.cache = new Map;
     }
     async range(zauqa, zauqb) {
         if (!Number.isSafeInteger(zauqa) || !Number.isSafeInteger(zauqb) || zauqa < 0 || zauqb < zauqa || this.size && zauqb > this.size) throw new RangeError("Invalid pak archive range");
@@ -60,11 +60,12 @@ class PakArchiveReader {
         this.ready = true; return this;
     }
     entry(zauqa) { if (!this.ready) throw new Error("Pak archive reader is not open"); zauqa = pakpath(zauqa); var zauqb = this.entries.get(zauqa); if (!zauqb) throw new Error("Pak archive entry is unavailable " + zauqa); return zauqb; }
+    cacheEntry(zauqa, zauqb) { if (!this.maximumcachebytes || zauqb.length > this.maximumcachebytes) return false; var zauqc = this.cache.get(zauqa); if (zauqc) { this.cachebytes -= zauqc.length; this.cache.delete(zauqa); } while (this.cache.size && this.cachebytes + zauqb.length > this.maximumcachebytes) { var zauqd = this.cache.keys().next().value, zauqe = this.cache.get(zauqd); this.cache.delete(zauqd); this.cachebytes -= zauqe.length; this.stats.cacheEvictions++; } this.cache.set(zauqa, zauqb); this.cachebytes += zauqb.length; return true; }
     async read(zauqa, zauqb) {
-        zauqb = zauqb || {}; var zauqc = this.entry(zauqa), zauqd = this.cache.get(zauqc.path); if (zauqd) { this.stats.cacheHits++; return zauqd.slice(); }
+        zauqb = zauqb || {}; var zauqc = this.entry(zauqa), zauqd = this.cache.get(zauqc.path); if (zauqd) { this.cache.delete(zauqc.path); this.cache.set(zauqc.path, zauqd); this.stats.cacheHits++; return zauqd.slice(); }
         var zauqe = await this.range(zauqc.offset, zauqc.offset + zauqc.length); if ((zauqb.verify === undefined ? this.verify : zauqb.verify) && pakhash(zauqe) !== zauqc.hash) { this.stats.integrityFailures++; throw new Error("Pak archive entry checksum mismatch " + zauqc.path); }
         if (zauqc.encryption) { if (zauqc.encryption.algorithm !== "AES-GCM") throw new Error("Pak archive encryption algorithm is unsupported"); var keysource = zauqb.decryptionKeys || this.decryptionkeys, encryptionkey = typeof keysource === "function" ? await keysource(zauqc.encryption.keyId, zauqc) : keysource instanceof Map ? keysource.get(zauqc.encryption.keyId) : keysource && keysource.type && keysource.algorithm ? keysource : keysource && keysource[zauqc.encryption.keyId]; if (!encryptionkey) { this.stats.decryptionFailures++; throw new Error("Pak archive decryption key is unavailable " + String(zauqc.encryption.keyId)); } try { var decrypted = await paksubtle(zauqb.crypto || this.cryptoprovider).decrypt({ name: "AES-GCM", iv: pakunbase64(zauqc.encryption.iv), additionalData: paktextencoder.encode(zauqc.path), tagLength: Number(zauqc.encryption.tagLength || 128) }, encryptionkey, zauqe); zauqe = new Uint8Array(decrypted); this.stats.decryptions++; } catch (zauqf) { this.stats.decryptionFailures++; throw new Error("Pak archive decryption failed " + zauqc.path); } }
-        if (zauqb.cache !== false) this.cache.set(zauqc.path, zauqe); this.stats.filesRead++; return zauqe.slice();
+        if (zauqb.cache !== false) this.cacheEntry(zauqc.path, zauqe); this.stats.filesRead++; return zauqe.slice();
     }
     async readText(zauqa, zauqb) { return paktextdecoder.decode(await this.read(zauqa, zauqb)); }
     async readGroup(zauqa, zauqb) {
@@ -72,8 +73,8 @@ class PakArchiveReader {
         async function pakworker() { while (zauqf < zauqc.length) { var zauqa = zauqc[zauqf++]; zauqe[zauqa] = await zauqd.read(zauqa, zauqb); } }
         var zauqg = [], zauqh = Math.min(this.maximumconcurrency, zauqc.length); for (var zauqi = 0; zauqi < zauqh; zauqi++) zauqg.push(pakworker()); await Promise.all(zauqg); return zauqe;
     }
-    clearCache() { this.cache.clear(); return this; }
-    report() { return { ready: this.ready, entries: this.entries.size, groups: this.groups.size, cached: this.cache.size, maximumConcurrency: this.maximumconcurrency, signed: !!this.signature, signatureVerified: this.signatureverified, keyId: this.signature && this.signature.keyId, stats: Object.assign({}, this.stats) }; }
+    clearCache() { this.cache.clear(); this.cachebytes = 0; return this; }
+    report() { return { ready: this.ready, entries: this.entries.size, groups: this.groups.size, cached: this.cache.size, cacheBytes: this.cachebytes, maximumCacheBytes: this.maximumcachebytes, maximumConcurrency: this.maximumconcurrency, signed: !!this.signature, signatureVerified: this.signatureverified, keyId: this.signature && this.signature.keyId, stats: Object.assign({}, this.stats) }; }
 }
 
 export { PakArchiveBuilder, PakArchiveReader, pakhash, pakpath };

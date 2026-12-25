@@ -150,7 +150,7 @@ export class PakArchiveBuilder {
   report(): any;
 }
 export class PakArchiveReader {
-  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto; decryptionKeys?: CryptoKey | Map<string | null, CryptoKey> | Record<string, CryptoKey> | ((keyId: string | null, entry: any) => CryptoKey | Promise<CryptoKey>) });
+  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; maximumCacheBytes?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto; decryptionKeys?: CryptoKey | Map<string | null, CryptoKey> | Record<string, CryptoKey> | ((keyId: string | null, entry: any) => CryptoKey | Promise<CryptoKey>) });
   open(): Promise<this>;
   entry(path: string): any;
   read(path: string, options?: { verify?: boolean; cache?: boolean; decryptionKeys?: any; crypto?: Crypto }): Promise<Uint8Array>;
