@@ -123,15 +123,14 @@ class CompiledWorldRuntime {
         for (var index = 0; index < this.plan.records.length; index++) {
             var record = this.plan.records[index], source = record.source, bounds = record.bounds || source && (source.boundingSphere || source.geometry && source.geometry.boundingSphere);
             if (simpleVisibility && !(source.lodLevels || source.levels)) {
-                record.visible = source.visible !== false;
+                this.plan.setVisibility(record, source.visible !== false, record.lod);
                 if (record.visible) visible++; else rejected++;
                 continue;
             }
-            if (!bounds) { record.visible = source.visible !== false; visible += record.visible ? 1 : 0; rejected += record.visible ? 0 : 1; continue; }
+            if (!bounds) { this.plan.setVisibility(record, source.visible !== false, record.lod); visible += record.visible ? 1 : 0; rejected += record.visible ? 0 : 1; continue; }
             var object = { id: record.id, version: source.version || source._transformVersion || source.matrixWorldVersion || 0, bounds: bounds, projectedPixels: this.projected(record, camera), levels: source.lodLevels || source.levels };
             var result = this.visibility.test(object, { cameraToken: this.visibility.cameraToken, planes: planes, occlusion: this.evidence ? function(value) { return this.evidence.evidence(value); }.bind(this) : null });
-            record.visible = result.visible && source.visible !== false;
-            record.lod = result.lod;
+            this.plan.setVisibility(record, result.visible && source.visible !== false, result.lod);
             source.compiledVisibility = record.visible;
             source.compiledLOD = result.lod;
             if (record.visible) visible++; else rejected++;
