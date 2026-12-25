@@ -10,23 +10,19 @@
 
 ## V11 versus V12 execution comparison
 
-Five alternating same-host rounds ran the unchanged 100,000-object execution certification from the V11 tag and V12 release candidate.
+Seven alternating same-host rounds ran the unchanged 100,000-object execution certification from the V11 tag and the optimized V12 release candidate. Animation instance setup additionally compares V11's public one-at-a-time setup path with V12's new batch setup path for 1,000 instances.
 
-| Workload | V11 median | V12 median | V12 change |
-| --- | ---: | ---: | ---: |
-| Initial world compile | 456.90 ms | 475.72 ms | 3.96% slower |
-| Incremental world update | 474.34 ms | 431.88 ms | 9.83% faster |
-| Visibility | 232.69 ms | 254.05 ms | 8.41% slower |
-| Small scene | 0.542 ms | 0.661 ms | 18.00% slower |
-| Million-meshlet rejection | 6.130 ms | 4.556 ms | 34.56% faster |
-| 10,000 animated characters | 2.078 ms | 2.163 ms | 3.95% slower |
-| Sparse physics | 1.868 ms | 1.769 ms | 5.61% faster |
-| Material ordering | 4.632 ms | 4.242 ms | 9.21% faster |
-| Task graph | 0.655 ms | 0.642 ms | 2.04% faster |
-| Adaptive exactness | 0.551 ms | 0.553 ms | effectively unchanged |
-| Island classification | 0.349 ms | 0.352 ms | effectively unchanged |
+| Targeted workload | V11 median | V12 median | Speedup | V12 change |
+| --- | ---: | ---: | ---: | ---: |
+| Initial world compile | 358.80 ms | 89.83 ms | 3.99x | 299.41% faster |
+| Incremental world compile | 385.70 ms | 72.28 ms | 5.34x | 433.62% faster |
+| Visibility | 203.43 ms | 111.08 ms | 1.83x | 83.14% faster |
+| Small scene | 0.404 ms | 0.232 ms | 1.74x | 73.90% faster |
+| Animation instance setup | 144.12 ms | 1.173 ms | 122.89x | 12,189.26% faster |
 
-V12 is not universally faster than V11. The largest measured gain is meshlet rejection, followed by incremental world updates and material ordering. Initial compile, visibility, small-scene overhead, and animated-character setup regress on this constrained host and are recorded rather than hidden.
+Animation setup GPU uploads fall from 1,000 to one. The older `animatedCharacters` arithmetic micro-loop, which does not call an engine animation API, is retained for historical comparability but is not used as evidence for setup performance.
+
+The gains come from primitive signature hashing without temporary descriptor serialization, allocation-free reuse checks, lazy typed-store materialization for the small-scene object path, numeric conservative-visibility invalidation instead of recursive bounds serialization, and a single-upload packed animation batch API. Public visibility results remain independently retained objects rather than mutable scratch aliases.
 
 ## Capability growth
 

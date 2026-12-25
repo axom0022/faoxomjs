@@ -18,6 +18,8 @@ const objects = [ { id: "a", geometryId: 1, materialId: 1, version: 0 }, { id: "
 const plan = new WorldExecutionPlan({ smallSceneThreshold: 8 }).compile(objects);
 assert.equal(plan.report().smallSceneFastPath, true);
 assert.equal(plan.batches.size, 1);
+assert.notEqual(plan.signature({ geometryId: 1, materialId: 1, layer: 1 }), plan.signature({ geometryId: 1, materialId: 1, static: true }));
+assert.notEqual(plan.signature({ geometryId: 1, materialId: 1 }), plan.signature({ geometryId: 1, materialId: 1, pass: "transparent" }));
 assert.equal(plan.executeSmall(function(records) { return records.length; }), 2);
 plan.compile(objects);
 assert.equal(plan.report().stats.reused, 2);
@@ -42,9 +44,13 @@ const visibility = new ConservativeVisibilitySystem({ confirmations: 2, transiti
 const visibleObject = { id: "cube", version: 1, bounds: { center: [ 0, 0, 0 ], radius: 1 }, projectedPixels: 200, levels: [ { minimumPixels: 100, name: "high" }, { minimumPixels: 0, name: "low" } ] };
 const occlusion = function(object, context) { return { occluded: true, conservative: true, cameraToken: context.cameraToken, objectVersion: object.version }; };
 visibility.beginFrame("camera-a");
-assert.equal(visibility.test(visibleObject, { cameraToken: "camera-a", occlusion: occlusion }).visible, true);
+const firstVisibilityResult = visibility.test(visibleObject, { cameraToken: "camera-a", occlusion: occlusion });
+assert.equal(firstVisibilityResult.visible, true);
 visibility.beginFrame("camera-a");
-assert.equal(visibility.test(visibleObject, { cameraToken: "camera-a", occlusion: occlusion }).visible, false);
+const secondVisibilityResult = visibility.test(visibleObject, { cameraToken: "camera-a", occlusion: occlusion });
+assert.equal(secondVisibilityResult.visible, false);
+assert.notEqual(firstVisibilityResult, secondVisibilityResult);
+assert.equal(firstVisibilityResult.visible, true);
 visibility.beginFrame("camera-b");
 assert.equal(visibility.test(visibleObject, { cameraToken: "camera-b", occlusion: occlusion }).visible, true);
 visibleObject.version++;

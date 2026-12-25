@@ -760,6 +760,7 @@ export class GPUAnimationPipeline {
   setMesh(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; joints: ArrayLike<number>; weights: ArrayLike<number>; morph?: ArrayLike<number>; morphPositions?: ArrayLike<number> }): this;
   setPalettes(palettes: Array<ArrayLike<number> | { matrices: ArrayLike<number> }>): this;
   addInstance(values?: { paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }): number;
+  addInstances(values: number | Array<{ paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }>): { first: number; count: number };
   updateInstance(id: number, values?: any): this;
   encode(encoder: any): this;
   execute(): this;

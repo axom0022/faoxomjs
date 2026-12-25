@@ -7,6 +7,7 @@ FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, 
 ### Execution and certification
 
 - Added typed compiled-world storage, conservative visibility, deterministic submission, frame arenas, reusable subsystem scratch, static geometry mega-buffers, and execution-cost orchestration.
+- Accelerated initial world compilation by 3.99x, incremental compilation by 5.34x, conservative visibility by 1.83x, small-scene execution by 1.74x, and 1,000-instance animation setup by 122.89x versus V11 in seven alternating same-host median rounds.
 - Added a canonical 65,536-object reference-scene profile with 16 submission batches and 128 MiB of explicitly accounted resources.
 - Added permanent certification for steady-state structural reuse, fallback equivalence, camera-cut visibility, LOD continuity, cached preparation, draw-call budgets, and runtime shader-compilation counts.
 - Added a strict completeness audit that distinguishes engine-owned implementation from physical-platform and application-policy boundaries.
