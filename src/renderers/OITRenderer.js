@@ -12,6 +12,9 @@ class OITRenderer {
         this.far = Math.max(1, zatkb.far === undefined ? 100 : zatkb.far);
         this.SENTINEL = 4294967295;
         this.objects = [];
+        this._cameraMatrix = new Matrix4;
+        this._cameraUpload = new Float32Array(36);
+        this._zeroCounter = new Uint32Array(1);
         this.stats = {
             fragments: 0,
             overflow: 0,
@@ -247,8 +250,8 @@ class OITRenderer {
         var zatkd = this.renderer.device;
         if (!zatkc || !zatkc.projectionMatrix || !zatkc.matrixWorldInverse) throw new Error("OITRenderer.render requires a camera");
         var zatke = zatkb ? zatkb instanceof GPUTexture ? zatkb.createView() : zatkb : this.dummyDepth.createView();
-        var zatkf = (new Matrix4).multiplyMatrices(zatkc.projectionMatrix, zatkc.matrixWorldInverse);
-        var zatkg = new Float32Array(36);
+        var zatkf = this._cameraMatrix.multiplyMatrices(zatkc.projectionMatrix, zatkc.matrixWorldInverse);
+        var zatkg = this._cameraUpload; zatkg.fill(0);
         zatkg.set(zatkf.elements, 0);
         zatkg.set(zatkc.matrixWorldInverse.elements, 16);
         zatkg[32] = this.width;
@@ -257,7 +260,7 @@ class OITRenderer {
         zatkg[35] = this.nodeCapacity;
         zatkd.queue.writeBuffer(this.cameraBuffer, 0, zatkg);
         zatkd.queue.writeBuffer(this.headBuffer, 0, this.sentinelFill);
-        zatkd.queue.writeBuffer(this.counterBuffer, 0, new Uint32Array(1));
+        zatkd.queue.writeBuffer(this.counterBuffer, 0, this._zeroCounter);
         var zatkh = zatkd.createBindGroup({
             layout: this.insertLayout,
             entries: [ {

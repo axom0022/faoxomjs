@@ -10,6 +10,8 @@ import { deformedPosition, deformPositions } from "../src/geometries/DeformedGeo
 import { faoxomfbxresolvenode } from "../src/core/faoxomfbxresolvenode.js";
 import { VirtualShadowLightManager } from "../src/renderers/VirtualShadowLightManager.js";
 import { VTShadowBaker } from "../src/textures/VTShadowBaker.js";
+import { WorldExecutionPlan } from "../src/renderers/WorldExecutionPlan.js";
+import { IncrementalStateArchive } from "../src/extras/IncrementalStateArchive.js";
 
 function fakeDevice() {
   let bufferId = 0;
@@ -131,6 +133,13 @@ function resource(name) { return { view: { name: name + "View" }, sampler: { nam
   await VTShadowBaker.prototype.bakeAll.call(fake, 0); assert.equal(maximum, 2); assert.deepEqual(commits, ["0:0:0", "0:1:0", "0:0:1", "0:1:1"], "parallel shadow baking must commit in stable page order");
 }
 
+{
+  const plan = new WorldExecutionPlan({ typedCapacity: 4 }); plan.compile([{ id: 1, geometryId: 2, materialId: 3 }, { id: 2, geometryId: 1, materialId: 4 }]);
+  const keysBuffer = plan.submissionkeys.buffer, valuesBuffer = plan.submissionvalues.buffer, sorter = { async sort(keys, values) { const order = Array.from(values).sort((a, b) => keys[a] - keys[b]); return { keys: Uint32Array.from(order, index => keys[index]), values: Uint32Array.from(order) }; } };
+  await plan.compileSubmission(sorter); await plan.compileSubmission(sorter); assert.equal(plan.submissionkeys.buffer, keysBuffer); assert.equal(plan.submissionvalues.buffer, valuesBuffer);
+  const archive = new IncrementalStateArchive, encoder = archive.encoder, decoder = archive.decoder; const manifest = archive.capture({ world: { value: 1 } }); archive.restore(manifest); assert.equal(archive.encoder, encoder); assert.equal(archive.decoder, decoder);
+}
+
 function fakeEncoder() {
   return {
     passes: [],
@@ -166,4 +175,4 @@ function fakeEncoder() {
   assert.ok(Array.from(uniqueBuffers).every(buffer => buffer.destroyed === 1), "aliased buffers must be destroyed exactly once");
 }
 
-console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, physicsStepContainers: true, rollbackHashScratch: true, xrDepthPingPong: true, batchDeformation: true, boundedFbxDecode: true, boundedShadowFeedback: true, boundedShadowBaking: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, physicsStepContainers: true, rollbackHashScratch: true, xrDepthPingPong: true, batchDeformation: true, boundedFbxDecode: true, boundedShadowFeedback: true, boundedShadowBaking: true, submissionSortWorkspace: true, archiveCodecs: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));
