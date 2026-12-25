@@ -3,6 +3,7 @@ import { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 import { WebGPUWavefrontPipeline } from "../src/renderers/WebGPUWavefrontPipeline.js";
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
 import { Matrix4, Vector3 } from "../src/math/index.js";
+import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
 
 function fakeDevice() {
   let bufferId = 0;
@@ -73,6 +74,15 @@ function resource(name) { return { view: { name: name + "View" }, sampler: { nam
   assert.deepEqual(calls[3].snapshot, [1, 2, 3, 4, 5, 6]);
 }
 
+{
+  const world = new PhysicsWorld({ gravity: new Vector3() });
+  const contactMaps = new Set([world._activeContacts, world._stepContacts]);
+  const activeKeys = world._sleepActiveKeys, touching = world._sleepTouching, stale = world._sleepStaleKeys;
+  for (let index = 0; index < 8; index++) { world.flushContactEvents(); contactMaps.add(world._activeContacts); contactMaps.add(world._stepContacts); world.updateSleeping(1 / 60); }
+  assert.equal(contactMaps.size, 2, "physics contact processing must rotate two retained maps");
+  assert.equal(world._sleepActiveKeys, activeKeys); assert.equal(world._sleepTouching, touching); assert.equal(world._sleepStaleKeys, stale);
+}
+
 function fakeEncoder() {
   return {
     passes: [],
@@ -108,4 +118,4 @@ function fakeEncoder() {
   assert.ok(Array.from(uniqueBuffers).every(buffer => buffer.destroyed === 1), "aliased buffers must be destroyed exactly once");
 }
 
-console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, physicsStepContainers: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));

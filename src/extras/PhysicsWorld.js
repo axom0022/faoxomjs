@@ -38,6 +38,9 @@ class PhysXom {
         this._activeContacts = new Map;
         this._stepContacts = new Map;
         this._stepPairs = null;
+        this._sleepActiveKeys = new Set;
+        this._sleepTouching = new Set;
+        this._sleepStaleKeys = [];
         this._broadphaseScratch = new Box3;
         this.manifolds = new ContactManifoldCache(zaika.manifolds);
         this.islandBuilder = new PhysicsIslandBuilder;
@@ -165,9 +168,13 @@ class PhysXom {
             zaikb++;
         }
     }
+    copyActiveContacts() {
+        this._stepContacts.clear();
+        this._activeContacts.forEach(function(zaika, zaikb) { this._stepContacts.set(zaikb, zaika); }, this);
+    }
     singleStep(zaika) {
         var zaikaa = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
-        this._stepContacts = new Map;
+        this._stepContacts.clear();
         this.manifolds.beginFrame();
         for (var zaikb = 0; zaikb < this.controllers.length; zaikb++) this.controllers[zaikb].preStep(zaika);
         for (var zaikc = 0; zaikc < this.ragdolls.length; zaikc++) this.ragdolls[zaikc].preStep(zaika);
@@ -178,7 +185,7 @@ class PhysXom {
         if (zaikfa) {
             this.manifolds.manifolds.forEach(function(manifold) { manifold.touched = true; manifold.untouchedFrames = 0; });
             this.manifolds.endFrame();
-            this._stepContacts = new Map(this._activeContacts);
+            this.copyActiveContacts();
             this.stats.steps++;
             this.stats.bodies = this.bodies.length;
             this.stats.broadphasePairs = 0;
@@ -202,7 +209,7 @@ class PhysXom {
             this.stats.islands = this.islands.length;
             this.stats.activeIslands = 0;
             this.manifolds.manifolds.forEach(function(manifold) { manifold.touched = true; manifold.untouchedFrames = 0; });
-            this._stepContacts = new Map(this._activeContacts);
+            this.copyActiveContacts();
         } else {
             this._stepPairs = this.collectPotentialPairs();
             this.stats.broadphasePairs = this._stepPairs.length;
@@ -261,7 +268,7 @@ class PhysXom {
         this._activeContacts.forEach(function(zaikb, zaikc) {
             if (!zaika._stepContacts.has(zaikc) && zaika.onCollisionEnd) zaika.onCollisionEnd(zaikb.bodyA, zaikb.bodyB, zaikb);
         });
-        this._activeContacts = this._stepContacts;
+        var zaike = this._activeContacts; this._activeContacts = this._stepContacts; this._stepContacts = zaike; this._stepContacts.clear();
     }
     resolveContinuous() {
         for (var zaika = 0; zaika < this.bodies.length; zaika++) {
@@ -440,8 +447,8 @@ class PhysXom {
         }
     }
     updateSleeping(dt) {
-        var activeKeys = new Set, touching = new Set;
-        this._stepContacts.forEach(function(contact) { if (!contact.sensor) { touching.add(contact.bodyA); touching.add(contact.bodyB); } });
+        var activeKeys = this._sleepActiveKeys, touching = this._sleepTouching; activeKeys.clear(); touching.clear();
+        this._activeContacts.forEach(function(contact) { if (!contact.sensor) { touching.add(contact.bodyA); touching.add(contact.bodyB); } });
         for (var islandIndex = 0; islandIndex < this.islands.length; islandIndex++) {
             var island = this.islands[islandIndex], keyParts = [], stable = true;
             for (var bodyIndex = 0; bodyIndex < island.bodies.length; bodyIndex++) {
@@ -455,7 +462,7 @@ class PhysXom {
             for (var member = 0; member < island.bodies.length; member++) island.bodies[member].sleepTime = elapsed;
             if (elapsed > .75) for (var sleepingMember = 0; sleepingMember < island.bodies.length; sleepingMember++) island.bodies[sleepingMember].sleep();
         }
-        var stale = []; this._islandSleepTimes.forEach(function(value, key) { if (!activeKeys.has(key)) stale.push(key); });
+        var stale = this._sleepStaleKeys; stale.length = 0; this._islandSleepTimes.forEach(function(value, key) { if (!activeKeys.has(key)) stale.push(key); });
         for (var staleIndex = 0; staleIndex < stale.length; staleIndex++) this._islandSleepTimes.delete(stale[staleIndex]);
     }
     snapshot() {
