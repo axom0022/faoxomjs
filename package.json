@@ -212,7 +212,8 @@
     "validate:v12:xr": "node scripts/validate-v12-xr-contract.mjs",
     "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js",
     "validate:performance-workspaces": "node scripts/validate-v12-performance-workspaces.mjs",
-    "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs"
+    "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs",
+    "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs"
   },
   "publishConfig": {
     "access": "public"

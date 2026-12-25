@@ -4,6 +4,12 @@ import { WebGPUWavefrontPipeline } from "../src/renderers/WebGPUWavefrontPipelin
 import { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
 import { Matrix4, Vector3 } from "../src/math/index.js";
 import { PhysicsWorld } from "../src/extras/PhysicsWorld.js";
+import { hashRollbackState } from "../src/extras/RollbackSimulation.js";
+import { WebXRDepthSensing } from "../src/extras/WebXRDepthSensing.js";
+import { deformedPosition, deformPositions } from "../src/geometries/DeformedGeometry.js";
+import { faoxomfbxresolvenode } from "../src/core/faoxomfbxresolvenode.js";
+import { VirtualShadowLightManager } from "../src/renderers/VirtualShadowLightManager.js";
+import { VTShadowBaker } from "../src/textures/VTShadowBaker.js";
 
 function fakeDevice() {
   let bufferId = 0;
@@ -83,6 +89,48 @@ function resource(name) { return { view: { name: name + "View" }, sampler: { nam
   assert.equal(world._sleepActiveKeys, activeKeys); assert.equal(world._sleepTouching, touching); assert.equal(world._sleepStaleKeys, stale);
 }
 
+{
+  function legacyHash(value, seed = 2166136261) { let hash = seed >>> 0; const update = byte => { hash ^= byte; hash = Math.imul(hash, 16777619) >>> 0; }, walk = item => { if (item === null) return update(0); const type = typeof item; if (type === "number") { for (const byte of new Uint8Array(new Float64Array([item]).buffer)) update(byte); return; } if (type === "boolean") return update(item ? 1 : 2); if (type === "string") { for (let i = 0; i < item.length; i++) { const code = item.charCodeAt(i); update(code & 255); update(code >>> 8); } return; } if (ArrayBuffer.isView(item)) { for (const byte of new Uint8Array(item.buffer, item.byteOffset, item.byteLength)) update(byte); return; } if (item instanceof ArrayBuffer) { for (const byte of new Uint8Array(item)) update(byte); return; } if (Array.isArray(item)) { update(3); for (const entry of item) walk(entry); return; } if (type === "object") { update(4); for (const key of Object.keys(item).sort()) { walk(key); walk(item[key]); } } }; walk(value); return hash >>> 0; }
+  const state = { tick: 42, values: [1.25, -0, Infinity, new Float32Array([2, 3])], nested: { enabled: true, name: "state" } };
+  assert.equal(hashRollbackState(state), legacyHash(state), "rollback hash bytes must remain compatible");
+  const reentrant = { get value() { hashRollbackState({ nested: 7 }); return 3.5; } };
+  assert.equal(hashRollbackState(reentrant), legacyHash({ value: 3.5 }), "reentrant hashing must use an independent numeric scratch lane");
+}
+
+{
+  const depth = new WebXRDepthSensing({ smoothing: .5 }), identities = new Set(), frame = { getDepthInformation() { return { width: 2, height: 1, data: new Uint16Array([1000, 2000]), rawValueToMeters: .001 }; } };
+  for (let index = 0; index < 8; index++) { assert.equal(depth.update(frame, {}), true); identities.add(depth.meters); }
+  assert.equal(identities.size, 2, "XR CPU depth must ping-pong two retained buffers"); assert.deepEqual(Array.from(depth.copyDepth()), [1, 2]); assert.equal(depth.stats.depthBufferResizes, 1);
+}
+
+{
+  let skeletonUpdates = 0;
+  const identity = new Matrix4(), positions = new Float32Array([0, 0, 0, 1, 0, 0]), attribute = { count: 2, getX(index) { return positions[index * 3]; }, getY(index) { return positions[index * 3 + 1]; }, getZ(index) { return positions[index * 3 + 2]; } };
+  const object = { geometry: { attributes: { position: attribute, skinIndex: { array: new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0]), itemSize: 4 }, skinWeight: { array: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]), itemSize: 4 } }, morphAttributes: { position: [] } }, skeleton: { boneMatrices: new Float32Array(identity.elements), update() { skeletonUpdates++; } }, bindMatrix: identity, bindMatrixInverse: identity };
+  const scalar = deformedPosition(object, 1, new Vector3()).toArray();
+  assert.deepEqual(Array.from(deformPositions(object)), [0, 0, 0, 1, 0, 0]); assert.deepEqual(scalar, [1, 0, 0]); assert.equal(skeletonUpdates, 2, "batch deformation must update the skeleton once for the entire batch");
+}
+
+{
+  const buffer = new ArrayBuffer(16), view = new DataView(buffer); view.setFloat32(0, 1.5, true); view.setFloat32(4, 2.5, true);
+  const root = { properties: [{ type: "f", value: null, offset: 0, length: 4, count: 1, encoding: 0 }], children: [{ properties: [{ type: "f", value: null, offset: 4, length: 4, count: 1, encoding: 0 }], children: [] }] };
+  await faoxomfbxresolvenode(root, null, buffer, { maximumConcurrency: 2 });
+  assert.equal(root.properties[0].value[0], 1.5); assert.equal(root.children[0].properties[0].value[0], 2.5);
+}
+
+{
+  let active = 0, maximum = 0, serial = 0;
+  const manager = new VirtualShadowLightManager({}, { feedbackConcurrency: 2, mapFactory(light) { const order = serial++; return { async readFeedback() { active++; maximum = Math.max(maximum, active); await new Promise(resolve => setTimeout(resolve, (2 - order) * 2)); active--; return [{ id: order, level: 0, weight: 1 }]; }, schedule(requests) { return requests; }, renderPages() {}, dispose() {} }; } });
+  manager.register("a", { position: {} }); manager.register("b", { position: {} }); manager.register("c", { position: {} });
+  const scheduled = await manager.processFeedback({ maxPages: 3 }); assert.equal(maximum, 2, "shadow feedback concurrency must remain bounded"); assert.deepEqual(scheduled.map(entry => entry.page.id), [0, 1, 2], "feedback completion order must not change deterministic commit order");
+}
+
+{
+  let active = 0, maximum = 0; const commits = [];
+  const fake = { shadowVT: { maxMip: 0, layers: 1, tableSide() { return 2; } }, _bakeSlots: [{}, {}], async _renderPage(mip, x, y) { active++; maximum = Math.max(maximum, active); await new Promise(resolve => setTimeout(resolve, x ? 1 : 3)); active--; return `${mip}:${x}:${y}`; }, _commitPage(mip, x, y, value) { commits.push(value); } };
+  await VTShadowBaker.prototype.bakeAll.call(fake, 0); assert.equal(maximum, 2); assert.deepEqual(commits, ["0:0:0", "0:1:0", "0:0:1", "0:1:1"], "parallel shadow baking must commit in stable page order");
+}
+
 function fakeEncoder() {
   return {
     passes: [],
@@ -118,4 +166,4 @@ function fakeEncoder() {
   assert.ok(Array.from(uniqueBuffers).every(buffer => buffer.destroyed === 1), "aliased buffers must be destroyed exactly once");
 }
 
-console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, physicsStepContainers: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-performance-workspaces-1", rendererBindGroupCaching: true, webglUniformScratch: true, physicsStepContainers: true, rollbackHashScratch: true, xrDepthPingPong: true, batchDeformation: true, boundedFbxDecode: true, boundedShadowFeedback: true, boundedShadowBaking: true, wavefrontGenerationInvalidation: true, retainedBounceSettings: true, correctness: true }, null, 2));

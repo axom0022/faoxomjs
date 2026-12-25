@@ -73,6 +73,14 @@ class GPUParticles {
         };
         this.depthFormat = zatab.depthFormat || "depth24plus";
         this.time = 0;
+        this._simUpload = new Float32Array(32);
+        this._attractorUpload = new Float32Array(32);
+        this._collisionUpload = new Float32Array(40);
+        this._keyUpload = new Float32Array(8);
+        this._renderUpload = new Float32Array(28);
+        this._viewProjectionScratch = new Matrix4;
+        this._inverseViewProjectionScratch = new Matrix4;
+        this._counterUpload = new Uint32Array(1);
         this.stats = {
             updates: 0,
             simPasses: 0,
@@ -181,7 +189,7 @@ class GPUParticles {
         this.device.queue.writeBuffer(this.indicesbuffer, 0, zatae);
         this._mirror = zataa.slice();
         this.stats.collisions = 0;
-        this.device.queue.writeBuffer(this.collisioncounter, 0, new Uint32Array([ 0 ]));
+        this._counterUpload[0] = 0; this.device.queue.writeBuffer(this.collisioncounter, 0, this._counterUpload);
         return this;
     }
     _buildGPU() {
@@ -440,7 +448,7 @@ class GPUParticles {
     }
     _serializeSim(zataa) {
         var zatab = this.emitter;
-        var zatac = new Float32Array(32);
+        var zatac = this._simUpload; zatac.fill(0);
         zatac[0] = zataa;
         zatac[1] = this.seed;
         zatac[2] = this.gravity;
@@ -474,7 +482,7 @@ class GPUParticles {
         zatac[30] = this.fade.out;
         zatac[31] = this.attractors.length;
         this.device.queue.writeBuffer(this.simuniform, 0, zatac);
-        var zatad = new Float32Array(32);
+        var zatad = this._attractorUpload; zatad.fill(0);
         for (var zatae = 0; zatae < 4; zatae++) {
             var zataf = this.attractors[zatae];
             if (!zataf) break;
@@ -520,10 +528,10 @@ class GPUParticles {
         var zatad = this.device;
         this._serializeSim(zatac);
         var zatae = !!(zatab.depthView && zatab.camera);
-        var zataf = new Float32Array(40);
+        var zataf = this._collisionUpload; zataf.fill(0);
         if (zatae) {
-            var zatag = (new Matrix4).multiplyMatrices(zatab.camera.projectionMatrix, zatab.camera.matrixWorldInverse);
-            var zatah = zatag.clone().invert();
+            var zatag = this._viewProjectionScratch.multiplyMatrices(zatab.camera.projectionMatrix, zatab.camera.matrixWorldInverse);
+            var zatah = this._inverseViewProjectionScratch.copy(zatag).invert();
             zataf.set(zatag.elements, 0);
             zataf.set(zatah.elements, 16);
             zataf[32] = zatab.camera.position.x;
@@ -579,7 +587,7 @@ class GPUParticles {
         if (zatab.camera) {
             var zatak = zatab.camera;
             var zatal = zatak.matrixWorld.elements;
-            var zatam = new Float32Array(8);
+            var zatam = this._keyUpload; zatam.fill(0);
             zatam[0] = zatak.position.x;
             zatam[1] = zatak.position.y;
             zatam[2] = zatak.position.z;
@@ -614,9 +622,9 @@ class GPUParticles {
         if (!zatab) throw new Error("render requires a depth texture or view");
         if (zatab.createView) zatab = zatab.createView();
         if (!zatac || !zatac.projectionMatrix || !zatac.matrixWorldInverse) throw new Error("render requires a camera");
-        var zatad = (new Matrix4).multiplyMatrices(zatac.projectionMatrix, zatac.matrixWorldInverse);
+        var zatad = this._viewProjectionScratch.multiplyMatrices(zatac.projectionMatrix, zatac.matrixWorldInverse);
         var zatae = zatac.matrixWorld.elements;
-        var zataf = new Float32Array(28);
+        var zataf = this._renderUpload; zataf.fill(0);
         for (var zatag = 0; zatag < 16; zatag++) zataf[zatag] = zatad.elements[zatag];
         zataf[16] = zatae[0];
         zataf[17] = zatae[1];

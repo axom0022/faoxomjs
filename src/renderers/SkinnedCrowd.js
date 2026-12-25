@@ -66,6 +66,7 @@ class SkinnedCrowd {
             g: faoxomvalue(zatze.ambient && zatze.ambient.g, .25),
             b: faoxomvalue(zatze.ambient && zatze.ambient.b, .25)
         };
+        this._poseMatrixScratch = new Matrix4;
         this._cloneRig();
         this._bakePoses();
         var zatzm = zatzh.array.length / zatzh.itemSize;
@@ -287,6 +288,15 @@ class SkinnedCrowd {
             } ]
         });
         this.agents = [];
+        this._staticData = new Float32Array(this.capacity * 20);
+        this._dynamicData = new Float32Array(this.capacity * 4);
+        this._instanceMatrices = new Float32Array(this.capacity * 16);
+        this._instanceValues = new Float32Array(this.capacity * 4);
+        this._countsData = new Float32Array(4);
+        this._renderData = new Float32Array(36);
+        this._matrixScratch = new Matrix4;
+        this._scaleScratch = new Vector3(1, 1, 1);
+        this._upAxis = new Vector3(0, 1, 0);
         this._writeAgents(zatzl);
     }
     _vertexBuffer(zatza) {
@@ -367,7 +377,7 @@ class SkinnedCrowd {
                 var zatzh = zatzf > 0 ? zatzf * zatzg / zatzb : 0;
                 this._applyClipToClone(zatze, zatzh);
                 for (var zatzi = 0; zatzi < zatzc; zatzi++) {
-                    var zatzj = (new Matrix4).multiplyMatrices(this._cloneBones[zatzi].matrixWorld, this._restInverses[zatzi]);
+                    var zatzj = this._poseMatrixScratch.multiplyMatrices(this._cloneBones[zatzi].matrixWorld, this._restInverses[zatzi]);
                     zatzj.toArray(this.poseData, (zatzd * zatzb + zatzg) * zatzc * 16 + zatzi * 16);
                 }
             }
@@ -397,16 +407,14 @@ class SkinnedCrowd {
         };
     }
     _writeAgents(zatza) {
-        this.agents = [];
-        var zatzb = new Float32Array(this.capacity * 20);
-        var zatzc = new Float32Array(this.capacity * 4);
-        var zatzd = new Float32Array(this.capacity * 16);
-        var zatze = new Float32Array(this.capacity * 4);
+        this.agents.length = 0;
+        var zatzb = this._staticData, zatzc = this._dynamicData, zatzd = this._instanceMatrices, zatze = this._instanceValues;
+        zatzb.fill(0); zatzc.fill(0); zatzd.fill(0); zatze.fill(0);
         for (var zatzf = 0; zatzf < zatza.length; zatzf++) {
             var zatzg = zatza[zatzf] || {};
             var zatzh = this._agentDefaults(zatzf);
             if (zatzg.position && zatzg.position.x !== undefined) zatzh.position.set(zatzg.position.x, zatzg.position.y || 0, zatzg.position.z || 0);
-            if (zatzg.rotationY !== undefined) zatzh.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), zatzg.rotationY);
+            if (zatzg.rotationY !== undefined) { zatzh.quaternion.setFromAxisAngle(this._upAxis, zatzg.rotationY); zatzh.rotationYCached = zatzg.rotationY; }
             if (zatzg.quaternion && zatzg.quaternion.w !== undefined) zatzh.quaternion.copy(zatzg.quaternion);
             if (zatzg.scale !== undefined) zatzh.scale = Math.max(1e-4, +zatzg.scale || 1e-4);
             zatzh.clip = faoxomclamp(Math.round(faoxomvalue(zatzg.clip, 0)), 0, this.clipCount - 1);
@@ -419,7 +427,8 @@ class SkinnedCrowd {
                 b: zatzg.tint.b === undefined ? 1 : zatzg.tint.b
             };
             this.agents.push(zatzh);
-            var zatzi = (new Matrix4).compose(zatzh.position, zatzh.quaternion, new Vector3(zatzh.scale, zatzh.scale, zatzh.scale));
+            this._scaleScratch.set(zatzh.scale, zatzh.scale, zatzh.scale);
+            var zatzi = this._matrixScratch.compose(zatzh.position, zatzh.quaternion, this._scaleScratch);
             zatzi.toArray(zatzd, zatzf * 16);
             zatzb[zatzf * 20 + 16] = zatzh.clip;
             zatzb[zatzf * 20 + 17] = zatzh.speed;
@@ -430,10 +439,10 @@ class SkinnedCrowd {
             zatze[zatzf * 4 + 3] = zatzh.tint.b;
         }
         this.agentCount = zatza.length;
-        this.device.queue.writeBuffer(this.instanceMatrixBuffer, 0, zatzd);
-        this.device.queue.writeBuffer(this.instanceDataBuffer, 0, zatze);
-        this.device.queue.writeBuffer(this.staticBuffer, 0, zatzb);
-        this.device.queue.writeBuffer(this.dynBuffer, 0, zatzc);
+        this.device.queue.writeBuffer(this.instanceMatrixBuffer, 0, zatzd, 0, this.agentCount * 16);
+        this.device.queue.writeBuffer(this.instanceDataBuffer, 0, zatze, 0, this.agentCount * 4);
+        this.device.queue.writeBuffer(this.staticBuffer, 0, zatzb, 0, this.agentCount * 20);
+        this.device.queue.writeBuffer(this.dynBuffer, 0, zatzc, 0, this.agentCount * 4);
         this._writeCounts();
         return this;
     }
@@ -446,45 +455,23 @@ class SkinnedCrowd {
     setAgent(zatza, zatzb) {
         this._requireAlive();
         if (zatza < 0 || zatza >= this.agentCount) throw new Error("agent index out of range");
-        var zatzc = {};
-        var zatzd = this.agents[zatza];
-        zatzc.position = {
-            x: zatzd.position.x,
-            y: zatzd.position.y,
-            z: zatzd.position.z
-        };
-        if (zatzd.quaternion) zatzc.quaternion = {
-            x: zatzd.quaternion.x,
-            y: zatzd.quaternion.y,
-            z: zatzd.quaternion.z,
-            w: zatzd.quaternion.w
-        };
-        if (zatzd.rotationYCached !== undefined) zatzc.rotationY = zatzd.rotationYCached;
-        zatzc.scale = zatzd.scale;
-        zatzc.clip = zatzd.clip;
-        zatzc.speed = zatzd.speed;
-        zatzc.offset = zatzd.phase;
-        zatzc.tint = {
-            r: zatzd.tint.r,
-            g: zatzd.tint.g,
-            b: zatzd.tint.b
-        };
-        for (var zatze in zatzb) zatzc[zatze] = zatzb[zatze];
-        this._writeAgents(this.agents.map(function(zatzb, zatzd) {
-            if (zatzd !== zatza) return zatzb;
-            var zatze = zatzc;
-            var zatzf = {
-                position: zatze.position,
-                quaternion: zatze.quaternion,
-                rotationY: zatze.rotationY,
-                scale: zatze.scale,
-                clip: zatze.clip,
-                speed: zatze.speed,
-                offset: zatze.offset,
-                tint: zatze.tint
-            };
-            return zatzf;
-        }));
+        zatzb = zatzb || {}; var zatzc = this.agents[zatza];
+        if (zatzb.position && zatzb.position.x !== undefined) zatzc.position.set(zatzb.position.x, zatzb.position.y || 0, zatzb.position.z || 0);
+        if (zatzb.rotationY !== undefined) zatzc.rotationYCached = zatzb.rotationY;
+        if (zatzb.quaternion && zatzb.quaternion.w !== undefined) zatzc.quaternion.copy(zatzb.quaternion);
+        if (zatzb.scale !== undefined) zatzc.scale = Math.max(1e-4, +zatzb.scale || 1e-4);
+        if (zatzb.clip !== undefined) zatzc.clip = faoxomclamp(Math.round(+zatzb.clip || 0), 0, this.clipCount - 1);
+        if (zatzb.speed !== undefined) zatzc.speed = faoxomvalue(zatzb.speed, 1);
+        if (zatzb.offset !== undefined) zatzc.phase = faoxomclamp(+zatzb.offset, 0, .999999);
+        if (zatzb.phase !== undefined) zatzc.phase = faoxomclamp(+zatzb.phase % 1, 0, .999999);
+        if (zatzb.tint && zatzb.tint.r !== undefined) { zatzc.tint.r = zatzb.tint.r; zatzc.tint.g = zatzb.tint.g === undefined ? 1 : zatzb.tint.g; zatzc.tint.b = zatzb.tint.b === undefined ? 1 : zatzb.tint.b; }
+        this._scaleScratch.set(zatzc.scale, zatzc.scale, zatzc.scale); this._matrixScratch.compose(zatzc.position, zatzc.quaternion, this._scaleScratch).toArray(this._instanceMatrices, zatza * 16);
+        this._staticData[zatza * 20 + 16] = zatzc.clip; this._staticData[zatza * 20 + 17] = zatzc.speed; this._dynamicData[zatza * 4] = zatzc.phase;
+        this._instanceValues[zatza * 4] = zatza; this._instanceValues[zatza * 4 + 1] = zatzc.tint.r; this._instanceValues[zatza * 4 + 2] = zatzc.tint.g; this._instanceValues[zatza * 4 + 3] = zatzc.tint.b;
+        this.device.queue.writeBuffer(this.instanceMatrixBuffer, zatza * 64, this._instanceMatrices, zatza * 16, 16);
+        this.device.queue.writeBuffer(this.instanceDataBuffer, zatza * 16, this._instanceValues, zatza * 4, 4);
+        this.device.queue.writeBuffer(this.staticBuffer, zatza * 80, this._staticData, zatza * 20, 20);
+        this.device.queue.writeBuffer(this.dynBuffer, zatza * 16, this._dynamicData, zatza * 4, 4);
         return this;
     }
     getAgent(zatza) {
@@ -508,7 +495,7 @@ class SkinnedCrowd {
         };
     }
     _writeCounts() {
-        var zatza = new Float32Array(4);
+        var zatza = this._countsData;
         zatza[0] = this.agentCount;
         zatza[1] = this.boneCount;
         zatza[2] = this.phaseCount;
@@ -518,7 +505,7 @@ class SkinnedCrowd {
     update(zatza) {
         this._requireAlive();
         if (zatza === undefined) zatza = 0;
-        var zatzb = new Float32Array(this.capacity * 4);
+        var zatzb = this._dynamicData;
         for (var zatzc = 0; zatzc < this.agentCount; zatzc++) {
             var zatzd = this.agents[zatzc];
             var zatze = this.clips[zatzd.clip] && this.clips[zatzd.clip].duration || 0;
@@ -529,7 +516,7 @@ class SkinnedCrowd {
             }
             zatzb[zatzc * 4] = zatzd.phase;
         }
-        this.device.queue.writeBuffer(this.dynBuffer, 0, zatzb);
+        this.device.queue.writeBuffer(this.dynBuffer, 0, zatzb, 0, this.agentCount * 4);
         var zatzf = this.device.createCommandEncoder();
         var zatzg = zatzf.beginComputePass();
         zatzg.setPipeline(this.computePipeline);
@@ -548,8 +535,8 @@ class SkinnedCrowd {
         if (!zatzb) throw new Error("render requires a depth texture or view");
         if (zatzb.createView) zatzb = zatzb.createView();
         if (!zatzc || !zatzc.projectionMatrix || !zatzc.matrixWorldInverse) throw new Error("render requires a camera");
-        var zatzd = (new Matrix4).multiplyMatrices(zatzc.projectionMatrix, zatzc.matrixWorldInverse);
-        var zatze = new Float32Array(36);
+        var zatzd = this._matrixScratch.multiplyMatrices(zatzc.projectionMatrix, zatzc.matrixWorldInverse);
+        var zatze = this._renderData; zatze.fill(0);
         zatze.set(zatzd.elements, 0);
         zatze[16] = this.lightDirection.x;
         zatze[17] = this.lightDirection.y;

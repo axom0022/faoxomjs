@@ -63,6 +63,15 @@ class VTShadowBaker {
             } ]
         });
         this.blockers = [];
+        this.maximumConcurrency = Math.max(1, Math.min(8, Math.floor(zavgc.maximumConcurrency || 4)));
+        this._bakeSlots = [ { basisBuffer: this.basisBuffer, bakeTarget: this.bakeTarget, bakeBuffer: this.bakeBuffer, bindGroup: this.bindGroup, basisUpload: new Float32Array(16) } ];
+        for (var slotIndex = 1; slotIndex < this.maximumConcurrency; slotIndex++) {
+            var slotBasis = zavgd.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+            var slotTarget = zavgd.createTexture({ size: [ this.shadowVT.pageSize, this.shadowVT.pageSize, 1 ], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+            var slotBuffer = zavgd.createBuffer({ size: zavge * this.shadowVT.pageSize, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+            var slotBind = zavgd.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries: [ { binding: 0, resource: { buffer: slotBasis } } ] });
+            this._bakeSlots.push({ basisBuffer: slotBasis, bakeTarget: slotTarget, bakeBuffer: slotBuffer, bindGroup: slotBind, basisUpload: new Float32Array(16) });
+        }
     }
     lightBasisMatrix() {
         var zavga = this.lightDirection.clone().normalize();
@@ -126,19 +135,20 @@ class VTShadowBaker {
         }
         return zavga;
     }
-    async bakePage(zavga, zavgb, zavgc) {
+    async _renderPage(zavga, zavgb, zavgc, slot) {
+        slot = slot || this._bakeSlots[0];
         var zavgd = this.renderer.device;
         var zavge = this.shadowVT;
         var zavgf = zavge.tableSide(zavga);
         if (zavgb < 0 || zavgc < 0 || zavgb >= zavgf || zavgc >= zavgf) throw new Error("VTShadowBaker.bakePage page out of range");
         var zavgg = this.pageProjection(zavga, zavgb, zavgc);
-        var zavgh = new Float32Array(16);
+        var zavgh = slot.basisUpload;
         zavgh.set(zavgg.elements, 0);
-        zavgd.queue.writeBuffer(this.basisBuffer, 0, zavgh, 0, 16);
+        zavgd.queue.writeBuffer(slot.basisBuffer, 0, zavgh, 0, 16);
         var zavgi = zavgd.createCommandEncoder();
         var zavgj = zavgi.beginRenderPass({
             colorAttachments: [ {
-                view: this.bakeTarget.createView(),
+                view: slot.bakeTarget.createView(),
                 clearValue: {
                     r: 0,
                     g: 0,
@@ -150,7 +160,7 @@ class VTShadowBaker {
             } ]
         });
         zavgj.setPipeline(this.pipeline);
-        zavgj.setBindGroup(0, this.bindGroup);
+        zavgj.setBindGroup(0, slot.bindGroup);
         for (var zavgk = 0; zavgk < this.blockers.length; zavgk++) {
             var zavgl = this.uploadBlockerGeometry(this.blockers[zavgk]);
             if (!zavgl.vertexCount) continue;
@@ -163,46 +173,35 @@ class VTShadowBaker {
         zavgj.end();
         var zavgm = zavge.pageSize;
         zavgi.copyTextureToBuffer({
-            texture: this.bakeTarget
+            texture: slot.bakeTarget
         }, {
-            buffer: this.bakeBuffer,
+            buffer: slot.bakeBuffer,
             bytesPerRow: zavgm * 4,
             rowsPerImage: zavgm
         }, [ zavgm, zavgm, 1 ]);
         zavgd.queue.submit([ zavgi.finish() ]);
         await zavgd.queue.onSubmittedWorkDone();
-        await this.bakeBuffer.mapAsync(GPUMapMode.READ);
-        var zavgn = new Uint8Array(this.bakeBuffer.getMappedRange()).slice();
-        this.bakeBuffer.unmap();
-        var zavgo = zavge.allocateTile();
-        if (zavgo === null) {
-            var zavgp = zavge.evictLRU(1);
-            zavgo = zavgp > 0 ? zavge.allocateTile() : null;
-        }
-        if (zavgo === null) throw new Error("VTShadowBaker could not allocate a tile");
-        zavge.uploadTile(zavgo, zavgn);
-        zavge.setPage(zavga, 0, zavgb, zavgc, zavgo);
-        zavge.flushTable();
+        await slot.bakeBuffer.mapAsync(GPUMapMode.READ);
+        var zavgn = new Uint8Array(slot.bakeBuffer.getMappedRange()).slice();
+        slot.bakeBuffer.unmap();
         return zavgn;
     }
+    _commitPage(zavga, zavgb, zavgc, zavgn) {
+        var zavge = this.shadowVT, zavgo = zavge.allocateTile();
+        if (zavgo === null) { var zavgp = zavge.evictLRU(1); zavgo = zavgp > 0 ? zavge.allocateTile() : null; }
+        if (zavgo === null) throw new Error("VTShadowBaker could not allocate a tile");
+        zavge.uploadTile(zavgo, zavgn); zavge.setPage(zavga, 0, zavgb, zavgc, zavgo); zavge.flushTable(); return zavgn;
+    }
+    async bakePage(zavga, zavgb, zavgc) { return this._commitPage(zavga, zavgb, zavgc, await this._renderPage(zavga, zavgb, zavgc, this._bakeSlots[0])); }
     async bakeAll(zavga) {
-        var zavgb = zavga === undefined ? this.shadowVT.maxMip : Math.min(Math.floor(zavga), this.shadowVT.maxMip);
-        for (var zavgc = 0; zavgc < this.shadowVT.layers; zavgc++) {
-            for (var zavgd = 0; zavgd <= zavgb; zavgd++) {
-                var zavge = this.shadowVT.tableSide(zavgd);
-                for (var zavgf = 0; zavgf < zavge; zavgf++) for (var zavgg = 0; zavgg < zavge; zavgg++) await this.bakePage(zavgd, zavgg, zavgf);
-            }
-        }
-        return this;
+        var zavgb = zavga === undefined ? this.shadowVT.maxMip : Math.min(Math.floor(zavga), this.shadowVT.maxMip), zavgh = [], self = this;
+        async function flushBatch() { if (!zavgh.length) return; var batch = zavgh.splice(0, zavgh.length), results = await Promise.all(batch.map(function(task, index) { return self._renderPage(task.mip, task.x, task.y, self._bakeSlots[index]); })); for (var index = 0; index < batch.length; index++) self._commitPage(batch[index].mip, batch[index].x, batch[index].y, results[index]); }
+        for (var zavgc = 0; zavgc < this.shadowVT.layers; zavgc++) for (var zavgd = 0; zavgd <= zavgb; zavgd++) { var zavge = this.shadowVT.tableSide(zavgd); for (var zavgf = 0; zavgf < zavge; zavgf++) for (var zavgg = 0; zavgg < zavge; zavgg++) { zavgh.push({ mip: zavgd, x: zavgg, y: zavgf }); if (zavgh.length === this._bakeSlots.length) await flushBatch(); } }
+        await flushBatch(); return this;
     }
     dispose() {
-        if (this.basisBuffer) this.basisBuffer.destroy();
-        if (this.bakeTarget) this.bakeTarget.destroy();
-        if (this.bakeBuffer) this.bakeBuffer.destroy();
-        this.basisBuffer = null;
-        this.bakeTarget = null;
-        this.bakeBuffer = null;
-        return this;
+        for (var slotIndex = 0; slotIndex < this._bakeSlots.length; slotIndex++) { var slot = this._bakeSlots[slotIndex]; if (slot.basisBuffer) slot.basisBuffer.destroy(); if (slot.bakeTarget) slot.bakeTarget.destroy(); if (slot.bakeBuffer) slot.bakeBuffer.destroy(); }
+        this._bakeSlots.length = 0; this.basisBuffer = null; this.bakeTarget = null; this.bakeBuffer = null; return this;
     }
 }
 

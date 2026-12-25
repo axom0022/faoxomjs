@@ -1,0 +1,23 @@
+import { performance } from "node:perf_hooks";
+import { hashRollbackState } from "../src/extras/RollbackSimulation.js";
+import { deformedPosition, deformPositions } from "../src/geometries/DeformedGeometry.js";
+import { Matrix4, Vector3 } from "../src/math/index.js";
+import { VTShadowBaker } from "../src/textures/VTShadowBaker.js";
+
+function median(values) { const sorted = values.slice().sort((a, b) => a - b); return sorted[sorted.length >> 1]; }
+function measure(work, rounds = 9) { const samples = []; for (let round = 0; round < rounds + 2; round++) { const start = performance.now(); work(); const elapsed = performance.now() - start; if (round >= 2) samples.push(elapsed); } return { medianMs: median(samples), samplesMs: samples }; }
+function legacyHash(value, seed = 2166136261) { let hash = seed >>> 0; const update = byte => { hash ^= byte; hash = Math.imul(hash, 16777619) >>> 0; }, walk = item => { if (item === null) return update(0); const type = typeof item; if (type === "number") { for (const byte of new Uint8Array(new Float64Array([item]).buffer)) update(byte); return; } if (type === "boolean") return update(item ? 1 : 2); if (type === "string") { for (let index = 0; index < item.length; index++) { const code = item.charCodeAt(index); update(code & 255); update(code >>> 8); } return; } if (ArrayBuffer.isView(item)) { for (const byte of new Uint8Array(item.buffer, item.byteOffset, item.byteLength)) update(byte); return; } if (Array.isArray(item)) { update(3); for (const entry of item) walk(entry); return; } if (type === "object") { update(4); for (const key of Object.keys(item).sort()) { walk(key); walk(item[key]); } } }; walk(value); return hash >>> 0; }
+const state = { tick: 1000, bodies: Array.from({ length: 500 }, (_, index) => ({ id: index, position: [index * .1, index * .2, -index], velocity: [1, 2, 3], awake: index % 3 !== 0 })) };
+const legacyHashResult = measure(() => { for (let index = 0; index < 20; index++) legacyHash(state); });
+const scratchHashResult = measure(() => { for (let index = 0; index < 20; index++) hashRollbackState(state); });
+
+const vertexCount = 5000, positions = new Float32Array(vertexCount * 3); for (let index = 0; index < positions.length; index++) positions[index] = index * .001;
+const attribute = { count: vertexCount, getX(index) { return positions[index * 3]; }, getY(index) { return positions[index * 3 + 1]; }, getZ(index) { return positions[index * 3 + 2]; } }, identity = new Matrix4();
+const mesh = { geometry: { attributes: { position: attribute, skinIndex: { array: new Uint16Array(vertexCount * 4), itemSize: 4 }, skinWeight: { array: Float32Array.from({ length: vertexCount * 4 }, (_, index) => index % 4 === 0 ? 1 : 0), itemSize: 4 } }, morphAttributes: { position: [] } }, skeleton: { boneMatrices: new Float32Array(identity.elements), update() { let value = 0; for (let index = 0; index < 200; index++) value += Math.sin(index); this.value = value; } }, bindMatrix: identity, bindMatrixInverse: identity };
+const scalarDeform = measure(() => { const target = new Vector3; for (let index = 0; index < vertexCount; index++) deformedPosition(mesh, index, target); });
+const batchTarget = new Float32Array(vertexCount * 3), batchDeform = measure(() => deformPositions(mesh, batchTarget));
+
+async function shadowRun(parallel) { let active = 0; const fake = { shadowVT: { maxMip: 0, layers: 1, tableSide() { return 4; } }, _bakeSlots: Array.from({ length: parallel }, () => ({})), async _renderPage(mip, x, y) { active++; await new Promise(resolve => setTimeout(resolve, 2)); active--; return [mip, x, y]; }, _commitPage() {} }; const start = performance.now(); await VTShadowBaker.prototype.bakeAll.call(fake, 0); return performance.now() - start; }
+const sequentialShadow = [], boundedShadow = []; for (let round = 0; round < 7; round++) { sequentialShadow.push(await shadowRun(1)); boundedShadow.push(await shadowRun(4)); }
+const report = { format: "faoxom-v12-remaining-performance-benchmark-1", methodology: { rounds: 9, warmups: 2, statistic: "median", hashBodies: 500, hashIterationsPerRound: 20, deformationVertices: vertexCount, shadowPages: 16 }, rollbackHash: { legacyMedianMs: legacyHashResult.medianMs, scratchMedianMs: scratchHashResult.medianMs, speedup: legacyHashResult.medianMs / scratchHashResult.medianMs }, deformation: { scalarMedianMs: scalarDeform.medianMs, batchMedianMs: batchDeform.medianMs, speedup: scalarDeform.medianMs / batchDeform.medianMs }, shadowBaking: { sequentialMedianMs: median(sequentialShadow), boundedFourLaneMedianMs: median(boundedShadow), speedup: median(sequentialShadow) / median(boundedShadow) } };
+console.log(JSON.stringify(report, null, 2));

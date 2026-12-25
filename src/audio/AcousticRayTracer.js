@@ -16,17 +16,14 @@ function acousticRandom(seed) {
     let state = seed >>> 0;
     return () => { state = state + 1831565813 >>> 0; let value = state; value = Math.imul(value ^ value >>> 15, value | 1); value ^= value + Math.imul(value ^ value >>> 7, value | 61); return ((value ^ value >>> 14) >>> 0) / 4294967296; };
 }
-function acousticDirection(random, hemisphereNormal) {
+function acousticDirection(random, hemisphereNormal, direction = new Vector3) {
     const z = random() * 2 - 1, angle = random() * Math.PI * 2, radius = Math.sqrt(Math.max(0, 1 - z * z));
-    const direction = new Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, z);
+    direction.set(Math.cos(angle) * radius, Math.sin(angle) * radius, z);
     if (hemisphereNormal && direction.dot(hemisphereNormal) < 0) direction.multiplyScalar(-1);
     return direction;
 }
-function acousticClosest(origin, direction, length, point) {
-    const offset = point.clone().sub(origin);
-    const along = Math.max(0, Math.min(length, offset.dot(direction)));
-    const closest = origin.clone().addScaledVector(direction, along);
-    return { along, distance: closest.distanceTo(point) };
+function acousticClosest(origin, direction, length, point, result, offset, closest) {
+    offset.subVectors(point, origin); const along = Math.max(0, Math.min(length, offset.dot(direction))); closest.copy(origin).addScaledVector(direction, along); result.along = along; result.distance = closest.distanceTo(point); return result;
 }
 
 class AcousticMaterial {
@@ -122,19 +119,19 @@ class AcousticRayTracer {
             if (hit) { const material = this._material(hit.faceIndex),zauincidence=Math.abs(direction.dot(hit.normal)); for (let band = 0; band < energy.length; band++) { const zauwavelength=this.speedOfSound/this.frequencies[band],zaudiffraction=options.diffraction===false?0:Math.min(.5,.5*Math.sqrt(zauwavelength/(zauwavelength+2*directDistance*Math.max(.001,1-zauincidence))));energy[band]*=Math.max(material.transmission[band],zaudiffraction);if(zaudiffraction>material.transmission[band])this.stats.diffractions++; } }
             if (energy.some(value => value > energyFloor)) arrivals.push({ time: directDistance / this.speedOfSound, distance: directDistance, bounce: 0, energy, phase:zauphase, direction: direction.clone(), occluded: !!hit });
         }
+        const origin = new Vector3, direction = new Vector3, normalScratch = new Vector3, reflected = new Vector3, scattered = new Vector3, closestOffset = new Vector3, closestPoint = new Vector3, closestResult = { along: 0, distance: 0 }, energy = new Float32Array(this.frequencies.length), receivedScratch = new Float32Array(this.frequencies.length);
         for (let rayIndex = 0; rayIndex < rayCount; rayIndex++) {
-            let origin = source.clone(), direction = acousticDirection(random), pathDistance = 0;
-            const energy = new Float32Array(this.frequencies.length); energy.fill(1 / rayCount);
+            origin.copy(source); acousticDirection(random, null, direction); let pathDistance = 0; energy.fill(1 / rayCount);
             for (let bounce = 0; bounce <= maxBounces && pathDistance < maxDistance; bounce++) {
                 const remaining = maxDistance - pathDistance, hit = this.bvh.raycastFirst(origin, direction, { near: 1e-4, far: remaining });
                 this.stats.triangleTests += this.bvh.lastQueryTriangleTests;
-                const segment = hit ? hit.distance : remaining, receiver = acousticClosest(origin, direction, segment, listener);
+                const segment = hit ? hit.distance : remaining, receiver = acousticClosest(origin, direction, segment, listener, closestResult, closestOffset, closestPoint);
                 this.stats.segments++;
                 if (bounce > 0 && receiver.distance <= receiverRadius) {
-                    const received = new Float32Array(energy); this._attenuate(received, receiver.along);
+                    const received = receivedScratch; received.set(energy); this._attenuate(received, receiver.along);
                     const capture = 1 - receiver.distance / receiverRadius;
                     for (let band = 0; band < received.length; band++) received[band] *= capture;
-                    if (received.some(value => value > energyFloor)) {const zaudistance=pathDistance+receiver.along,zauphase=new Float32Array(this.frequencies.length);for(let zauband=0;zauband<zauphase.length;zauband++)zauphase[zauband]=(zaudistance*this.frequencies[zauband]/this.speedOfSound*Math.PI*2)%(Math.PI*2);arrivals.push({ time: zaudistance / this.speedOfSound, distance: zaudistance, bounce, energy: received, phase:zauphase, direction: direction.clone(), occluded: false });}
+                    if (received.some(value => value > energyFloor)) {const zaudistance=pathDistance+receiver.along,zauphase=new Float32Array(this.frequencies.length);for(let zauband=0;zauband<zauphase.length;zauband++)zauphase[zauband]=(zaudistance*this.frequencies[zauband]/this.speedOfSound*Math.PI*2)%(Math.PI*2);arrivals.push({ time: zaudistance / this.speedOfSound, distance: zaudistance, bounce, energy: new Float32Array(received), phase:zauphase, direction: direction.clone(), occluded: false });}
                 }
                 this._attenuate(energy, segment); pathDistance += segment;
                 if (!hit || bounce === maxBounces) break;
@@ -142,9 +139,9 @@ class AcousticRayTracer {
                 let peak = 0;
                 for (let band = 0; band < energy.length; band++) { energy[band] *= Math.max(0, 1 - material.absorption[band] - material.transmission[band]); peak = Math.max(peak, energy[band]); }
                 if (peak <= energyFloor) break;
-                const normal = hit.normal.clone(); if (direction.dot(normal) > 0) normal.multiplyScalar(-1);
-                const reflected = direction.clone().addScaledVector(normal, -2 * direction.dot(normal)).normalize();
-                if (material.scattering > 0) reflected.lerp(acousticDirection(random, normal), material.scattering).normalize();
+                const normal = normalScratch.copy(hit.normal); if (direction.dot(normal) > 0) normal.multiplyScalar(-1);
+                reflected.copy(direction).addScaledVector(normal, -2 * direction.dot(normal)).normalize();
+                if (material.scattering > 0) reflected.lerp(acousticDirection(random, normal, scattered), material.scattering).normalize();
                 origin.copy(hit.point).addScaledVector(normal, 1e-4); direction.copy(reflected); this.stats.reflections++;
             }
         }
