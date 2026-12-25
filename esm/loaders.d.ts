@@ -115,6 +115,27 @@ export class FBXLoader {
   parse(buffer: ArrayBuffer | string, path?: string): Group;
 }
 
+export interface PakArchiveEntryOptions { mime?: string; encoding?: string; priority?: number; group?: string; metadata?: any; }
+export class PakArchiveBuilder {
+  constructor(options?: { maximumBytes?: number });
+  add(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, options?: PakArchiveEntryOptions): this;
+  remove(path: string): boolean;
+  build(): Uint8Array;
+  report(): any;
+}
+export class PakArchiveReader {
+  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number });
+  open(): Promise<this>;
+  entry(path: string): any;
+  read(path: string, options?: { verify?: boolean; cache?: boolean }): Promise<Uint8Array>;
+  readText(path: string, options?: { verify?: boolean; cache?: boolean }): Promise<string>;
+  readGroup(group: string, options?: { verify?: boolean; cache?: boolean }): Promise<Record<string, Uint8Array>>;
+  clearCache(): this;
+  report(): any;
+}
+export function pakhash(bytes: Uint8Array): number;
+export function pakpath(path: string): string;
+
 export class KTX2Loader {
   manager: LoadingManager;
   constructor(manager?: LoadingManager);

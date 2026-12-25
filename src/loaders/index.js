@@ -24,6 +24,7 @@ export * from "./GLTFLoader.js";
 export * from "./DRACOLoader.js";
 
 export * from "./KTX2Loader.js";
+export * from "./PakArchive.js";
 
 export * from "./STLLoader.js";
 
