@@ -14,11 +14,11 @@ Seven alternating same-host rounds ran the unchanged 100,000-object execution ce
 
 | Targeted workload | V11 median | V12 median | Speedup | V12 change |
 | --- | ---: | ---: | ---: | ---: |
-| Initial world compile | 358.80 ms | 89.83 ms | 3.99x | 299.41% faster |
-| Incremental world compile | 385.70 ms | 72.28 ms | 5.34x | 433.62% faster |
-| Visibility | 203.43 ms | 111.08 ms | 1.83x | 83.14% faster |
-| Small scene | 0.404 ms | 0.232 ms | 1.74x | 73.90% faster |
-| Animation instance setup | 144.12 ms | 1.173 ms | 122.89x | 12,189.26% faster |
+| Initial world compile | 379.19 ms | 75.16 ms | 5.04x | 404.49% faster |
+| Incremental world compile | 376.27 ms | 65.54 ms | 5.74x | 474.12% faster |
+| Visibility | 218.46 ms | 117.20 ms | 1.86x | 86.40% faster |
+| Small scene | 0.412 ms | 0.303 ms | 1.36x | 35.81% faster |
+| Animation instance setup | 149.09 ms | 1.207 ms | 123.47x | 12,247.24% faster |
 
 Animation setup GPU uploads fall from 1,000 to one. The older `animatedCharacters` arithmetic micro-loop, which does not call an engine animation API, is retained for historical comparability but is not used as evidence for setup performance.
 

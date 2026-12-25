@@ -37,6 +37,7 @@ class WorldExecutionPlan {
         this.typedflags = new Uint32Array(this.typedcapacity);
         this.typedsignatures = new Uint32Array(this.typedcapacity);
         this.typedlod = new Int32Array(this.typedcapacity);
+        this.typedtransformflags = new Uint8Array(this.typedcapacity);
         this.submissionorder = new Uint32Array(this.typedcapacity);
         this.submissionstarts = new Uint32Array(this.typedcapacity);
         this.submissioncounts = new Uint32Array(this.typedcapacity);
@@ -47,15 +48,15 @@ class WorldExecutionPlan {
     }
     ensuretyped(zauqa) {
         if (zauqa <= this.typedcapacity) return this;
-        var zauqb = Math.max(zauqa, this.typedcapacity * 2), zauqc = new Float32Array(zauqb * 16), zauqd = new Float32Array(zauqb * 4), zauqe = new Float32Array(zauqb), zauqf = new Uint32Array(zauqb), zauqg = new Uint32Array(zauqb), zauqh = new Int32Array(zauqb);
-        zauqc.set(this.typedtransforms); zauqd.set(this.typedbounds); zauqe.set(this.typedimportance); zauqf.set(this.typedflags); zauqg.set(this.typedsignatures); zauqh.set(this.typedlod);
-        this.typedcapacity = zauqb; this.typedtransforms = zauqc; this.typedbounds = zauqd; this.typedimportance = zauqe; this.typedflags = zauqf; this.typedsignatures = zauqg; this.typedlod = zauqh; var zauqi = new Uint32Array(zauqb), zauqj = new Uint32Array(zauqb), zauqk = new Uint32Array(zauqb), zauql = new Uint32Array(zauqb); zauqi.set(this.submissionorder); zauqj.set(this.submissionstarts); zauqk.set(this.submissioncounts); zauql.set(this.submissionsignatures); this.submissionorder = zauqi; this.submissionstarts = zauqj; this.submissioncounts = zauqk; this.submissionsignatures = zauql; this.stats.typedResizes++;
+        var zauqb = Math.max(zauqa, this.typedcapacity * 2), zauqc = new Float32Array(zauqb * 16), zauqd = new Float32Array(zauqb * 4), zauqe = new Float32Array(zauqb), zauqf = new Uint32Array(zauqb), zauqg = new Uint32Array(zauqb), zauqh = new Int32Array(zauqb), zauqo = new Uint8Array(zauqb);
+        zauqc.set(this.typedtransforms); zauqd.set(this.typedbounds); zauqe.set(this.typedimportance); zauqf.set(this.typedflags); zauqg.set(this.typedsignatures); zauqh.set(this.typedlod); zauqo.set(this.typedtransformflags);
+        this.typedcapacity = zauqb; this.typedtransforms = zauqc; this.typedbounds = zauqd; this.typedimportance = zauqe; this.typedflags = zauqf; this.typedsignatures = zauqg; this.typedlod = zauqh; this.typedtransformflags = zauqo; var zauqi = new Uint32Array(zauqb), zauqj = new Uint32Array(zauqb), zauqk = new Uint32Array(zauqb), zauql = new Uint32Array(zauqb); zauqi.set(this.submissionorder); zauqj.set(this.submissionstarts); zauqk.set(this.submissioncounts); zauql.set(this.submissionsignatures); this.submissionorder = zauqi; this.submissionstarts = zauqj; this.submissioncounts = zauqk; this.submissionsignatures = zauql; this.stats.typedResizes++;
         return this;
     }
     synctyped(zauqa, zauqb) {
-        var zauqm = zauqa * 16; if (zauqb.transform) executioncopy(this.typedtransforms, zauqb.transform, zauqm, 16); else this.typedtransforms.fill(0, zauqm, zauqm + 16);
+        var zauqm = zauqa * 16; if (zauqb.transform) { executioncopy(this.typedtransforms, zauqb.transform, zauqm, 16); this.typedtransformflags[zauqa] = 1; } else if (this.typedtransformflags[zauqa]) { this.typedtransforms.fill(0, zauqm, zauqm + 16); this.typedtransformflags[zauqa] = 0; }
         var zauqc = zauqb.bounds && (zauqb.bounds.center || zauqb.bounds), zauqn = zauqa * 4;
-        if (zauqc) executioncopy(this.typedbounds, zauqc, zauqn, 3); else this.typedbounds.fill(0, zauqn, zauqn + 3);
+        if (zauqc) { this.typedbounds[zauqn] = Number(zauqc[0] === undefined ? zauqc.x || 0 : zauqc[0]); this.typedbounds[zauqn + 1] = Number(zauqc[1] === undefined ? zauqc.y || 0 : zauqc[1]); this.typedbounds[zauqn + 2] = Number(zauqc[2] === undefined ? zauqc.z || 0 : zauqc[2]); } else this.typedbounds.fill(0, zauqn, zauqn + 3);
         this.typedbounds[zauqa * 4 + 3] = Number(zauqb.bounds && (zauqb.bounds.radius === undefined ? zauqb.bounds[3] : zauqb.bounds.radius) || 0);
         this.typedimportance[zauqa] = zauqb.importance;
         this.typedflags[zauqa] = zauqb.visible ? 1 : 0;
@@ -76,7 +77,7 @@ class WorldExecutionPlan {
     synctypedall() { for (var index = 0; index < this.records.length; index++) this.synctyped(index, this.records[index]); this.typedready = true; return this; }
     typed() { if (!this.typedready) this.synctypedall(); return { transforms: this.typedtransforms, bounds: this.typedbounds, importance: this.typedimportance, flags: this.typedflags, signatures: this.typedsignatures, lod: this.typedlod, count: this.records.length }; }
     identity(object, index) { return object.id === undefined ? object.uuid === undefined ? index : object.uuid : object.id; }
-    signature(object) { var geometry = object.geometryId === undefined ? object.geometry && object.geometry.id : object.geometryId, material = object.materialId === undefined ? object.material && object.material.id : object.materialId, hash = executionHashPart(executionHashPart(2166136261, geometry), material); hash = executionHashPart(hash, (Number(object.layer || 0) | 0) ^ 2135587861); hash = executionHashPart(hash, object.pass && object.pass !== "opaque" ? object.pass : 2654435761); return executionHashPart(hash, object.static === true ? 2246822519 : 3266489917); }
+    signature(object) { var geometry = object.geometryId === undefined ? object.geometry && object.geometry.id : object.geometryId, material = object.materialId === undefined ? object.material && object.material.id : object.materialId, hash = 2166136261; hash = typeof geometry === "number" ? Math.imul(hash ^ geometry, 16777619) >>> 0 : executionHashPart(hash, geometry); hash = typeof material === "number" ? Math.imul(hash ^ material, 16777619) >>> 0 : executionHashPart(hash, material); hash = Math.imul(hash ^ ((Number(object.layer || 0) | 0) ^ 2135587861), 16777619) >>> 0; hash = object.pass && object.pass !== "opaque" ? executionHashPart(hash, object.pass) : Math.imul(hash ^ 2654435761, 16777619) >>> 0; return Math.imul(hash ^ (object.static === true ? 2246822519 : 3266489917), 16777619) >>> 0; }
     record(object, index) { var id = this.identity(object, index), signature = this.signature(object); return { id: id, source: object, signature: signature, transform: object.transform || object.matrixWorld || null, bounds: object.bounds || object.boundingSphere || null, visible: object.visible !== false, importance: Number(object.importance === undefined ? 1 : object.importance), version: Number(object.version || 0), order: index, batch: signature }; }
     compile(world) {
         var objects = Array.isArray(world) ? world : world && world.objects || [], previous = this.index, next = new Map, records = new Array(objects.length), reused = 0;
@@ -97,7 +98,7 @@ class WorldExecutionPlan {
     submission() { return { order: this.submissionorder, starts: this.submissionstarts, counts: this.submissioncounts, signatures: this.submissionsignatures, count: this.records.length, batches: this.submissionbatches }; }
     executeSmall(callback, context) { if (this.records.length > this.smallSceneThreshold) return null; return callback(this.records, context, this); }
     snapshot() { return { format: "faoxom-world-execution-plan-1", version: this.version, records: this.records.map(function(record) { return { id: record.id, signature: record.signature, visible: record.visible, importance: record.importance, version: record.version, order: record.order, batch: record.batch }; }), dependencies: Array.from(this.dependencies.entries()) }; }
-    report() { return { version: this.version, records: this.records.length, batches: this.batches.size, dirty: this.dirty.size, smallSceneFastPath: this.records.length <= this.smallSceneThreshold, typedCapacity: this.typedcapacity, typedBytes: this.typedtransforms.byteLength + this.typedbounds.byteLength + this.typedimportance.byteLength + this.typedflags.byteLength + this.typedsignatures.byteLength + this.typedlod.byteLength + this.submissionorder.byteLength + this.submissionstarts.byteLength + this.submissioncounts.byteLength + this.submissionsignatures.byteLength, submissionBatches: this.submissionbatches, stats: Object.assign({}, this.stats) }; }
+    report() { return { version: this.version, records: this.records.length, batches: this.batches.size, dirty: this.dirty.size, smallSceneFastPath: this.records.length <= this.smallSceneThreshold, typedCapacity: this.typedcapacity, typedBytes: this.typedtransforms.byteLength + this.typedbounds.byteLength + this.typedimportance.byteLength + this.typedflags.byteLength + this.typedsignatures.byteLength + this.typedlod.byteLength + this.typedtransformflags.byteLength + this.submissionorder.byteLength + this.submissionstarts.byteLength + this.submissioncounts.byteLength + this.submissionsignatures.byteLength, submissionBatches: this.submissionbatches, stats: Object.assign({}, this.stats) }; }
 }
 
 export { WorldExecutionPlan, executionHash, executionStable };
