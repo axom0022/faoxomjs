@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 import { BinaryStateArchive } from "../src/extras/BinaryStateArchive.js";
 import { DirtyFrameScheduler } from "../src/renderers/DirtyFrameScheduler.js";
 import { ExecutionCostModel } from "../src/renderers/ExecutionCostModel.js";
@@ -38,8 +39,10 @@ var objects = []; for (var objectindex = 0; objectindex < 256; objectindex++) ob
 
 var queued = new Map, nextframe = 1, renders = 0, scheduler = new DirtyFrameScheduler({ render: function() { renders++; } }, { scene: {}, camera: {}, requestFrame: function(callback) { var id = nextframe++; queued.set(id, callback); return id; }, cancelFrame: function(id) { queued.delete(id); } }); scheduler.markDirty(); assert.equal(queued.size, 0); scheduler.start(); var queuedframe = Array.from(queued.entries())[0]; queued.delete(queuedframe[0]); queuedframe[1](10); assert.equal(renders, 1); scheduler.stop();
 
+var adaptiveratios = [], adaptiverenderer = { pixelRatio: 1, render: function() { return true; }, setPixelRatio: function(value) { this.pixelRatio = value; adaptiveratios.push(value); }, info: { render: { calls: 0, triangles: 0 } } }, adaptiveframe = { history: [], _inFrame: false, beginFrame: function() { this._inFrame = true; }, endFrame: function() { this._inFrame = false; }, report: function() { return {}; }, dispose: function() {} }, adaptive = new AdaptiveRendererRuntime(adaptiverenderer, { profiler: { profile: async function() { return { tier: "mid", score: 40 }; } }, frameProfiler: adaptiveframe, resolution: { interval: 1, kp: .1, ki: 0, kd: 0 } }); await adaptive.startup(); var adaptivescale = adaptive.scaler.scale; adaptive.sample(40, 35); assert.ok(adaptive.scaler.scale < adaptivescale); assert.ok(adaptiveratios.length > 0);
+
 var accessibility = new SpatialAccessibilityTree({ reducedMotion: true }); accessibility.register({ id: 1, name: "Center", position: { x: 0, y: 0, z: 0 } }); accessibility.register({ id: 2, name: "Right", position: { x: 2, y: 0, z: 0 } }); assert.equal(accessibility.first(), "1"); assert.equal(accessibility.move("right"), "2");
 
 var compilation = new WebGPUCompilationManager, shadermodule = await compilation.createShaderModule({ createShaderModule: function() { return { getCompilationInfo: async function() { return { messages: [] }; } }; } }, "valid", { code: "@compute @workgroup_size(1) fn main() {}" }); assert.ok(shadermodule); compilation.assertReady([ "valid" ]);
 
-console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), spatial: spatial.report(), submission: { records: submission.count, batches: submission.batches }, scheduler: scheduler.report(), accessibility: accessibility.report(), compilation: compilation.report() }, null, 2));
+console.log(JSON.stringify({ format: "faoxom-v12-foundations-1", correctness: true, entities: entities.report(), arena: arena.report(), resources: registry.report(), archive: archive.report(), pak: packageReader.report(), spatial: spatial.report(), submission: { records: submission.count, batches: submission.batches }, scheduler: scheduler.report(), adaptive: adaptive.report(), accessibility: accessibility.report(), compilation: compilation.report() }, null, 2));

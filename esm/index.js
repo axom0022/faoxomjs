@@ -21,5 +21,6 @@ export { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 export { WebGLRenderTarget } from "../src/renderers/WebGLRenderTarget.js";
 export { SafeGPUResourceRegistry } from "../src/renderers/SafeGPUResourceRegistry.js";
 export { DirtyFrameScheduler, installDirtyFrameScheduler } from "../src/renderers/DirtyFrameScheduler.js";
+export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

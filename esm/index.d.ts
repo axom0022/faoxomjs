@@ -20,6 +20,8 @@ export { SafeGPUResourceRegistry } from "./SafeGPUResourceRegistry.js";
 export type { SafeGPUResourceHandle, SafeGPUResourceRegistryOptions } from "./SafeGPUResourceRegistry.js";
 export { DirtyFrameScheduler, installDirtyFrameScheduler } from "./DirtyFrameScheduler.js";
 export type { DirtyFrameSchedulerOptions } from "./DirtyFrameScheduler.js";
+export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "./AdaptiveRendererRuntime.js";
+export type { AdaptiveRendererPolicy, AdaptiveRendererQuality } from "./AdaptiveRendererRuntime.js";
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

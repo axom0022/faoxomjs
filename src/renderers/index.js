@@ -125,6 +125,7 @@ export * from "./DeviceLossManager.js";
 export * from "./FrameProfiler.js";
 export * from "./ExecutionCostModel.js";
 export * from "./AdaptiveDeviceController.js";
+export * from "./AdaptiveRendererRuntime.js";
 export * from "./GPUFrameBudgetController.js";
 export * from "./GPUDeformableSimulation.js";
 export * from "./GPUWorldClipmap.js";
