@@ -23,5 +23,6 @@ export { SafeGPUResourceRegistry } from "../src/renderers/SafeGPUResourceRegistr
 export { DirtyFrameScheduler, installDirtyFrameScheduler } from "../src/renderers/DirtyFrameScheduler.js";
 export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 export { WorldSubmissionExecutor } from "../src/renderers/WorldSubmissionExecutor.js";
+export { StaticMegaBuffer } from "../src/renderers/StaticMegaBuffer.js";
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

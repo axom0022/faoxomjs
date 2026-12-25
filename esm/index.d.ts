@@ -24,6 +24,8 @@ export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "./Adapt
 export type { AdaptiveRendererPolicy, AdaptiveRendererQuality } from "./AdaptiveRendererRuntime.js";
 export { WorldSubmissionExecutor } from "./WorldSubmissionExecutor.js";
 export type { WorldSubmissionExecutorOptions } from "./WorldSubmissionExecutor.js";
+export { StaticMegaBuffer } from "./StaticMegaBuffer.js";
+export type { StaticMegaBufferHandle, StaticMegaBufferRange } from "./StaticMegaBuffer.js";
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

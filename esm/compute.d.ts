@@ -1506,6 +1506,7 @@ export * from "./AutonomousEngineCertificationSuite.js";
 export * from "./GPUDrivenEverythingPipeline.js";
 export * from "./WorldExecutionPlan.js";
 export * from "./WorldSubmissionExecutor.js";
+export * from "./StaticMegaBuffer.js";
 export * from "./ConservativeVisibilitySystem.js";
 export * from "./ParallelWorkerTaskGraph.js";
 export * from "./ExactAdaptiveSimulationScheduler.js";

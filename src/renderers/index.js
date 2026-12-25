@@ -325,6 +325,7 @@ export * from "./HighPrecisionInstances.js";
 export * from "./GPUDrivenEverythingPipeline.js";
 export * from "./WorldExecutionPlan.js";
 export * from "./WorldSubmissionExecutor.js";
+export * from "./StaticMegaBuffer.js";
 export * from "./ConservativeVisibilitySystem.js";
 export * from "./CompiledWorldRuntime.js";
 export * from "./VisibilityEvidenceProviders.js";
