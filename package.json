@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "11.0.0",
+  "version": "12.0.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./esm/index.js",
@@ -203,7 +203,10 @@
     "validate:renderer:advanced": "node scripts/validate-renderer-advanced-foundations.mjs",
     "validate:futuristic": "node scripts/validate-futuristic-systems.mjs",
     "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs",
-    "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs"
+    "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs",
+    "certify:v12:reference": "node --expose-gc scripts/certify-v12-reference-scene.mjs",
+    "certify:v12:release": "npm test && npm run validate:futuristic && npm run validate:execution-optimization && npm run certify:execution-optimization && npm run certify:v12:reference && npm run build:browser && npm run validate:browser-artifact && npm run validate:v12:package",
+    "validate:v12:package": "node scripts/validate-v12-release-package.mjs"
   },
   "publishConfig": {
     "access": "public"
