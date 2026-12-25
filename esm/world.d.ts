@@ -21,6 +21,23 @@ export interface SpatialBounds {
   max: { x: number; y: number; z: number } | [number, number, number];
 }
 
+export interface TypedSpatialHandle { readonly index: number; readonly generation: number; readonly id: number; }
+export class TypedSpatialBVH {
+  constructor(options?: { capacity?: number; leafSize?: number });
+  readonly stats: Record<string, number>;
+  insert(bounds: SpatialBounds | any, payload?: any, options?: { id?: number }): TypedSpatialHandle;
+  update(handle: TypedSpatialHandle, bounds: SpatialBounds | any): this;
+  remove(handle: TypedSpatialHandle): boolean;
+  valid(handle: TypedSpatialHandle): boolean;
+  build(): this;
+  queryAABB(bounds: SpatialBounds | any, options?: { payloads?: boolean; handles?: boolean }, target?: any[]): any[];
+  querySphere(center: any, radius: number, options?: { payloads?: boolean; handles?: boolean }, target?: any[]): any[];
+  queryRay(origin: any, direction: any, distance?: number, options?: { payloads?: boolean; first?: boolean }, target?: any[]): any[];
+  queryFrustum(planes: any, options?: { payloads?: boolean }, target?: any[]): any[];
+  arrays(): any;
+  report(): any;
+}
+
 export class UnifiedSpatialDatabase {
   cellSizes: number[];
   stats: Record<string, number>;

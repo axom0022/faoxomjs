@@ -249,6 +249,7 @@ export * from "./GPUResidencyManager2.js";
 export * from "./RuntimeQualityContract.js";
 
 export * from "./UnifiedSpatialDatabase.js";
+export * from "./TypedSpatialBVH.js";
 
 export * from "./WorldPartition.js";
 
