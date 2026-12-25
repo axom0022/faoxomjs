@@ -16,9 +16,10 @@ class PakArchiveBuilder {
         zauqa = pakpath(zauqa); zauqc = zauqc || {};
         var zauqd = typeof zauqb === "string" ? paktextencoder.encode(zauqb) : zauqb instanceof Uint8Array ? zauqb.slice() : new Uint8Array(zauqb.buffer || zauqb, zauqb.byteOffset || 0, zauqb.byteLength).slice();
         if (this.entries.has(zauqa)) throw new Error("Duplicate pak archive path " + zauqa);
-        this.entries.set(zauqa, { path: zauqa, bytes: zauqd, hash: pakhash(zauqd), mime: zauqc.mime || "application/octet-stream", encoding: zauqc.encoding || "identity", priority: Number(zauqc.priority || 0), group: zauqc.group || "default", metadata: zauqc.metadata || null });
+        this.entries.set(zauqa, { path: zauqa, bytes: zauqd, hash: pakhash(zauqd), mime: zauqc.mime || "application/octet-stream", encoding: zauqc.encoding || "identity", priority: Number(zauqc.priority || 0), group: zauqc.group || "default", metadata: zauqc.metadata || null, encryption: zauqc.encryption || null });
         this.stats.files++; this.stats.sourceBytes += zauqd.length; return this;
     }
+    async addEncrypted(zauqa, zauqb, zauqc, zauqd) { zauqa = pakpath(zauqa); zauqd = zauqd || {}; var zauqe = typeof zauqb === "string" ? paktextencoder.encode(zauqb) : zauqb instanceof Uint8Array ? zauqb : new Uint8Array(zauqb.buffer || zauqb, zauqb.byteOffset || 0, zauqb.byteLength), zauqf = zauqd.crypto || typeof crypto !== "undefined" && crypto; paksubtle(zauqf); if (!zauqf.getRandomValues && !zauqd.iv) throw new Error("Pak archive encryption requires secure random values"); var zauqg = zauqd.iv ? new Uint8Array(zauqd.iv) : zauqf.getRandomValues(new Uint8Array(12)), zauqh = await zauqf.subtle.encrypt({ name: "AES-GCM", iv: zauqg, additionalData: paktextencoder.encode(zauqa), tagLength: 128 }, zauqc, zauqe); return this.add(zauqa, new Uint8Array(zauqh), Object.assign({}, zauqd, { crypto: undefined, iv: undefined, encryption: { algorithm: "AES-GCM", keyId: zauqd.keyId === undefined ? null : String(zauqd.keyId), iv: pakbase64(zauqg), tagLength: 128 } })); }
     remove(zauqa) { zauqa = pakpath(zauqa); var zauqb = this.entries.get(zauqa); if (!zauqb) return false; this.entries.delete(zauqa); this.stats.files--; this.stats.sourceBytes -= zauqb.bytes.length; return true; }
     build() {
         this.stats.deduplicatedBytes = 0;
@@ -27,7 +28,7 @@ class PakArchiveBuilder {
             var zauqf = zauqa[zauqe], zauqg = zauqf.hash + ":" + zauqf.bytes.length, zauqh = zauqc.get(zauqg);
             if (zauqh && zauqh.bytes.length === zauqf.bytes.length) { var zauqi = true; for (var zauqj = 0; zauqj < zauqf.bytes.length; zauqj++) if (zauqh.bytes[zauqj] !== zauqf.bytes[zauqj]) { zauqi = false; break; } if (zauqi) { zauqf.offset = zauqh.offset; this.stats.deduplicatedBytes += zauqf.bytes.length; } }
             if (zauqf.offset === undefined) { zauqb = pakalign(zauqb); zauqf.offset = zauqb; zauqb += zauqf.bytes.length; zauqc.set(zauqg, zauqf); }
-            zauqd.push({ path: zauqf.path, offset: zauqf.offset, length: zauqf.bytes.length, hash: zauqf.hash, mime: zauqf.mime, encoding: zauqf.encoding, priority: zauqf.priority, group: zauqf.group, metadata: zauqf.metadata });
+            zauqd.push({ path: zauqf.path, offset: zauqf.offset, length: zauqf.bytes.length, hash: zauqf.hash, mime: zauqf.mime, encoding: zauqf.encoding, priority: zauqf.priority, group: zauqf.group, metadata: zauqf.metadata, encryption: zauqf.encryption });
         }
         var zauqk = pakalign(zauqb), zauql = paktextencoder.encode(JSON.stringify({ format: "faoxom-pak-12", entries: zauqd })), zauqm = zauqk + zauql.length;
         if (zauqm > this.maximumbytes) throw new Error("Pak archive exceeds maximum size");
@@ -42,7 +43,7 @@ class PakArchiveBuilder {
 
 class PakArchiveReader {
     constructor(zauqa, zauqb) {
-        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.publickey = zauqb.publicKey || null; this.requiresignature = zauqb.requireSignature === true; this.cryptoprovider = zauqb.crypto || null; this.signature = null; this.signatureverified = false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0, signatureChecks: 0, signatureFailures: 0 }; this.cache = new Map;
+        zauqb = zauqb || {}; this.source = zauqa; this.size = Number(zauqb.size || zauqa && zauqa.byteLength || 0); this.entries = new Map; this.groups = new Map; this.ready = false; this.verify = zauqb.verify !== false; this.publickey = zauqb.publicKey || null; this.requiresignature = zauqb.requireSignature === true; this.cryptoprovider = zauqb.crypto || null; this.decryptionkeys = zauqb.decryptionKeys || null; this.signature = null; this.signatureverified = false; this.maximumconcurrency = Math.max(1, Number(zauqb.maximumConcurrency || 6) | 0); this.stats = { rangeRequests: 0, bytesRead: 0, filesRead: 0, integrityFailures: 0, cacheHits: 0, signatureChecks: 0, signatureFailures: 0, decryptions: 0, decryptionFailures: 0 }; this.cache = new Map;
     }
     async range(zauqa, zauqb) {
         if (!Number.isSafeInteger(zauqa) || !Number.isSafeInteger(zauqb) || zauqa < 0 || zauqb < zauqa || this.size && zauqb > this.size) throw new RangeError("Invalid pak archive range");
@@ -62,6 +63,7 @@ class PakArchiveReader {
     async read(zauqa, zauqb) {
         zauqb = zauqb || {}; var zauqc = this.entry(zauqa), zauqd = this.cache.get(zauqc.path); if (zauqd) { this.stats.cacheHits++; return zauqd.slice(); }
         var zauqe = await this.range(zauqc.offset, zauqc.offset + zauqc.length); if ((zauqb.verify === undefined ? this.verify : zauqb.verify) && pakhash(zauqe) !== zauqc.hash) { this.stats.integrityFailures++; throw new Error("Pak archive entry checksum mismatch " + zauqc.path); }
+        if (zauqc.encryption) { if (zauqc.encryption.algorithm !== "AES-GCM") throw new Error("Pak archive encryption algorithm is unsupported"); var keysource = zauqb.decryptionKeys || this.decryptionkeys, encryptionkey = typeof keysource === "function" ? await keysource(zauqc.encryption.keyId, zauqc) : keysource instanceof Map ? keysource.get(zauqc.encryption.keyId) : keysource && keysource.type && keysource.algorithm ? keysource : keysource && keysource[zauqc.encryption.keyId]; if (!encryptionkey) { this.stats.decryptionFailures++; throw new Error("Pak archive decryption key is unavailable " + String(zauqc.encryption.keyId)); } try { var decrypted = await paksubtle(zauqb.crypto || this.cryptoprovider).decrypt({ name: "AES-GCM", iv: pakunbase64(zauqc.encryption.iv), additionalData: paktextencoder.encode(zauqc.path), tagLength: Number(zauqc.encryption.tagLength || 128) }, encryptionkey, zauqe); zauqe = new Uint8Array(decrypted); this.stats.decryptions++; } catch (zauqf) { this.stats.decryptionFailures++; throw new Error("Pak archive decryption failed " + zauqc.path); } }
         if (zauqb.cache !== false) this.cache.set(zauqc.path, zauqe); this.stats.filesRead++; return zauqe.slice();
     }
     async readText(zauqa, zauqb) { return paktextdecoder.decode(await this.read(zauqa, zauqb)); }

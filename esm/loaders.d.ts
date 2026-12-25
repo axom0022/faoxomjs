@@ -119,17 +119,18 @@ export interface PakArchiveEntryOptions { mime?: string; encoding?: string; prio
 export class PakArchiveBuilder {
   constructor(options?: { maximumBytes?: number });
   add(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, options?: PakArchiveEntryOptions): this;
+  addEncrypted(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, key: CryptoKey, options?: PakArchiveEntryOptions & { keyId?: string; crypto?: Crypto; iv?: Uint8Array }): Promise<this>;
   remove(path: string): boolean;
   build(): Uint8Array;
   buildSigned(privateKey: CryptoKey, options?: { keyId?: string; crypto?: Crypto }): Promise<Uint8Array>;
   report(): any;
 }
 export class PakArchiveReader {
-  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto });
+  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto; decryptionKeys?: CryptoKey | Map<string | null, CryptoKey> | Record<string, CryptoKey> | ((keyId: string | null, entry: any) => CryptoKey | Promise<CryptoKey>) });
   open(): Promise<this>;
   entry(path: string): any;
-  read(path: string, options?: { verify?: boolean; cache?: boolean }): Promise<Uint8Array>;
-  readText(path: string, options?: { verify?: boolean; cache?: boolean }): Promise<string>;
+  read(path: string, options?: { verify?: boolean; cache?: boolean; decryptionKeys?: any; crypto?: Crypto }): Promise<Uint8Array>;
+  readText(path: string, options?: { verify?: boolean; cache?: boolean; decryptionKeys?: any; crypto?: Crypto }): Promise<string>;
   readGroup(group: string, options?: { verify?: boolean; cache?: boolean }): Promise<Record<string, Uint8Array>>;
   clearCache(): this;
   report(): any;
