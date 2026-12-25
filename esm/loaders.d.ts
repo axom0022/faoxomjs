@@ -163,7 +163,12 @@ export class AssetLoader {
   readonly allowRemoteDecoders: boolean;
   readonly trustedDecoderOrigins: string[];
   decoderResourceURL(url: string): string;
-  load(url: string, onLoad?: (asset: any) => void, onProgress?: (event: any) => void): Promise<any> | void;
+  mountPak(name: string, reader: PakArchiveReader): Promise<this>;
+  unmountPak(name: string): boolean;
+  pakReference(url: string): { mount: string; path: string } | null;
+  loadPak(url: string, type?: string, options?: any): Promise<any>;
+  pakReport(): any;
+  load(url: string, type?: string | any, options?: any): Promise<any>;
   loadModel(url: string, options?: any): Promise<any>;
   loadTexture(url: string, options?: any): Promise<any>;
   loadBinary(url: string): Promise<ArrayBuffer>;

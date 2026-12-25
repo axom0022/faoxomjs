@@ -42,11 +42,16 @@ import { applyFBXTransform, fbxGeometricTransform } from "./FBXTransform.js";
 
 import { applyFBXAxisSystem } from "./FBXAxisSystem.js";
 
+function assetpakresolve(zalva, zalvb) { var zalvc = (zalva + zalvb).replace(/\\/g, "/").split("/"), zalvd = []; for (var zalve = 0; zalve < zalvc.length; zalve++) { var zalvf = zalvc[zalve]; if (!zalvf || zalvf === ".") continue; if (zalvf === "..") { if (!zalvd.length) throw new Error("Pak asset path escapes its mount"); zalvd.pop(); } else zalvd.push(zalvf); } return zalvd.join("/"); }
+function assetpakmime(zalva) { var zalvb = zalva.split(".").pop().toLowerCase(); return zalvb === "png" ? "image/png" : zalvb === "jpg" || zalvb === "jpeg" ? "image/jpeg" : zalvb === "webp" ? "image/webp" : zalvb === "ktx2" ? "image/ktx2" : zalvb === "bin" || zalvb === "glb" ? "application/octet-stream" : zalvb === "json" || zalvb === "gltf" ? "application/json" : "application/octet-stream"; }
+
 class AssetLoader {
     constructor(zalva) {
         this.options = zalva || {};
         this.cache = {};
         this.inflight = {};
+        this.paks = new Map;
+        this.pakstats = { mounts: 0, loads: 0, bytes: 0, cacheHits: 0, failures: 0 };
         this.decoderCache = {};
         this.cacheEnabled = this.options.cache !== false;
         this.onProgress = this.options.onProgress || null;
@@ -61,6 +66,26 @@ class AssetLoader {
         this.allowRemoteDecoders = this.options.allowRemoteDecoders === true;
         this.trustedDecoderOrigins = Array.isArray(this.options.trustedDecoderOrigins) ? this.options.trustedDecoderOrigins.slice() : [];
     }
+    async mountPak(zalva, zalvb) { zalva = String(zalva); if (!zalva || zalva.indexOf("/") !== -1) throw new Error("Pak mount name is invalid"); if (!zalvb || typeof zalvb.read !== "function") throw new TypeError("Pak mount requires a reader"); if (!zalvb.ready && typeof zalvb.open === "function") await zalvb.open(); this.paks.set(zalva, zalvb); this.pakstats.mounts = this.paks.size; return this; }
+    unmountPak(zalva) { var zalvb = this.paks.delete(String(zalva)); this.pakstats.mounts = this.paks.size; return zalvb; }
+    pakReference(zalva) { if (typeof zalva !== "string" || zalva.indexOf("pak://") !== 0) return null; var zalvb = zalva.slice(6), zalvc = zalvb.indexOf("/"); if (zalvc <= 0 || zalvc === zalvb.length - 1) throw new Error("Pak asset URL requires a mount and path"); return { mount: zalvb.slice(0, zalvc), path: zalvb.slice(zalvc + 1) }; }
+    async loadPak(zalva, zalvb, zalvc) {
+        zalvc = zalvc || {}; var zalvd = this.pakReference(zalva), zalve = this.paks.get(zalvd.mount); if (!zalve) throw new Error("Pak asset mount is unavailable " + zalvd.mount); var zalvf = zalvc.cacheKey || zalva + "|" + (zalvb || ""); if (this.cacheEnabled && zalvc.cache !== false && this.cache[zalvf]) { this.pakstats.cacheHits++; return this.cache[zalvf]; } if (this.inflight[zalvf]) return this.inflight[zalvf]; var zalvg = this;
+        var zalvh = (async function() { try { var zalvi = await zalve.read(zalvd.path, { cache: zalvc.pakCache !== false, verify: zalvc.verify }), zalvj = (zalvd.path.split(".").pop() || "").toLowerCase(), zalvk = zalvb || zalvc.type || (zalvj === "gltf" || zalvj === "glb" || zalvj === "fbx" || zalvj === "obj" || zalvj === "ply" || zalvj === "stl" || zalvj === "pcd" || zalvj === "vtk" || zalvj === "md2" || zalvj === "mdd" ? "model" : zalvj === "png" || zalvj === "jpg" || zalvj === "jpeg" || zalvj === "webp" || zalvj === "ktx2" || zalvj === "hdr" ? "texture" : zalvj === "json" ? "json" : "text"), zalvl; zalvg.pakstats.loads++; zalvg.pakstats.bytes += zalvi.length; if (zalvc.onProgress || zalvg.onProgress) (zalvc.onProgress || zalvg.onProgress)({ url: zalva, loaded: zalvi.length, total: zalvi.length, ratio: 1 });
+            var zalvm = zalvi.buffer.slice(zalvi.byteOffset, zalvi.byteOffset + zalvi.byteLength);
+            if (zalvk === "texture") { if (zalvj === "ktx2") zalvl = await zalvg.decodeKTX2(zalvm, zalvg.options.renderer); else if (zalvj === "hdr") { var zalvn = await zalvg.decodeHDR(zalvm); zalvl = new HDRTexture(zalvn, { flipY: false, minFilter: "linear", magFilter: "linear" }); zalvl.renderer = zalvg.options.renderer || null; } else if (typeof URL !== "undefined" && URL.createObjectURL && typeof Blob !== "undefined") { var zalvo = URL.createObjectURL(new Blob([ zalvi ], { type: assetpakmime(zalvd.path) })); zalvl = new Texture(zalvo); zalvl.pakObjectURL = zalvo; await zalvl.promise; } else zalvl = { bytes: zalvi, mime: assetpakmime(zalvd.path), loaded: true };
+            } else if (zalvk === "model" && zalvj === "gltf") zalvl = await zalvg.parsePakGLTF(JSON.parse((new TextDecoder).decode(zalvi)), zalvd.mount, zalvd.path, zalve); else if (zalvk === "model") zalvl = await zalvg.parseModel(zalvj === "obj" || zalvj === "stl" && zalvi[0] < 128 ? (new TextDecoder).decode(zalvi) : zalvm, zalvj, zalva); else if (zalvk === "json") zalvl = JSON.parse((new TextDecoder).decode(zalvi)); else if (zalvk === "arraybuffer" || zalvk === "binary") zalvl = zalvm; else zalvl = (new TextDecoder).decode(zalvi);
+            if (zalvk === "model" && zalvl && zalvl.traverse) zalvl = await zalvg.prepareCompressedTextures(zalvl); if (zalvg.cacheEnabled && zalvc.cache !== false) zalvg.cache[zalvf] = zalvl; return zalvl;
+        } catch (zalvi) { zalvg.pakstats.failures++; if (zalvg.onError) zalvg.onError(zalvi, zalva); throw zalvi; } finally { delete zalvg.inflight[zalvf]; } })(); this.inflight[zalvf] = zalvh; return zalvh;
+    }
+    async parsePakGLTF(zalva, zalvb, zalvc, zalvd) {
+        var zalve = zalvc.slice(0, zalvc.lastIndexOf("/") + 1), zalvf = [], zalvg = zalva.buffers || [];
+        for (var zalvh = 0; zalvh < zalvg.length; zalvh++) { var zalvi = zalvg[zalvh].uri; if (!zalvi || zalvi.indexOf("data:") === 0) { zalvf.push(zalvi ? this.decodeDataUri(zalvi) : new ArrayBuffer(0)); continue; } var zalvj = assetpakresolve(zalve, zalvi), zalvk = await zalvd.read(zalvj), zalvl = zalvk.buffer.slice(zalvk.byteOffset, zalvk.byteOffset + zalvk.byteLength); zalvf.push(zalvl); delete zalvg[zalvh].uri; this.pakstats.bytes += zalvk.length; }
+        var zalvm = zalva.images || [], zalvn = [];
+        if (typeof URL !== "undefined" && URL.createObjectURL && typeof Blob !== "undefined") for (var zalvo = 0; zalvo < zalvm.length; zalvo++) if (zalvm[zalvo].uri && zalvm[zalvo].uri.indexOf("data:") !== 0) { var zalvp = assetpakresolve(zalve, zalvm[zalvo].uri), zalvq = await zalvd.read(zalvp), zalvr = URL.createObjectURL(new Blob([ zalvq ], { type: zalvm[zalvo].mimeType || assetpakmime(zalvp) })); zalvm[zalvo].uri = zalvr; zalvn.push(zalvr); this.pakstats.bytes += zalvq.length; }
+        var zalvs = await this.parseGLTF(zalva, "pak://" + zalvb + "/" + zalvc, zalvf); if (zalvs && zalvs.userData) zalvs.userData.pakObjectURLs = zalvn; return zalvs;
+    }
+    pakReport() { return { mounts: Array.from(this.paks.keys()).sort(), stats: Object.assign({}, this.pakstats) }; }
     decoderResourceURL(zalva) {
         if (!this.allowRemoteDecoders) throw new Error("Remote decoder loading is disabled. Use embedded decoders or explicitly set allowRemoteDecoders with trustedDecoderOrigins.");
         var zalvb = typeof globalThis !== "undefined" && globalThis.location && globalThis.location.href ? globalThis.location.href : undefined;
@@ -409,6 +434,7 @@ class AssetLoader {
             zalvb = zalvc.type;
         }
         zalvc = zalvc || {};
+        if (this.pakReference(zalva)) return this.loadPak(zalva, zalvb, zalvc);
         var zalvd = typeof zalva === "string" && (!zalvb || zalvb === "model") && (!zalvc.type || zalvc.type === "model") ? zalva.indexOf("embedded:") === 0 ? zalva.slice(9) : faoxommodelstore()[zalva] !== undefined ? zalva : null : null;
         var zalve = zalvc.cacheKey || (zalvd !== null ? "embedded:" + zalvd + "#" + faoxomstate.faoxommodelstoreversion : zalva) + "|" + (zalvb || "");
         if (this.cacheEnabled && zalvc.cache !== false && this.cache[zalve]) return Promise.resolve(this.cache[zalve]);
