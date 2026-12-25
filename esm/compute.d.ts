@@ -714,6 +714,8 @@ export class RadianceCascadeGI {
   triangleCount: number;
   textures: any[];
   views: any[];
+  directionalTextures: any[];
+  directionalViews: any[][];
   stats: Record<string, number>;
   constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number; updateInterval?: number });
   configure(center: ArrayLike<number> | { x: number; y: number; z: number }): this;
@@ -722,10 +724,11 @@ export class RadianceCascadeGI {
   encode(encoder: any): this;
   execute(): this;
   sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  directionalSampleWGSL(group?: number, firstBinding?: number, name?: string): string;
   screenWGSL(): string;
   resizeScreen(width: number, height: number): this;
   encodeScreen(encoder: any, inputs: { depthView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
-  bindings(): { cascades: any[]; textures: any[]; center: number[]; extents: number[] };
+  bindings(): { cascades: any[]; textures: any[]; directionalCascades: any[][]; directionalTextures: any[]; center: number[]; extents: number[] };
   report(): any;
   dispose(): this;
 }
