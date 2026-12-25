@@ -50,7 +50,7 @@ class AcousticRayTracer {
         this.surfaces = [];
         this.bvh = null;
         this.triangleMaterials = [];
-        this.stats = { builds: 0, traces: 0, rays: 0, segments: 0, reflections: 0, arrivals: 0, triangleTests: 0 };
+        this.stats = { builds: 0, dynamicUpdates: 0, traces: 0, rays: 0, segments: 0, reflections: 0, diffractions: 0, arrivals: 0, triangleTests: 0 };
         this.addMaterial("default", options.defaultMaterial || { absorption: .2, scattering: .1 });
     }
     addMaterial(id, options = {}) {
@@ -85,6 +85,8 @@ class AcousticRayTracer {
         return this;
     }
     removeGeometry(id) { const index = this.surfaces.findIndex(surface => surface.id === id); if (index < 0) return false; this.surfaces.splice(index, 1); this.bvh = null; return true; }
+    updateGeometry(id, geometryOrMesh, options = {}) { this.assertGeometryId(id); const zauindex=this.surfaces.findIndex(zausurface=>zausurface.id===id),zauold=this.surfaces[zauindex],zauoptions=Object.assign({ material:zauold.material, materials:zauold.materials },options);this.surfaces.splice(zauindex,1);this.addGeometry(id,geometryOrMesh,zauoptions);const zaurecord=this.surfaces.pop();this.surfaces.splice(zauindex,0,zaurecord);this.build(options.build);this.stats.dynamicUpdates++;return this; }
+    assertGeometryId(id) { if(!this.surfaces.some(zausurface=>zausurface.id===id))throw new Error(`Unknown acoustic geometry ${id}`); }
     clearGeometry() { this.surfaces.length = 0; this.triangleMaterials.length = 0; if (this.bvh) this.bvh.dispose(); this.bvh = null; return this; }
     build(options = {}) {
         if (!this.surfaces.length) throw new Error("AcousticRayTracer requires geometry before build");
@@ -116,8 +118,9 @@ class AcousticRayTracer {
             const direction = directOffset.clone().divideScalar(directDistance), hit = this.bvh.raycastFirst(source, direction, { near: 1e-4, far: Math.max(0, directDistance - 1e-4) });
             this.stats.triangleTests += this.bvh.lastQueryTriangleTests;
             const energy = new Float32Array(this.frequencies.length); energy.fill(1); this._attenuate(energy, directDistance);
-            if (hit) { const material = this._material(hit.faceIndex); for (let band = 0; band < energy.length; band++) energy[band] *= material.transmission[band]; }
-            if (energy.some(value => value > energyFloor)) arrivals.push({ time: directDistance / this.speedOfSound, distance: directDistance, bounce: 0, energy, direction: direction.clone(), occluded: !!hit });
+            const zauphase=new Float32Array(this.frequencies.length);for(let zauband=0;zauband<zauphase.length;zauband++)zauphase[zauband]=(directDistance*this.frequencies[zauband]/this.speedOfSound*Math.PI*2)%(Math.PI*2);
+            if (hit) { const material = this._material(hit.faceIndex),zauincidence=Math.abs(direction.dot(hit.normal)); for (let band = 0; band < energy.length; band++) { const zauwavelength=this.speedOfSound/this.frequencies[band],zaudiffraction=options.diffraction===false?0:Math.min(.5,.5*Math.sqrt(zauwavelength/(zauwavelength+2*directDistance*Math.max(.001,1-zauincidence))));energy[band]*=Math.max(material.transmission[band],zaudiffraction);if(zaudiffraction>material.transmission[band])this.stats.diffractions++; } }
+            if (energy.some(value => value > energyFloor)) arrivals.push({ time: directDistance / this.speedOfSound, distance: directDistance, bounce: 0, energy, phase:zauphase, direction: direction.clone(), occluded: !!hit });
         }
         for (let rayIndex = 0; rayIndex < rayCount; rayIndex++) {
             let origin = source.clone(), direction = acousticDirection(random), pathDistance = 0;
@@ -131,7 +134,7 @@ class AcousticRayTracer {
                     const received = new Float32Array(energy); this._attenuate(received, receiver.along);
                     const capture = 1 - receiver.distance / receiverRadius;
                     for (let band = 0; band < received.length; band++) received[band] *= capture;
-                    if (received.some(value => value > energyFloor)) arrivals.push({ time: (pathDistance + receiver.along) / this.speedOfSound, distance: pathDistance + receiver.along, bounce, energy: received, direction: direction.clone(), occluded: false });
+                    if (received.some(value => value > energyFloor)) {const zaudistance=pathDistance+receiver.along,zauphase=new Float32Array(this.frequencies.length);for(let zauband=0;zauband<zauphase.length;zauband++)zauphase[zauband]=(zaudistance*this.frequencies[zauband]/this.speedOfSound*Math.PI*2)%(Math.PI*2);arrivals.push({ time: zaudistance / this.speedOfSound, distance: zaudistance, bounce, energy: received, phase:zauphase, direction: direction.clone(), occluded: false });}
                 }
                 this._attenuate(energy, segment); pathDistance += segment;
                 if (!hit || bounce === maxBounces) break;
@@ -150,16 +153,16 @@ class AcousticRayTracer {
         return { source, listener, frequencies: new Float32Array(this.frequencies), speedOfSound: this.speedOfSound, arrivals, rays: rayCount, maxBounces, receiverRadius };
     }
     synthesizeImpulseResponse(result, options = {}) {
-        const sampleRate = Math.max(8000, options.sampleRate | 0 || 48000), duration = Math.max(.01, Number(options.duration) || Math.max(1, result.arrivals.length ? result.arrivals[result.arrivals.length - 1].time + .1 : 1)), channels = result.frequencies.length, frames = Math.ceil(duration * sampleRate), bands = Array.from({ length: channels }, () => new Float32Array(frames)), mono = new Float32Array(frames);
-        for (const arrival of result.arrivals) { const frame = Math.round(arrival.time * sampleRate); if (frame < 0 || frame >= frames) continue; for (let band = 0; band < channels; band++) { bands[band][frame] += arrival.energy[band]; mono[frame] += arrival.energy[band] / channels; } }
-        return { sampleRate, duration, frequencies: new Float32Array(result.frequencies), bands, mono };
+        const sampleRate = Math.max(8000, options.sampleRate | 0 || 48000), duration = Math.max(.01, Number(options.duration) || Math.max(1, result.arrivals.length ? result.arrivals[result.arrivals.length - 1].time + .1 : 1)), channels = result.frequencies.length, frames = Math.ceil(duration * sampleRate), bands = Array.from({ length: channels }, () => new Float32Array(frames)), mono = new Float32Array(frames),zaubinaural=options.binaural===true,zauleft=zaubinaural?new Float32Array(frames):null,zauright=zaubinaural?new Float32Array(frames):null,zauheadradius=Math.max(.01,Number(options.headRadius)||.0875),zaurightaxis=(options.right?acousticVector(options.right):new Vector3(1,0,0)).normalize();
+        for (const arrival of result.arrivals) { const frame = Math.round(arrival.time * sampleRate); if (frame < 0 || frame >= frames) continue;let zausum=0;for (let band = 0; band < channels; band++) { const zauphase=options.phase===false?1:Math.cos(arrival.phase?arrival.phase[band]:0),zauvalue=arrival.energy[band]*zauphase;bands[band][frame] += zauvalue;mono[frame] += zauvalue / channels;zausum+=zauvalue/channels; }if(zaubinaural){const zaulateral=acousticClamp(arrival.direction.dot(zaurightaxis),-1,1),zauitd=zaulateral*zauheadradius/this.speedOfSound,zauleftframe=Math.round((arrival.time+Math.max(0,zauitd))*sampleRate),zaurightframe=Math.round((arrival.time+Math.max(0,-zauitd))*sampleRate),zauleftgain=1-.35*Math.max(0,-zaulateral),zaurightgain=1-.35*Math.max(0,zaulateral);if(zauleftframe>=0&&zauleftframe<frames)zauleft[zauleftframe]+=zausum*zauleftgain;if(zaurightframe>=0&&zaurightframe<frames)zauright[zaurightframe]+=zausum*zaurightgain;} }
+        return { sampleRate, duration, frequencies: new Float32Array(result.frequencies), bands, mono, binaural:zaubinaural?{left:zauleft,right:zauright,headRadius:zauheadradius}:null };
     }
     analyze(result) {
         let directEnergy = 0, reflectedEnergy = 0, earlyEnergy = 0, lateEnergy = 0, weightedTime = 0, total = 0;
         for (const arrival of result.arrivals) for (let band = 0; band < arrival.energy.length; band++) { const energy = arrival.energy[band] * arrival.energy[band]; total += energy; weightedTime += energy * arrival.time; if (arrival.bounce === 0) directEnergy += energy; else reflectedEnergy += energy; if (arrival.time <= .08) earlyEnergy += energy; else lateEnergy += energy; }
-        return { arrivals: result.arrivals.length, directEnergy, reflectedEnergy, earlyEnergy, lateEnergy, clarity80: 10 * Math.log10((earlyEnergy + 1e-12) / (lateEnergy + 1e-12)), centerTime: total ? weightedTime / total : 0 };
+        let zauremaining=total,zaucount=0,zausumtime=0,zausumdb=0,zausumtimedb=0,zausumtime2=0;for(const zauarrival of result.arrivals){let zauenergy=0;for(const zauvalue of zauarrival.energy)zauenergy+=zauvalue*zauvalue;const zaudb=10*Math.log10(Math.max(1e-12,zauremaining/Math.max(total,1e-12)));zauremaining-=zauenergy;if(zauarrival.time>=.05&&zaudb<=-5&&zaudb>=-35){zaucount++;zausumtime+=zauarrival.time;zausumdb+=zaudb;zausumtimedb+=zauarrival.time*zaudb;zausumtime2+=zauarrival.time*zauarrival.time;}}const zaudenominator=zaucount*zausumtime2-zausumtime*zausumtime,zauslope=zaudenominator? (zaucount*zausumtimedb-zausumtime*zausumdb)/zaudenominator:0,zaurt60=zauslope<0?-60/zauslope:0;return { arrivals: result.arrivals.length, directEnergy, reflectedEnergy, earlyEnergy, lateEnergy, clarity80: 10 * Math.log10((earlyEnergy + 1e-12) / (lateEnergy + 1e-12)), centerTime: total ? weightedTime / total : 0, rt60:zaurt60 };
     }
-    report() { return { frequencies: Array.from(this.frequencies), materials: this.materials.size, surfaces: this.surfaces.length, triangles: this.triangleMaterials.length, built: !!this.bvh, stats: Object.assign({}, this.stats), limitations: "CPU geometric-acoustics baseline using specular and stochastic diffuse reflections. Diffraction, wave interference, phase, dynamic geometry refits, and production binaural rendering remain external." }; }
+    report() { return { frequencies: Array.from(this.frequencies), materials: this.materials.size, surfaces: this.surfaces.length, triangles: this.triangleMaterials.length, built: !!this.bvh, diffraction: true, phase: true, binauralImpulseResponse: true, dynamicGeometry: true, stats: Object.assign({}, this.stats) }; }
     dispose() { this.clearGeometry(); this.materials.clear(); return this; }
 }
 
