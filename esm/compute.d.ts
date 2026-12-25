@@ -75,11 +75,11 @@ export const gpuCloudVolumeWGSL: string;
 
 export class GPUFluidSimulation {
   count: number; maxParticles: number; stateIndex: number; stats: any;
-  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[] });
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[]; maxGridCells?: number });
   setParticles(positions: ArrayLike<number>, velocities?: ArrayLike<number>): this;
   encode(encoder: any, delta?: number): this;
   execute(delta?: number): this;
-  bindings(): { particles: { buffer: any }; densities: { buffer: any }; count: number; stride: number };
+  bindings(): { particles: { buffer: any }; densities: { buffer: any }; cellHeads: { buffer: any }; nextParticles: { buffer: any }; gridDimensions: number[]; count: number; stride: number };
   readParticles(): Promise<Float32Array>;
   report(): any;
   dispose(): this;
@@ -97,6 +97,7 @@ export class GPUSoftBodySimulation {
   dispose(): this;
 }
 
+export const gpuFluidHashWGSL: string;
 export const gpuFluidDensityWGSL: string;
 export const gpuFluidIntegrateWGSL: string;
 export const gpuSoftBodyWGSL: string;
