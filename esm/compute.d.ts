@@ -87,11 +87,11 @@ export class GPUFluidSimulation {
 
 export class GPUSoftBodySimulation {
   count: number; edgeCount: number; stateIndex: number; stats: any;
-  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number });
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number; compliance?: number; iterations?: number });
   setMesh(positions: ArrayLike<number>, edges: Array<ArrayLike<number> | { a: number; b: number; restLength?: number; stiffness?: number }>, options?: { invMasses?: ArrayLike<number>; stiffness?: number }): this;
   encode(encoder: any, delta?: number): this;
   execute(delta?: number): this;
-  bindings(): { particles: { buffer: any }; edges: { buffer: any }; count: number; edgeCount: number; stride: number };
+  bindings(): { particles: { buffer: any }; edges: { buffer: any }; adjacencyOffsets: { buffer: any }; adjacencyEdges: { buffer: any }; count: number; edgeCount: number; stride: number };
   readParticles(): Promise<Float32Array>;
   report(): any;
   dispose(): this;
