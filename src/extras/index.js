@@ -315,6 +315,7 @@ export * from "./ParallelWorkerTaskGraph.js";
 export * from "./ExactAdaptiveSimulationScheduler.js";
 export * from "./IncrementalStateArchive.js";
 export * from "./BinaryStateArchive.js";
+export * from "./DeterministicStateSynchronizer.js";
 export * from "./SpatialAccessibilityTree.js";
 export * from "./SpatialContext.js";
 export * from "./MicroSceneCodec.js";

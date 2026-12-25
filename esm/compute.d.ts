@@ -1498,6 +1498,7 @@ export * from "./PersistentSimulationRegions.js";
 export * from "./CausalTimeTravel.js";
 export * from "./NeuralAudioPropagation.js";
 export * from "./ProceduralCivilizationGenerator.js";
+export * from "./DeterministicStateSynchronizer.js";
 export * from "./LiveSceneCollaboration.js";
 export * from "./CollaborationTransport.js";
 export * from "./RuntimeContentFabricator.js";

@@ -8,6 +8,7 @@ export { SceneCommandRuntime } from "../src/extras/SceneCommandRuntime.js";
 export { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.js";
 export { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
 export { StateArchive } from "../src/extras/StateArchive.js";
+export { DeterministicStateSynchronizer } from "../src/extras/DeterministicStateSynchronizer.js";
 export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive.js";
 export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
 export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "../src/extras/SpatialContext.js";

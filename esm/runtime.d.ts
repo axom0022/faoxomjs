@@ -324,6 +324,7 @@ export class StateArchive {
 export interface BinaryStateSection { hash: number; bytes: Uint8Array; }
 export interface BinaryStateSnapshot { format: "faoxom-binary-state-1"; id: string; tick: number; metadata: any; sections: Record<string, BinaryStateSection>; bytes: number; }
 export interface BinaryStateDiff { format: "faoxom-binary-diff-1"; base: string; id: string; tick: number; metadata: any; changed: Record<string, BinaryStateSection>; removed: string[]; }
+export { DeterministicStateSynchronizer } from "./DeterministicStateSynchronizer.js";
 export class BinaryStateArchive {
   constructor(options?: { maximumBytes?: number; maximumSnapshots?: number });
   readonly stats: Record<string, number>;

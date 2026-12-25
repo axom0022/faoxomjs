@@ -8,6 +8,7 @@ export * from "../src/extras/PersistentSimulationRegions.js";
 export * from "../src/extras/CausalTimeTravel.js";
 export * from "../src/extras/NeuralAudioPropagation.js";
 export * from "../src/extras/ProceduralCivilizationGenerator.js";
+export * from "../src/extras/DeterministicStateSynchronizer.js";
 export * from "../src/extras/LiveSceneCollaboration.js";
 export * from "../src/extras/CollaborationTransport.js";
 export * from "../src/extras/RuntimeContentFabricator.js";
