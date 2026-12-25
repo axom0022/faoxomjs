@@ -49,7 +49,7 @@ var zahhd = typeof HTMLElement !== "undefined" ? HTMLElement : class {};
 
 class FaoxomSceneElement extends zahhd {
     static get observedAttributes() {
-        return [ "src", "background", "camera-fov", "camera-position", "camera-target", "orbit", "ambient", "sun", "post" ];
+        return [ "src", "background", "camera-fov", "camera-position", "camera-target", "orbit", "ambient", "sun", "post", "description" ];
     }
     constructor() {
         super();
@@ -60,9 +60,14 @@ class FaoxomSceneElement extends zahhd {
         this._loaded = false;
         this._frameCallback = null;
         this._buildScheduled = false;
+        this._resizeobserver = null;
+        this._mutationobserver = null;
     }
     connectedCallback() {
         if (this.app) return;
+        var zahha = this;
+        if (typeof ResizeObserver !== "undefined" && !this._resizeobserver) { this._resizeobserver = new ResizeObserver(function() { zahha._resize(); zahha._applycss(); }); this._resizeobserver.observe(this); }
+        if (typeof MutationObserver !== "undefined" && !this._mutationobserver) { this._mutationobserver = new MutationObserver(function() { zahha._applycss(); }); this._mutationobserver.observe(this, { attributes: true, attributeFilter: [ "class", "style" ] }); }
         if (typeof requestAnimationFrame === "function") {
             var zahha = this;
             requestAnimationFrame(function() {
@@ -99,6 +104,7 @@ class FaoxomSceneElement extends zahhd {
             this._applyPost(zahhc);
             return;
         }
+        if (zahha === "description") this._applysemantic();
     }
     _emit(zahha, zahhb) {
         try {
@@ -107,6 +113,21 @@ class FaoxomSceneElement extends zahhd {
                 bubbles: false
             }));
         } catch (zahha) {}
+    }
+    _applycss() {
+        if (typeof getComputedStyle !== "function") return;
+        var zahha = getComputedStyle(this), zahhb = [ [ "--faoxom-background", "background" ], [ "--faoxom-camera-fov", "camera-fov" ], [ "--faoxom-camera-position", "camera-position" ], [ "--faoxom-camera-target", "camera-target" ], [ "--faoxom-ambient", "ambient" ], [ "--faoxom-sun", "sun" ], [ "--faoxom-post", "post" ] ];
+        for (var zahhc = 0; zahhc < zahhb.length; zahhc++) { var zahhd = zahha.getPropertyValue(zahhb[zahhc][0]).trim(); if (zahhd && this.getAttribute(zahhb[zahhc][1]) !== zahhd) this.setAttribute(zahhb[zahhc][1], zahhd); }
+    }
+    _resize() {
+        if (!this.canvas) return;
+        var zahha = Math.max(1, this.clientWidth || parseInt(this.getAttribute("width"), 10) || 1), zahhb = Math.max(1, this.clientHeight || parseInt(this.getAttribute("height"), 10) || 1);
+        if (this.app && this.app.renderer && typeof this.app.renderer.resize === "function") this.app.renderer.resize(zahha, zahhb);
+        if (this.camera) { this.camera.aspect = zahha / zahhb; this.camera.updateProjectionMatrix(); }
+    }
+    _applysemantic() {
+        if (!this.canvas) return;
+        var zahha = this.getAttribute("description") || this.getAttribute("aria-label") || "Interactive 3D scene"; this.canvas.setAttribute("role", "img"); this.canvas.setAttribute("aria-label", zahha);
     }
     _build() {
         if (this.app || !this.isConnected) return;
@@ -117,6 +138,7 @@ class FaoxomSceneElement extends zahhd {
         var zahhd = zahhb ? zahhb + "px" : "100%";
         this.canvas.style.cssText = "display:block;width:" + zahhc + ";height:" + zahhd + ";";
         this.appendChild(this.canvas);
+        this._applysemantic(); this._applycss(); this._resize();
         var zahhe = (this.getAttribute("backend") || "webgl").toLowerCase();
         var zahhf = new FaoxomJs({
             renderer: {
@@ -149,6 +171,7 @@ class FaoxomSceneElement extends zahhd {
         this._applyLights();
         this._applyOrbit();
         this._applyPost(this.getAttribute("post"));
+        this._resize(); this._applysemantic();
         var zahhc = this;
         this._frameCallback = function(zahha) {
             if (zahhc.controls) zahhc.controls.update(zahha);
@@ -284,6 +307,9 @@ class FaoxomSceneElement extends zahhd {
         });
     }
     _teardown() {
+        if (this._resizeobserver) this._resizeobserver.disconnect();
+        if (this._mutationobserver) this._mutationobserver.disconnect();
+        this._resizeobserver = null; this._mutationobserver = null;
         if (this._frameCallback && this.app) this.app.removeFrameCallback(this._frameCallback);
         this._frameCallback = null;
         if (this.controls && this.controls.dispose) this.controls.dispose();
