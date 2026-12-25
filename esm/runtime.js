@@ -10,4 +10,5 @@ export { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
 export { StateArchive } from "../src/extras/StateArchive.js";
 export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive.js";
 export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
+export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "../src/extras/SpatialContext.js";
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";

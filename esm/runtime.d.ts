@@ -336,6 +336,16 @@ export class BinaryStateArchive {
   report(): any;
 }
 export function binaryhash(bytes: Uint8Array): number;
+export interface SpatialContextOptions { maximumTokens?: number; precision?: number; localOnly?: boolean; focus?: string | number; camera?: any; sceneName?: string; includeUserData?: boolean; }
+export interface SpatialContext { format: "faoxom-spatial-context-1"; localOnly: boolean; scene: string | null; nodes: any[]; omitted: number; text: string; hash: string; estimatedTokens: number; }
+export class SpatialContextCompiler {
+  constructor(options?: SpatialContextOptions);
+  compile(scene: any, options?: SpatialContextOptions): SpatialContext;
+  diff(previous: SpatialContext, next: SpatialContext): { format: "faoxom-spatial-context-diff-1"; from: string; to: string; added: any[]; removed: string[]; changed: any[] };
+  report(): any;
+}
+export function spatialcontexthash(value: any): string;
+export function toSpatialContext(scene: any, options?: SpatialContextOptions): SpatialContext;
 export interface SpatialAccessibilityOptions { id?: string | number; label?: string; description?: string; role?: string; disabled?: boolean; hidden?: boolean; position?: any | ((object: any) => any); activate?: (object: any, node: any, tree: SpatialAccessibilityTree) => void; actions?: Record<string, Function>; group?: string; order?: number; }
 export class SpatialAccessibilityTree {
   constructor(options?: { enabled?: boolean; wrap?: boolean; reducedMotion?: boolean; highContrast?: boolean; onFocus?: Function; onActivate?: Function });
