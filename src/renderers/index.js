@@ -36,6 +36,8 @@ export * from "./OcclusionCuller.js";
 
 export * from "./WebGPUResourceManager.js";
 
+export * from "./SafeGPUResourceRegistry.js";
+
 export * from "./WebGPURenderer.js";
 
 export * from "./WebGPUPostProcessPass.js";

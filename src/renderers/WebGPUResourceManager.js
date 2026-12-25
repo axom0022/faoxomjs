@@ -1,6 +1,9 @@
+import { SafeGPUResourceRegistry } from "./SafeGPUResourceRegistry.js";
+
 class WebGPUResourceManager {
-    constructor(zauna) {
+    constructor(zauna, zaunb) {
         this.device = zauna;
+        this.safety = new SafeGPUResourceRegistry(zauna, zaunb);
         this.buffers = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.textures = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.cubeTextures = typeof WeakMap !== "undefined" ? new WeakMap : null;
@@ -13,6 +16,13 @@ class WebGPUResourceManager {
         this.defaultCube = null;
         this.defaultBone = null;
     }
+    createSafeBuffer(zauna) { return this.safety.createBuffer(zauna); }
+    createSafeTexture(zauna) { return this.safety.createTexture(zauna); }
+    resolveSafe(zauna, zaunb) { return this.safety.resource(zauna, zaunb); }
+    releaseSafe(zauna) { return this.safety.release(zauna); }
+    beginSafeScope(zauna) { this.safety.beginScope(zauna); return this; }
+    accessSafeBuffer(zauna, zaunb, zaunc, zaund, zaune) { return this.safety.accessBuffer(zauna, zaunb, zaunc, zaund, zaune); }
+    endSafeScope() { return this.safety.endScope(); }
     buffer(zauna, zaunb) {
         var zaunc = this.buffers ? this.buffers.get(zauna) : null;
         if (zaunc) return zaunc;
@@ -263,6 +273,7 @@ class WebGPUResourceManager {
         return this.defaultTextures[zauna];
     }
     dispose() {
+        this.safety.dispose();
         this.buffers = null;
         this.textures = null;
         this.cubeTextures = null;

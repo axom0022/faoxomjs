@@ -1455,6 +1455,7 @@ export * from "./LargeWorldOrigin.js";
 export * from "./LODRegionGraph.js";
 export * from "./WebGPUCompilationManager.js";
 export * from "./ResourceLedger.js";
+export * from "./SafeGPUResourceRegistry.js";
 export * from "./PhysicalLightingModel.js";
 export * from "./RendererDiagnostics.js";
 export * from "./GaussianSplatRenderer.js";

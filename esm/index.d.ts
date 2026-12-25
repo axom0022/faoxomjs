@@ -16,6 +16,8 @@ export * from "./controls.js";
 export * from "./runtime.js";
 export * from "./world.js";
 export { DynamicResolutionScaler, ExecutionCostModel, HardwareTierProfiler, WebGLRenderer, WebGPURenderer, WebGLRenderTarget } from "./renderer-compat.js";
+export { SafeGPUResourceRegistry } from "./SafeGPUResourceRegistry.js";
+export type { SafeGPUResourceHandle, SafeGPUResourceRegistryOptions } from "./SafeGPUResourceRegistry.js";
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";
