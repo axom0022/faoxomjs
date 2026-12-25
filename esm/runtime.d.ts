@@ -336,6 +336,24 @@ export class BinaryStateArchive {
   report(): any;
 }
 export function binaryhash(bytes: Uint8Array): number;
+export interface CollaborationTransport { send(packet: any): void; subscribe(listener: (packet: any) => void): (() => void); close?(): void; }
+export class CollaborationTransportHub {
+  constructor(collaboration: any, options?: { room?: string; maximumSeen?: number; enabled?: boolean });
+  static broadcast(name: string): CollaborationTransport;
+  static dataChannel(channel: any): CollaborationTransport;
+  attach(transport: CollaborationTransport): this;
+  detach(): this;
+  send(type: string, payload: any): false | any;
+  operation(type: string, id: string | number, path?: string, value?: any): any;
+  operations(operations: any[]): number;
+  updatePresence(presence?: { cursor?: any; frustum?: any; camera?: any; selection?: any; note?: any; updatedAt?: number }): any;
+  sendSnapshot(): any;
+  receive(packet: any): boolean;
+  subscribe(listener: (packet: any) => void): () => void;
+  prunePresence(maximumAge?: number, now?: number): number;
+  report(): any;
+  dispose(): this;
+}
 export interface SpatialContextOptions { maximumTokens?: number; precision?: number; localOnly?: boolean; focus?: string | number; camera?: any; sceneName?: string; includeUserData?: boolean; }
 export interface SpatialContext { format: "faoxom-spatial-context-1"; localOnly: boolean; scene: string | null; nodes: any[]; omitted: number; text: string; hash: string; estimatedTokens: number; }
 export class SpatialContextCompiler {

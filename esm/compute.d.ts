@@ -1498,6 +1498,7 @@ export * from "./CausalTimeTravel.js";
 export * from "./NeuralAudioPropagation.js";
 export * from "./ProceduralCivilizationGenerator.js";
 export * from "./LiveSceneCollaboration.js";
+export * from "./CollaborationTransport.js";
 export * from "./RuntimeContentFabricator.js";
 export * from "./AdaptiveNPCMind.js";
 export * from "./AutomaticCinematicSystem.js";

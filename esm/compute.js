@@ -9,6 +9,7 @@ export * from "../src/extras/CausalTimeTravel.js";
 export * from "../src/extras/NeuralAudioPropagation.js";
 export * from "../src/extras/ProceduralCivilizationGenerator.js";
 export * from "../src/extras/LiveSceneCollaboration.js";
+export * from "../src/extras/CollaborationTransport.js";
 export * from "../src/extras/RuntimeContentFabricator.js";
 export * from "../src/extras/AdaptiveNPCMind.js";
 export * from "../src/extras/AutomaticCinematicSystem.js";
