@@ -73,3 +73,17 @@ export class ExecutionCostModel {
   reset(): this;
   report(): any;
 }
+
+export class HardwareTierProfiler {
+  constructor(options?: { frames?: number; lowThreshold?: number; highThreshold?: number });
+  profile(renderer: any, benchmark?: (renderer: any, frame: number) => void | Promise<void>): Promise<{ tier: "low" | "mid" | "high"; score: number; benchmarkMs: number; samples: number[]; capabilities: any }>;
+  report(): any;
+}
+export class DynamicResolutionScaler {
+  constructor(renderer?: any, options?: { targetFps?: number; minimum?: number; maximum?: number; scale?: number; kp?: number; ki?: number; kd?: number; alpha?: number; deadband?: number; maximumStep?: number; integralLimit?: number; interval?: number; enabled?: boolean; onChange?: (scale: number, reason: string, controller: DynamicResolutionScaler) => void });
+  sample(frameMs: number, gpuMs?: number): number;
+  setScale(scale: number, reason?: string): this;
+  setEnabled(enabled: boolean): this;
+  reset(): this;
+  report(): any;
+}
