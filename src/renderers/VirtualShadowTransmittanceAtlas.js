@@ -10,23 +10,31 @@ struct TransmittanceParameters { pageSize: u32, layerCount: u32, pageCount: u32,
 @group(0) @binding(0) var<uniform> transmittanceParameters: TransmittanceParameters;
 @group(0) @binding(1) var transmittanceDepth: texture_2d_array<f32>;
 @group(0) @binding(2) var transmittanceColor: texture_2d_array<f32>;
-fn sampleVirtualShadowTransmittance(page: u32, uv: vec2<f32>, receiverDepth: f32) -> vec3<f32> {
-  if (page >= transmittanceParameters.pageCount) { return vec3<f32>(1.0); }
-  let maximum = i32(transmittanceParameters.pageSize) - 1;
-  let pixel = clamp(vec2<i32>(uv * f32(transmittanceParameters.pageSize)), vec2<i32>(0), vec2<i32>(maximum));
-  var result = vec3<f32>(1.0);
-  for (var layer = 0u; layer < transmittanceParameters.layerCount; layer++) {
-    let slice = i32(page * transmittanceParameters.layerCount + layer);
-    let depth = textureLoad(transmittanceDepth, pixel, slice, 0).x;
-    if (depth >= 0.0 && depth < receiverDepth) { result *= textureLoad(transmittanceColor, pixel, slice, 0).rgb; }
+fn sampleVirtualShadowTransmittanceTexel(page: u32, pixel: vec2<i32>, receiverDepth: f32) -> vec3<f32> {
+  var result=vec3<f32>(1.0);
+  for(var layer=0u;layer<transmittanceParameters.layerCount;layer++){
+    let slice=i32(page*transmittanceParameters.layerCount+layer);
+    let depth=textureLoad(transmittanceDepth,pixel,slice,0).x;
+    if(depth>=0.0&&depth<receiverDepth){result*=textureLoad(transmittanceColor,pixel,slice,0).rgb;}
   }
-  return clamp(result, vec3<f32>(0.0), vec3<f32>(1.0));
-}`;
+  return clamp(result,vec3<f32>(0.0),vec3<f32>(1.0));
+}
+fn sampleVirtualShadowTransmittance(page: u32, uv: vec2<f32>, receiverDepth: f32) -> vec3<f32> {
+  if(page>=transmittanceParameters.pageCount){return vec3<f32>(1.0);}
+  let maximum=i32(transmittanceParameters.pageSize)-1;
+  let coordinate=clamp(uv,vec2<f32>(0.0),vec2<f32>(1.0))*f32(transmittanceParameters.pageSize)-0.5;
+  let base=vec2<i32>(floor(coordinate));let fraction=fract(coordinate);
+  let p00=clamp(base,vec2<i32>(0),vec2<i32>(maximum));let p10=clamp(base+vec2<i32>(1,0),vec2<i32>(0),vec2<i32>(maximum));let p01=clamp(base+vec2<i32>(0,1),vec2<i32>(0),vec2<i32>(maximum));let p11=clamp(base+vec2<i32>(1,1),vec2<i32>(0),vec2<i32>(maximum));
+  let a=mix(sampleVirtualShadowTransmittanceTexel(page,p00,receiverDepth),sampleVirtualShadowTransmittanceTexel(page,p10,receiverDepth),fraction.x);
+  let b=mix(sampleVirtualShadowTransmittanceTexel(page,p01,receiverDepth),sampleVirtualShadowTransmittanceTexel(page,p11,receiverDepth),fraction.x);
+  return mix(a,b,fraction.y);
+}
+`;
 
 class VirtualShadowTransmittanceAtlas {
   constructor(deviceOrRenderer=null,options={}){this.device=deviceOrRenderer&&deviceOrRenderer.device?deviceOrRenderer.device:deviceOrRenderer;this.pageSize=Math.max(1,Math.min(2048,options.pageSize||128));this.pageCount=Math.max(1,options.pageCount||64);this.layerCount=Math.max(1,Math.min(16,options.layerCount||4));this.mergeEpsilon=Math.max(0,options.mergeEpsilon===undefined?1e-4:options.mergeEpsilon);this.texels=this.pageSize*this.pageSize;this.depth=new Float32Array(this.pageCount*this.layerCount*this.texels);this.depth.fill(-1);this.transmittance=new Float32Array(this.pageCount*this.layerCount*this.texels*4);for(let index=3;index<this.transmittance.length;index+=4)this.transmittance[index]=1;this.dirty=new Set();this.depthTexture=null;this.colorTexture=null;this.uniformBuffer=null;this.bindGroup=null;this.stats={insertions:0,merged:0,compactions:0,rejected:0,clears:0,uploads:0,uploadedBytes:0,samples:0};this.disposed=false;if(this.device)this.ensureGPU();}
   assertAlive(){if(this.disposed)throw new Error("VirtualShadowTransmittanceAtlas has been disposed");}
-  ensureGPU(){if(this.depthTexture)return;const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{TEXTURE_BINDING:4,COPY_DST:2},B=typeof GPUBufferUsage!=="undefined"?GPUBufferUsage:{UNIFORM:64,COPY_DST:8},size={width:this.pageSize,height:this.pageSize,depthOrArrayLayers:this.pageCount*this.layerCount};this.depthTexture=this.device.createTexture({label:"virtual shadow transmittance depth",size,format:"r32float",usage:T.TEXTURE_BINDING|T.COPY_DST});this.colorTexture=this.device.createTexture({label:"virtual shadow transmittance color",size,format:"rgba32float",usage:T.TEXTURE_BINDING|T.COPY_DST});this.uniformBuffer=this.device.createBuffer({size:16,usage:B.UNIFORM|B.COPY_DST});this.device.queue.writeBuffer(this.uniformBuffer,0,new Uint32Array([this.pageSize,this.layerCount,this.pageCount,0]));}
+  ensureGPU(){if(this.depthTexture)return;const T=typeof GPUTextureUsage!=="undefined"?GPUTextureUsage:{TEXTURE_BINDING:4,COPY_DST:2},B=typeof GPUBufferUsage!=="undefined"?GPUBufferUsage:{UNIFORM:64,COPY_DST:8},size={width:this.pageSize,height:this.pageSize,depthOrArrayLayers:this.pageCount*this.layerCount};this.depthTexture=this.device.createTexture({label:"virtual shadow transmittance depth",size,format:"r32float",usage:T.TEXTURE_BINDING|T.COPY_DST});this.colorTexture=this.device.createTexture({label:"virtual shadow transmittance color",size,format:"rgba32float",usage:T.TEXTURE_BINDING|T.COPY_DST});this.depthview=this.depthTexture.createView({dimension:"2d-array"});this.colorview=this.colorTexture.createView({dimension:"2d-array"});this.uniformBuffer=this.device.createBuffer({size:16,usage:B.UNIFORM|B.COPY_DST});this.device.queue.writeBuffer(this.uniformBuffer,0,new Uint32Array([this.pageSize,this.layerCount,this.pageCount,0]));}
   validate(page,x,y){return Number.isInteger(page)&&page>=0&&page<this.pageCount&&Number.isInteger(x)&&x>=0&&x<this.pageSize&&Number.isInteger(y)&&y>=0&&y<this.pageSize;}
   depthIndex(page,layer,x,y){return((page*this.layerCount+layer)*this.texels+y*this.pageSize+x);}
   read(page,x,y){const result=[];for(let layer=0;layer<this.layerCount;layer++){const index=this.depthIndex(page,layer,x,y),depth=this.depth[index];if(depth<0)continue;const offset=index*4;result.push({depth,transmittance:Array.from(this.transmittance.subarray(offset,offset+3))});}return result;}
@@ -37,9 +45,9 @@ class VirtualShadowTransmittanceAtlas {
   sample(page,u,v,receiverDepth,filter=true){this.assertAlive();this.stats.samples++;if(page<0||page>=this.pageCount)return[1,1,1];const px=clamp(Number(u))*this.pageSize-.5,py=clamp(Number(v))*this.pageSize-.5;if(!filter)return this.sampleTexel(page,Math.round(px),Math.round(py),receiverDepth);const x0=Math.floor(px),y0=Math.floor(py),fx=px-x0,fy=py-y0,result=[0,0,0];for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const weight=(dx?fx:1-fx)*(dy?fy:1-fy),sample=this.sampleTexel(page,x0+dx,y0+dy,receiverDepth);for(let channel=0;channel<3;channel++)result[channel]+=sample[channel]*weight;}return result;}
   sampleTexel(page,x,y,receiverDepth){x=Math.max(0,Math.min(this.pageSize-1,x));y=Math.max(0,Math.min(this.pageSize-1,y));let result=[1,1,1];for(const layer of this.read(page,x,y))if(layer.depth<receiverDepth)result=multiply(result,layer.transmittance);return result;}
   upload(pages=this.dirty){this.assertAlive();if(!this.device)return 0;this.ensureGPU();let count=0;for(const page of pages){if(page<0||page>=this.pageCount)continue;for(let layer=0;layer<this.layerCount;layer++){const slice=page*this.layerCount+layer,start=slice*this.texels,depth=this.depth.subarray(start,start+this.texels),colors=this.transmittance.subarray(start*4,(start+this.texels)*4);const packedDepth=alignedRows(depth,this.pageSize,this.pageSize,1),packedColors=alignedRows(colors,this.pageSize,this.pageSize,4);this.device.queue.writeTexture({texture:this.depthTexture,origin:{x:0,y:0,z:slice}},packedDepth.data,{bytesPerRow:packedDepth.bytesPerRow,rowsPerImage:this.pageSize},{width:this.pageSize,height:this.pageSize,depthOrArrayLayers:1});this.device.queue.writeTexture({texture:this.colorTexture,origin:{x:0,y:0,z:slice}},packedColors.data,{bytesPerRow:packedColors.bytesPerRow,rowsPerImage:this.pageSize},{width:this.pageSize,height:this.pageSize,depthOrArrayLayers:1});this.stats.uploadedBytes+=packedDepth.data.byteLength+packedColors.data.byteLength;}this.dirty.delete(page);count++;}this.stats.uploads+=count;return count;}
-  bindings(layout=null){this.assertAlive();if(!this.device)return{depth:this.depth,transmittance:this.transmittance,pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount};this.ensureGPU();if(layout&&!this.bindGroup)this.bindGroup=this.device.createBindGroup({layout,entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:this.depthTexture.createView({dimension:"2d-array"})},{binding:2,resource:this.colorTexture.createView({dimension:"2d-array"})}]});return{uniform:this.uniformBuffer,depth:this.depthTexture,color:this.colorTexture,bindGroup:this.bindGroup,pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount};}
-  report(){return{pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount,dirtyPages:this.dirty.size,memoryBytes:this.depth.byteLength+this.transmittance.byteLength,stats:{...this.stats},limitations:{layers:"Fixed-depth layers compact the nearest depth pair when capacity is exceeded.",filtering:"CPU sampling bilinearly filters resolved transmission; WGSL uses nearest texels for deterministic virtual-page lookup."}};}
-  dispose(){if(this.disposed)return this;this.disposed=true;for(const resource of [this.depthTexture,this.colorTexture,this.uniformBuffer])if(resource&&resource.destroy)resource.destroy();this.depthTexture=this.colorTexture=this.uniformBuffer=this.bindGroup=null;this.depth=this.transmittance=null;this.dirty.clear();return this;}
+  bindings(layout=null){this.assertAlive();if(!this.device)return{depth:this.depth,transmittance:this.transmittance,pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount};this.ensureGPU();if(layout&&!this.bindGroup)this.bindGroup=this.device.createBindGroup({layout,entries:[{binding:0,resource:{buffer:this.uniformBuffer}},{binding:1,resource:this.depthview},{binding:2,resource:this.colorview}]});return{uniform:this.uniformBuffer,depth:this.depthTexture,color:this.colorTexture,bindGroup:this.bindGroup,pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount};}
+  report(){return{pageSize:this.pageSize,pageCount:this.pageCount,layerCount:this.layerCount,dirtyPages:this.dirty.size,memoryBytes:this.depth.byteLength+this.transmittance.byteLength,filtering:"bilinear depth-aware CPU and WGSL",overflow:"energy-preserving nearest-depth compaction",stats:{...this.stats}};}
+  dispose(){if(this.disposed)return this;this.disposed=true;for(const resource of [this.depthTexture,this.colorTexture,this.uniformBuffer])if(resource&&resource.destroy)resource.destroy();this.depthTexture=this.colorTexture=this.depthview=this.colorview=this.uniformBuffer=this.bindGroup=null;this.depth=this.transmittance=null;this.dirty.clear();return this;}
 }
 
 export { VirtualShadowTransmittanceAtlas, beerLambertTransmittance, materialShadowTransmittance, virtualShadowTransmittanceWGSL };

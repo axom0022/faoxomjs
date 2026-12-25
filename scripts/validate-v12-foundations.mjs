@@ -36,6 +36,7 @@ import { FramePresentationPacer, frameInterpolationWGSL } from "../src/renderers
 import { SpatialContextCompiler } from "../src/extras/SpatialContext.js";
 import { TypedEntityStore } from "../src/extras/TypedEntityStore.js";
 import { TypedSpatialBVH } from "../src/extras/TypedSpatialBVH.js";
+import { VirtualShadowTransmittanceAtlas, virtualShadowTransmittanceWGSL } from "../src/renderers/VirtualShadowTransmittanceAtlas.js";
 import { WebGPUCompilationManager } from "../src/renderers/WebGPUCompilationManager.js";
 import { buildLinearBVH, webgpuSpectralPathTracingWGSL } from "../src/renderers/WebGPUSpectralPathTracingProvider.js";
 import { WorldExecutionPlan } from "../src/renderers/WorldExecutionPlan.js";
@@ -45,7 +46,7 @@ cost.observe("compiled", 1, 100, 1000); cost.observe("compiled", 1, 100, 1000);
 assert.equal(cost.confidence("compiled"), 1);
 assert.equal(cost.choose([ { name: "compiled", cost: 1 }, { name: "direct", cost: 3 } ]), "compiled"); var framepacer = new FramePresentationPacer({ refreshRate: 100, maximumQueue: 3 }); framepacer.enqueue("a", 0).enqueue("b", 20); var pacedframe = framepacer.sample(10); assert.equal(pacedframe.previous, "a"); assert.equal(pacedframe.current, "b"); assert.equal(pacedframe.interpolation, .5); assert.match(frameInterpolationWGSL, /forwardFlowTexture/); assert.match(frameInterpolationWGSL, /repaired/); assert.match(gpuFluidHashWGSL, /atomicExchange/); assert.match(gpuFluidDensityWGSL, /while\(link!=0u\)/); assert.match(gpuFluidIntegrateWGSL, /while\(link!=0u\)/); assert.match(gpuSoftBodyWGSL, /adjacencyOffsets/); assert.match(gpuSoftBodyWGSL, /alpha=p\.gravity\.w/); assert.match(gpuCloudLightingWGSL, /previousLighting/); assert.match(gpuCloudLightingWGSL, /outputShadow/); assert.match(gpuCloudLightingWGSL, /outputPrecipitation/);
 
-var entities = new TypedEntityStore({ capacity: 16 }), entity = entities.create({ id: 7, position: { x: 1, y: 2, z: 3 } });
+var shadowtransmittance = new VirtualShadowTransmittanceAtlas(null, { pageSize: 2, pageCount: 1, layerCount: 2 }); shadowtransmittance.insert(0, 0, 0, .2, [ .2, 1, 1 ]); shadowtransmittance.insert(0, 1, 0, .2, [ 1, .2, 1 ]); shadowtransmittance.insert(0, 0, 1, .2, [ 1, 1, .2 ]); shadowtransmittance.insert(0, 1, 1, .2, [ .2, .2, .2 ]); var shadowcenter = shadowtransmittance.sample(0, .5, .5, .5); assert.ok(shadowcenter.every(function(value) { return Math.abs(value - .6) < 1e-6; })); assert.match(virtualShadowTransmittanceWGSL, /sampleVirtualShadowTransmittanceTexel/); assert.match(virtualShadowTransmittanceWGSL, /return mix\(a,b,fraction\.y\)/); var entities = new TypedEntityStore({ capacity: 16 }), entity = entities.create({ id: 7, position: { x: 1, y: 2, z: 3 } });
 assert.equal(entity.position.y, 2); entity.destroy(); assert.equal(entity.alive, false); assert.throws(function() { return entity.id; }, /stale/);
 
 var arena = new FrameArena({ capacity: 256 }), temporary = arena.createValue(); arena.beginFrame(); arena.reserve(temporary, "f32", 4); temporary.set(0, 1).set(1, 2).set(2, 3).set(3, 4); var retained = arena.retain(temporary); arena.beginFrame(); assert.deepEqual(Array.from(retained), [ 1, 2, 3, 4 ]); assert.throws(function() { return temporary.view(); }, /expired/);
