@@ -56,3 +56,20 @@ export class WebGPURenderer {
   render(scene: unknown, camera: unknown): unknown;
   dispose(): void;
 }
+
+export class ExecutionCostModel {
+  constructor(options?: { capacity?: number; sampleRate?: number; alpha?: number; measurementBudgetMs?: number; hysteresis?: number; confidenceSamples?: number; metrics?: string[] });
+  register(name: string): number;
+  beginFrame(frame?: number): boolean;
+  endFrame(work?: number, saved?: number): number;
+  begin(): number;
+  end(name: string, start: number, work?: number, saved?: number): number;
+  observe(name: string, value: number, work?: number, saved?: number): number;
+  counter(name: string, work?: number, saved?: number): this;
+  predict(name: string, units?: number): number;
+  confidence(name: string): number;
+  choose(lanes: Array<{ name: string; cost: number; confidence?: number }>, fallback?: string): string;
+  metric(name: string, target?: any): any;
+  reset(): this;
+  report(): any;
+}

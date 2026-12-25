@@ -334,3 +334,66 @@ export class WorkflowRuntime {
   describe(): any;
   report(): any;
 }
+
+export class TypedVectorView {
+  readonly length: number;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  set(x: number, y?: number, z?: number, w?: number): this;
+  copy(value: { x: number; y?: number; z?: number; w?: number }): this;
+  toArray(target?: number[] | Float32Array, offset?: number): number[] | Float32Array;
+}
+export class TypedMatrixView {
+  readonly elements: Float32Array;
+  identity(): this;
+  copy(value: { elements: ArrayLike<number> } | ArrayLike<number>): this;
+}
+export class TypedEntity {
+  readonly id: number;
+  readonly alive: boolean;
+  readonly version: number;
+  visible: boolean;
+  readonly position: TypedVectorView;
+  readonly quaternion: TypedVectorView;
+  readonly scale: TypedVectorView;
+  readonly boundingSphere: TypedVectorView;
+  readonly matrixWorld: TypedMatrixView;
+  readonly userData: Record<string, any>;
+  markDirty(): this;
+  destroy(): boolean;
+}
+export class TypedEntityStore {
+  readonly capacity: number;
+  readonly count: number;
+  constructor(options?: { capacity?: number; shared?: boolean });
+  create(options?: { id?: number; visible?: boolean; position?: any; quaternion?: any; scale?: any; boundingSphere?: any; matrixWorld?: any }): TypedEntity;
+  valid(entity: TypedEntity): boolean;
+  destroy(entity: TypedEntity): boolean;
+  forEach(callback: (entity: TypedEntity, context?: any) => void, context?: any): number;
+  arrays(): { ids: Uint32Array; generations: Uint32Array; versions: Uint32Array; flags: Uint32Array; positions: Float32Array; quaternions: Float32Array; scales: Float32Array; bounds: Float32Array; matrices: Float32Array };
+  report(): any;
+}
+export class FrameArenaValue {
+  readonly type: string;
+  readonly offset: number;
+  readonly length: number;
+  valid(): boolean;
+  view(): Float32Array | Float64Array | Int32Array | Uint32Array | Int16Array | Uint16Array | Int8Array | Uint8Array;
+  copy(target?: ArrayBufferView): ArrayBufferView;
+  get(index: number): number;
+  set(index: number, value: number): this;
+}
+export class FrameArena {
+  constructor(options?: { capacity?: number; shared?: boolean; strict?: boolean });
+  beginFrame(frame?: number): this;
+  createValue(): FrameArenaValue;
+  reserve(target: FrameArenaValue, type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): FrameArenaValue;
+  allocate(type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): FrameArenaValue;
+  view(type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): ArrayBufferView;
+  retain(value: FrameArenaValue, target?: ArrayBufferView): ArrayBufferView;
+  remaining(type?: string): number;
+  reset(): this;
+  report(): any;
+}

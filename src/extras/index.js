@@ -239,6 +239,8 @@ export * from "./AdaptiveFrameBudget.js";
 export * from "./EngineRuntime.js";
 
 export * from "./ArchetypeECS.js";
+export * from "./TypedEntityStore.js";
+export * from "./FrameArena.js";
 
 export * from "./ApplicationLifecycle.js";
 

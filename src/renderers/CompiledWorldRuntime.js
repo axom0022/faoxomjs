@@ -1,5 +1,6 @@
 import { WorldExecutionPlan } from "./WorldExecutionPlan.js";
 import { ConservativeVisibilitySystem } from "./ConservativeVisibilitySystem.js";
+import { ExecutionCostModel } from "./ExecutionCostModel.js";
 
 function runtimeHash(hash, value) {
     if (typeof value === "number") return Math.imul(hash ^ value, 16777619) >>> 0;
@@ -28,6 +29,10 @@ class CompiledWorldRuntime {
         this.pending = null;
         this.prepareResult = { visible: 0, rejected: 0, plan: this.plan };
         this.requiresVisibilityEvaluation = true;
+        this.costmodel = options.costModel || new ExecutionCostModel(options.costOptions);
+        this.costmodel.register("prepare");
+        this.costmodel.register("render");
+        this.costmodel.register("evidence");
         this.stats = { frames: 0, compiles: 0, reusedFrames: 0, dirtyUploads: 0, visible: 0, rejected: 0, smallSceneFrames: 0 };
         if (options.attach !== false) this.attach();
     }
@@ -75,6 +80,12 @@ class CompiledWorldRuntime {
         return radius / distance * Number(this.renderer.domElement && this.renderer.domElement.height || this.renderer.canvas && this.renderer.canvas.height || 1080);
     }
     prepare(scene, camera) {
+        var coststart = this.costmodel.begin();
+        var result = this.prepareworld(scene, camera);
+        this.costmodel.end("prepare", coststart, this.plan.records.length, result.rejected);
+        return result;
+    }
+    prepareworld(scene, camera) {
         this.frame++;
         var hierarchyVersion = Number(scene && (scene._hierarchyVersion || scene.version || 0)), planes = camera && camera.frustumPlanes;
         if (this.scene === scene && this.objects && this.sceneHierarchyVersion === hierarchyVersion && !this.evidence && !this.pipeline && !this.requiresVisibilityEvaluation && (!planes || !planes.length)) {
@@ -86,7 +97,9 @@ class CompiledWorldRuntime {
         }
         var objects = this.flatten(scene), token = this.token(scene, objects);
         if (this.scene !== scene || token !== this.sceneToken) {
+            var compilestart = this.costmodel.begin();
             this.plan.compile({ objects: objects });
+            this.costmodel.end("compile", compilestart, objects.length, 0);
             this.scene = scene;
             this.sceneToken = token;
             this.requiresVisibilityEvaluation = false;
@@ -106,6 +119,7 @@ class CompiledWorldRuntime {
             this.visibility.beginFrame(cameraToken);
             if (this.evidence && this.evidence.beginFrame) this.evidence.beginFrame(this.visibility.cameraToken);
         }
+        var visibilitystart = this.costmodel.begin();
         for (var index = 0; index < this.plan.records.length; index++) {
             var record = this.plan.records[index], source = record.source, bounds = record.bounds || source && (source.boundingSphere || source.geometry && source.geometry.boundingSphere);
             if (simpleVisibility && !(source.lodLevels || source.levels)) {
@@ -122,7 +136,9 @@ class CompiledWorldRuntime {
             source.compiledLOD = result.lod;
             if (record.visible) visible++; else rejected++;
         }
+        this.costmodel.end("visibility", visibilitystart, this.plan.records.length, rejected);
         if (this.pipeline && this.pipeline.scene) {
+            var uploadstart = this.costmodel.begin();
             var gpuScene = this.pipeline.scene, activeHandles = new Set;
             for (var updateIndex = 0; updateIndex < this.plan.records.length; updateIndex++) {
                 var update = this.plan.records[updateIndex], updateSource = update.source, handle = this.gpuHandles.get(update.id);
@@ -132,6 +148,7 @@ class CompiledWorldRuntime {
             }
             this.gpuHandles.forEach(function(handle, id, handles) { if (!activeHandles.has(id)) { gpuScene.remove(handle); handles.delete(id); } });
             if (gpuScene.upload) gpuScene.upload();
+            this.costmodel.end("upload", uploadstart, this.plan.records.length, 0);
         }
         if (this.evidence && this.evidence.update && this.evidence.constructor.name === "WebGLQueryEvidenceProvider") this.evidence.update();
         this.stats.visible += visible; this.stats.rejected += rejected; this.stats.frames++;
@@ -145,10 +162,29 @@ class CompiledWorldRuntime {
         var runtime = this, records = this.plan.records.map(function(record) { return { id: record.id, version: record.source.version || record.source._transformVersion || record.source.matrixWorldVersion || 0 }; });
         this.pending = pipeline.readVisibility().then(function(values) { runtime.evidence.update(records.slice(0, values.length), values, runtime.evidence.frame); }).catch(function() {}).finally(function() { runtime.pending = null; });
     }
-    attach() { if (this.attached) return this; var runtime = this, renderer = this.renderer; this.originalRender = renderer.render.bind(renderer); renderer.render = function(scene, camera) { runtime.prepare(scene, camera); var result = runtime.originalRender(scene, camera); runtime.captureEvidence(); return result; }; renderer.compiledWorldRuntime = this; this.attached = true; return this; }
+    attach() {
+        if (this.attached) return this;
+        var runtime = this, renderer = this.renderer;
+        this.originalRender = renderer.render.bind(renderer);
+        renderer.render = function(scene, camera) {
+            runtime.costmodel.beginFrame(runtime.frame + 1);
+            var prepared = runtime.prepare(scene, camera);
+            var renderstart = runtime.costmodel.begin();
+            var result = runtime.originalRender(scene, camera);
+            runtime.costmodel.end("render", renderstart, prepared.visible, prepared.rejected);
+            var evidencestart = runtime.costmodel.begin();
+            runtime.captureEvidence();
+            runtime.costmodel.end("evidence", evidencestart, prepared.visible, prepared.rejected);
+            runtime.costmodel.endFrame(prepared.visible + prepared.rejected, prepared.rejected);
+            return result;
+        };
+        renderer.compiledWorldRuntime = this;
+        this.attached = true;
+        return this;
+    }
     detach() { if (!this.attached) return this; this.renderer.render = this.originalRender; if (this.renderer.compiledWorldRuntime === this) this.renderer.compiledWorldRuntime = null; this.attached = false; return this; }
     invalidate(object) { if (object) { var id = object.id === undefined ? object.uuid : object.id; this.visibility.invalidate(id); this.plan.update(id, { version: Number(object.version || object._transformVersion || 0) + 1 }); this.sceneToken = null; } else { this.sceneToken = null; this.objects = null; this.visibility.invalidate(); } return this; }
-    report() { return { attached: this.attached, frame: this.frame, plan: this.plan.report(), visibility: this.visibility.report(), evidence: this.evidence && this.evidence.report ? this.evidence.report() : null, stats: Object.assign({}, this.stats) }; }
+    report() { return { attached: this.attached, frame: this.frame, plan: this.plan.report(), visibility: this.visibility.report(), evidence: this.evidence && this.evidence.report ? this.evidence.report() : null, costs: this.costmodel.report(), stats: Object.assign({}, this.stats) }; }
 }
 
 function installCompiledWorldRuntime(renderer, options) { return new CompiledWorldRuntime(renderer, options); }

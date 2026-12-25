@@ -119,6 +119,7 @@ export * from "./ResourceLedger.js";
 export * from "./DeviceLossManager.js";
 
 export * from "./FrameProfiler.js";
+export * from "./ExecutionCostModel.js";
 export * from "./GPUFrameBudgetController.js";
 export * from "./GPUDeformableSimulation.js";
 export * from "./GPUWorldClipmap.js";
