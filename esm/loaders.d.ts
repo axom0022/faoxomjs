@@ -86,6 +86,17 @@ export class STLLoader {
   parse(data: ArrayBuffer | string): BufferGeometry;
 }
 
+export interface PrintMeshValidationReport { manifold: boolean; vertices: number; triangles: number; degenerateTriangles: number[]; boundaryEdges: number; nonManifoldEdges: number; inconsistentEdges: number; }
+export class PrintMeshExporter {
+  constructor(options?: { tolerance?: number });
+  collect(scene: any, options?: { sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch" }): { vertices: Float64Array; triangles: Uint32Array; unit: "millimeter" };
+  validate(mesh: { vertices: Float64Array; triangles: Uint32Array }): PrintMeshValidationReport;
+  stl(mesh: { vertices: Float64Array; triangles: Uint32Array }, options?: any): ArrayBuffer;
+  threemf(mesh: { vertices: Float64Array; triangles: Uint32Array }, options?: { name?: string }): Uint8Array;
+  export(scene: any, options?: { format?: "stl" | "3mf"; name?: string; sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; requireManifold?: boolean }): { format: "stl" | "3mf"; bytes: Uint8Array; report: PrintMeshValidationReport; mesh: any };
+  report(): any;
+}
+
 export class STLExporter {
   parse(scene: Object3D, options?: { binary?: boolean }): string | DataView;
 }

@@ -67,6 +67,7 @@ export * from "./HDRCubeTextureLoader.js";
 export * from "./OBJExporter.js";
 
 export * from "./STLExporter.js";
+export * from "./PrintMeshExporter.js";
 
 export * from "./PLYExporter.js";
 
