@@ -1458,6 +1458,7 @@ export * from "./ResourceLedger.js";
 export * from "./SafeGPUResourceRegistry.js";
 export * from "./DirtyFrameScheduler.js";
 export * from "./AdaptiveRendererRuntime.js";
+export * from "./PerceptualAccessibilityFilter.js";
 export * from "./PhysicalLightingModel.js";
 export * from "./RendererDiagnostics.js";
 export * from "./GaussianSplatRenderer.js";

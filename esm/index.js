@@ -21,6 +21,7 @@ export { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";
 export { WebGLRenderTarget } from "../src/renderers/WebGLRenderTarget.js";
 export { SafeGPUResourceRegistry } from "../src/renderers/SafeGPUResourceRegistry.js";
 export { DirtyFrameScheduler, installDirtyFrameScheduler } from "../src/renderers/DirtyFrameScheduler.js";
+export { PerceptualAccessibilityFilter, perceptualmatrices } from "../src/renderers/PerceptualAccessibilityFilter.js";
 export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 export { WorldSubmissionExecutor } from "../src/renderers/WorldSubmissionExecutor.js";
 export { StaticMegaBuffer } from "../src/renderers/StaticMegaBuffer.js";
