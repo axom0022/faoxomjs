@@ -173,7 +173,7 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:react-fiber": "node scripts/validate-react-fiber.mjs",
     "validate:v10": "node scripts/validate-v10.mjs",
@@ -210,7 +210,9 @@
     "benchmark:v11-v12": "node benchmarks/v11-v12-comparison.mjs",
     "certify:v12:profiles": "node scripts/certify-v12-device-profiles.mjs",
     "validate:v12:xr": "node scripts/validate-v12-xr-contract.mjs",
-    "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js"
+    "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js",
+    "validate:performance-workspaces": "node scripts/validate-v12-performance-workspaces.mjs",
+    "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs"
   },
   "publishConfig": {
     "access": "public"
