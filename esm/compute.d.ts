@@ -106,11 +106,19 @@ export const gpuSoftBodyWGSL: string;
 
 export class GPUWorldClipmap {
   levelCount: number; resolution: number; baseSpacing: number; texture: any; view: any; levelBuffer: any; levels: any[]; stats: any;
-  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
-  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }): this;
+  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number; loadTile?(request: any, signal?: AbortSignal): Promise<any> }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
+  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number; loadTile?(request: any, signal?: AbortSignal): Promise<any> }): this;
+  heightAt(x: number, z: number, level?: number): number;
+  setEdit(id: any, edit: { x: number; z: number; radius?: number; delta?: number; falloff?: number }): this;
+  removeEdit(id: any): boolean;
+  clearEdits(): this;
+  snapshotEdits(): any[];
+  restoreEdits(edits: any[]): this;
+  stream(center: { x: number; z: number } | { position: { x: number; z: number } }, options?: { maximumConcurrency?: number; signal?: AbortSignal }): Promise<string[]>;
   extent(level: number): number;
   update(center: { x: number; z: number } | { position: { x: number; z: number } }): { updated: number[]; pending: number };
   sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  generatePatch(level?: number, options?: { resolution?: number }): { positions: Float32Array; normals: Float32Array; indices: Uint32Array; level: number; spacing: number };
   bindings(): any;
   readHeight(level: number, x: number, y: number): Promise<number>;
   report(): any;
