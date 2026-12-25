@@ -220,7 +220,23 @@ class AssetLoader {
         var zalvr = zalvk && zalvk.getExtension ? zalvk.getExtension("WEBGL_compressed_texture_s3tc") : null;
         var zalvs = zalvk && zalvk.getExtension ? zalvk.getExtension("WEBGL_compressed_texture_pvrtc") : null;
         var zalvt = zalvk && zalvk.getExtension ? zalvk.getExtension("EXT_texture_compression_rgtc") : null;
-        if (zalvq && zalvn.cTFBC7_M5_RGBA !== undefined && zalvk.COMPRESSED_RGBA_BPTC_UNORM !== undefined) zalvo = {
+        var zalvfeatures = zalvb && zalvb.device && zalvb.device.features;
+        if (zalvfeatures && zalvfeatures.has("texture-compression-bc") && zalvn.cTFBC7_M5_RGBA !== undefined) zalvo = {
+            name: "bc7",
+            format: zalvj ? zalvn.cTFBC7_M5_RGBA : zalvn.cTFBC7_M6_RGB,
+            compressed: true,
+            internalFormat: "bc7-rgba-unorm"
+        }; else if (zalvfeatures && zalvfeatures.has("texture-compression-astc") && zalvn.cTFASTC_4x4_RGBA !== undefined) zalvo = {
+            name: "astc",
+            format: zalvn.cTFASTC_4x4_RGBA,
+            compressed: true,
+            internalFormat: "astc-4x4-unorm"
+        }; else if (zalvfeatures && zalvfeatures.has("texture-compression-etc2") && zalvn.cTFETC2_RGBA !== undefined) zalvo = {
+            name: "etc2",
+            format: zalvn.cTFETC2_RGBA,
+            compressed: true,
+            internalFormat: "etc2-rgba8unorm"
+        }; else if (zalvq && zalvn.cTFBC7_M5_RGBA !== undefined && zalvk.COMPRESSED_RGBA_BPTC_UNORM !== undefined) zalvo = {
             name: "bc7",
             format: zalvj ? zalvn.cTFBC7_M5_RGBA : zalvn.cTFBC7_M6_RGB,
             compressed: true,

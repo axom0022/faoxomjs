@@ -163,8 +163,9 @@ export function pakhash(bytes: Uint8Array): number;
 export function pakpath(path: string): string;
 
 export class KTX2Loader {
-  manager: LoadingManager;
-  constructor(manager?: LoadingManager);
+  manager: LoadingManager | AssetLoader;
+  constructor(manager?: LoadingManager | AssetLoader, renderer?: any);
+  setTranscoderPath(path: string): this;
   detectSupport(renderer: any): this;
   load(url: string, onLoad: (texture: any) => void, onProgress?: (event: ProgressEvent) => void, onError?: (err: any) => void): void;
 }
