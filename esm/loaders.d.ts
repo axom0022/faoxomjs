@@ -167,6 +167,10 @@ export class AssetLoader {
   decoderResourceURL(url: string): string;
   mountPak(name: string, reader: PakArchiveReader): Promise<this>;
   unmountPak(name: string): boolean;
+  retainPakObjectURL(mount: string, url: string, owner?: any): string;
+  releasePakObjectURL(mount: string, url: string): boolean;
+  disposePakAssets(mount?: string): this;
+  dispose(): this;
   pakReference(url: string): { mount: string; path: string } | null;
   loadPak(url: string, type?: string, options?: any): Promise<any>;
   pakReport(): any;
