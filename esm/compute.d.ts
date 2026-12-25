@@ -679,8 +679,10 @@ export class LayeredPhysicalMaterialTable {
 
 export class SparseVoxelOctreeReflections {
   width: number; height: number; levels: number; nodeCount: number; outputTexture: any; outputView: any; stats: Record<string, number>;
-  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number });
+  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number; coneSpread?: number; coneRays?: number });
   build(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): this;
+  update(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): { updated: number; rebuild: boolean; added: number };
+  remove(voxels: Array<string | { x: number; y: number; z: number }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): number;
   resize(width: number, height: number): this;
   encode(encoder: any, inputs: { depthView: any; normalRoughnessView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
   execute(inputs: any, camera: any, options?: any): this;
