@@ -19,3 +19,4 @@ export * from "./ProceduralAssets.js";
 export * from "./TopologyRobustness.js";
 export * from "./CertifiedBoolean.js";
 export * from "./TopologyWorkflow.js";
+export * from "./MeshIntersections.js";
