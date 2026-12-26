@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from "../math/index.js";
 import { Geometry } from "../geometries/Geometry.js";
 import { TopologyMesh, edgeKey } from "./TopologyMesh.js";
+import { interpolateAttributes } from "./TopologyEditing.js";
 
 const add = (a, b) => [ a[0] + b[0], a[1] + b[1], a[2] + b[2] ];
 const sub = (a, b) => [ a[0] - b[0], a[1] - b[1], a[2] - b[2] ];
@@ -65,8 +66,8 @@ class CatmullClarkModifier extends ModelingModifier {
             return smooth;
         });
         const vertexMap = vertexPoints.map((point, id) => point ? output.addVertex(point, mesh.vertices[id].attributes) : -1);
-        const edgeMap = edgePoints.map((point, id) => point ? output.addVertex(point, { subdivisionRole: [ 1 ] }) : -1);
-        const faceMap = facePoints.map(point => point ? output.addVertex(point, { subdivisionRole: [ 2 ] }) : -1);
+        const edgeMap = edgePoints.map((point, id) => point ? output.addVertex(point, { ...interpolateAttributes(mesh.edges[id].vertices.map(vertex => mesh.vertices[vertex].attributes), [ .5, .5 ]), subdivisionRole: [ 1 ] }) : -1);
+        const faceMap = facePoints.map((point, id) => { if (!point) return -1; const vertices = mesh.faceVertices(id); return output.addVertex(point, { ...interpolateAttributes(vertices.map(vertex => mesh.vertices[vertex].attributes), vertices.map(() => 1 / vertices.length)), subdivisionRole: [ 2 ] }); });
         for (const face of mesh.faces) if (!face.deleted) {
             const halfEdges = mesh.faceHalfEdges(face.id);
             for (const halfEdgeId of halfEdges) {

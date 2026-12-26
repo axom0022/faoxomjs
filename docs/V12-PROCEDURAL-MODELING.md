@@ -18,6 +18,10 @@ const geometry = cage.toGeometry();
 
 `TopologyMesh.fromGeometry()` imports indexed or non-indexed triangle geometry. Use `weldTolerance` when the source duplicates vertices at UV or normal seams. For subdivision cages where quad flow matters, construct the topology from quad/n-gon faces rather than importing an already-triangulated GPU mesh.
 
+## Topology editing and transactions
+
+`TopologyEditor` adds validated, undoable edit transactions over a `TopologyMesh`. It includes edge split/collapse, face inset and region extrusion, equal-count loop bridging, boundary filling, triangulation, and loop/ring traversal. UVs, colors, skin data, morph targets, and numeric custom attributes are interpolated through edits and Catmull-Clark generation.
+
 ## Non-destructive modifier stack
 
 `ModifierStack` evaluates ordered modifiers without changing its input. It supports enable/disable state, viewport/render policy, preview levels, cached intermediate stages, reordering, invalidation, JSON serialization, custom modifier registration, and geometry or topology output.
@@ -58,6 +62,8 @@ const cut = AdvancedCSG.subtract(body, cutter, {
 
 Set `manifold: false` to select the faster legacy BSP polygon backend when exact source-surface interpolation is more important than closed implicit output. The zero-dependency backend uses marching tetrahedra and topology validation; no native or WASM dependency is required.
 
+Mesh distance and ray queries are accelerated by the public `TriangleBVH`. Extracted implicit surfaces use field-gradient normals and transfer source UV and material identifiers from the nearest source surface.
+
 `SignedDistanceField` and `SDFMesher` are public for direct implicit modeling. Sphere, rounded box, capsule, mesh conversion, hard/smooth Boolean operations, offset surfaces, and custom sample functions are supported.
 
 ## Sweeps, extrusion, lofting, and lathes
@@ -80,7 +86,7 @@ const cable = new AdvancedSweepGeometry(path, {
 
 `ProceduralNoise` includes deterministic value noise, multi-octave FBM, ridged noise, Worley/Voronoi distance fields, and Gabor kernels. `ProceduralDisplacement` displaces along vertex normals and can derive height, normal, roughness, and AO data. It can be used directly or as a modifier.
 
-`GeometryMapBaker` generates normalized mean-curvature, cavity, and local ambient-occlusion attributes from mesh adjacency. `TriplanarMaterial` and the exported GLSL/WGSL chunks provide world-space, normal-weighted triplanar projection.
+`GeometryMapBaker` generates normalized mean-curvature, cavity, and local ambient-occlusion attributes from mesh adjacency. `GeometryTextureBaker` rasterizes UV-space normal, curvature, cavity, ray AO, bent-normal, and thickness maps with dilation. `TextureSurface` exports standards-compliant PNG bytes or floating-point PFM bytes. `TriplanarMaterial`, `TriplanarPhysicalMaterial`, and the exported GLSL/WGSL chunks provide world-space, normal-weighted triplanar projection, including the physical-material WebGL path.
 
 For render-time high-density displacement, combine these APIs with `MicropolygonDisplacementTessellator` or `WebGPUMicropolygonDicer`.
 
@@ -97,8 +103,10 @@ const geometry = new SkeletonSkinModifier({
 }).generate(skeleton);
 ```
 
-`PoseSpaceDeformer` supplies RBF pose drivers, corrective position deltas, and procedural capsule muscles. Muscle definitions include start/end bones, radius, bulge, falloff, and an activation callback. Pose corrections and muscle deformation can be evaluated together before normal and bound regeneration.
+Heat-diffused envelope weights are enabled with `weighting: "heat"`. `DualQuaternionSkinner` supplies CPU dual-quaternion deformation plus GLSL/WGSL contracts, while `RigModelingTools` distributes twist weights.
+
+`PoseSpaceDeformer` supplies serializable RBF pose drivers, corrective position deltas, and procedural capsule muscles. Muscle definitions include start/end bones, radius, bulge, falloff, and an activation callback. Pose corrections and muscle deformation can be evaluated together before normal and bound regeneration.
 
 ## Performance and determinism
 
-Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.
+`AsyncModifierEvaluator` evaluates modifier stages cooperatively with progress events and `AbortSignal` cancellation. Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.

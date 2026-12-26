@@ -1,5 +1,5 @@
 import { Geometry } from "../geometries/Geometry.js";
-import { Vector3 } from "../math/index.js";
+import { ShapeUtils, Vector2, Vector3 } from "../math/index.js";
 
 const point3 = point => point.toArray ? point.toArray() : [ +point[0] || 0, +point[1] || 0, +point[2] || 0 ];
 const normalize = value => { const d = Math.hypot(...value) || 1; return value.map(x => x / d); };
@@ -52,7 +52,7 @@ class AdvancedSweepGeometry extends Geometry {
         }
         const longitudinal = closed ? ringCount : ringCount - 1;
         for (let ring = 0; ring < longitudinal; ring++) for (let j = 0; j < profileCount; j++) { const nextRing = (ring + 1) % ringCount, next = (j + 1) % profileCount, a = ring * profileCount + j, b = nextRing * profileCount + j, c = nextRing * profileCount + next, d = ring * profileCount + next; indices.push(a, b, d, b, c, d); }
-        if (!closed && options.caps !== false) for (const end of [ 0, ringCount - 1 ]) { const center = positions.length / 3, p = curvePoint(path, end ? 1 : 0), tangent = coordinateFrames[end].tangent, sign = end ? 1 : -1; positions.push(...p); normals.push(tangent[0] * sign, tangent[1] * sign, tangent[2] * sign); uvs.push(.5, .5); for (let j = 0; j < profileCount; j++) { const a = end * profileCount + j, b = end * profileCount + (j + 1) % profileCount; if (end) indices.push(center, a, b); else indices.push(center, b, a); } }
+        if (!closed && options.caps !== false) for (const end of [ 0, ringCount - 1 ]) { const tangent = coordinateFrames[end].tangent, sign = end ? 1 : -1, capProfile = profileAt(profiles, end ? 1 : 0, profileCount), triangles = ShapeUtils.triangulateShape(capProfile.map(point => new Vector2(point[0], point[1])), []), base = positions.length / 3; for (let j = 0; j < profileCount; j++) { const source = (end * profileCount + j) * 3; positions.push(positions[source], positions[source + 1], positions[source + 2]); normals.push(tangent[0] * sign, tangent[1] * sign, tangent[2] * sign); uvs.push(capProfile[j][0] * .5 + .5, capProfile[j][1] * .5 + .5); } for (const triangle of triangles) { const mapped = triangle.map(index => base + index); indices.push(...(end ? mapped : mapped.slice().reverse())); } }
         this.setAttribute("position", new Float32Array(positions), 3).setAttribute("normal", new Float32Array(normals), 3).setAttribute("uv", new Float32Array(uvs), 2).setIndex(indices); this.computeVertexNormals(); this.computeBounds(); this.parameters = { segments, profileCount, closed };
     }
 }

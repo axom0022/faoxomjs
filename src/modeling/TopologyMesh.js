@@ -199,10 +199,15 @@ class TopologyMesh {
         geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices);
         const attributeNames = new Set(); active.forEach(v => Object.keys(v.attributes).forEach(name => attributeNames.add(name)));
         for (const name of attributeNames) {
+            if (name.startsWith("$morph:")) continue;
             const example = active.find(v => v.attributes[name] !== undefined)?.attributes[name]; const itemSize = Array.isArray(example) || ArrayBuffer.isView(example) ? example.length : 1, values = [];
             active.forEach(v => { const value = v.attributes[name] ?? new Array(itemSize).fill(0); if (itemSize === 1) values.push(+value || 0); else values.push(...value); });
             geometry.setAttribute(name, new Float32Array(values), itemSize);
         }
+        const morphKinds = new Map();
+        for (const name of attributeNames) if (name.startsWith("$morph:")) { const [, kind, targetText] = name.split(":"), target = Number(targetText), example = active.find(v => v.attributes[name] !== undefined)?.attributes[name], itemSize = Array.isArray(example) || ArrayBuffer.isView(example) ? example.length : 3, values = new Float32Array(active.length * itemSize); active.forEach((vertex, index) => { const value = vertex.attributes[name] || new Array(itemSize).fill(0); values.set(value, index * itemSize); }); if (!morphKinds.has(kind)) morphKinds.set(kind, []); morphKinds.get(kind)[target] = { array: values, itemSize, normalized: false }; }
+        for (const [ kind, targets ] of morphKinds) geometry.setMorphAttribute(kind, targets);
+        geometry.morphTargetsRelative = this.userData.morphTargetsRelative !== false;
         if (options.groups !== false && materials.length) {
             let start = 0, material = materials[0];
             for (let i = 1; i <= materials.length; i++) if (materials[i] !== material) { geometry.addGroup(start * 3, (i - start) * 3, material); start = i; material = materials[i]; }
@@ -215,10 +220,11 @@ class TopologyMesh {
     static fromGeometry(input, options = {}) {
         const geometry = input.geometry || input, position = geometry.attributes?.position;
         if (!position) throw new TypeError("TopologyMesh.fromGeometry requires positions");
-        const mesh = new TopologyMesh({ userData: geometry.userData });
+        const mesh = new TopologyMesh({ userData: { ...(geometry.userData || {}), morphTargetsRelative: !!geometry.morphTargetsRelative } });
         const attributes = Object.keys(geometry.attributes).filter(name => name !== "position" && name !== "normal" && name !== "tangent");
         for (let i = 0; i < position.count; i++) {
             const data = {}; for (const name of attributes) { const attribute = geometry.attributes[name], value = []; for (let c = 0; c < attribute.itemSize; c++) value.push(attribute.array[i * attribute.itemSize + c]); data[name] = value; }
+            for (const kind of Object.keys(geometry.morphAttributes || {})) for (let target = 0; target < geometry.morphAttributes[kind].length; target++) { const attribute = geometry.morphAttributes[kind][target], value = []; for (let c = 0; c < attribute.itemSize; c++) value.push(attribute.array[i * attribute.itemSize + c]); data[`$morph:${kind}:${target}`] = value; }
             mesh.addVertex([ position.getX(i), position.getY(i), position.getZ(i) ], data);
         }
         const index = geometry.index || Array.from({ length: position.count }, (_, i) => i);
