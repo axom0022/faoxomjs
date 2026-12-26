@@ -18,3 +18,4 @@ export * from "./HairGroom.js";
 export * from "./ProceduralAssets.js";
 export * from "./TopologyRobustness.js";
 export * from "./CertifiedBoolean.js";
+export * from "./TopologyWorkflow.js";
