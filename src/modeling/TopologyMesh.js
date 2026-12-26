@@ -204,7 +204,7 @@ class TopologyMesh {
             const sourceLoop = this.faceVertices(face.id), triangles = topologyTriangulateLoop(sourceLoop, this.vertices);
             for (const triangle of triangles) { indices.push(...triangle.map(id => remap.get(id))); materials.push(face.materialIndex); }
         }
-        geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices);
+        geometry.setAttribute("position", options.float64Positions ? new Float64Array(positions) : new Float32Array(positions), 3).setIndex(indices);
         const attributeNames = new Set(); active.forEach(v => Object.keys(v.attributes).forEach(name => attributeNames.add(name)));
         for (const name of attributeNames) {
             if (name.startsWith("$morph:")) continue;
@@ -248,7 +248,7 @@ class TopologyMesh {
             const key = vertex.position.map(x => Math.round(x * scale)).join(":" ); let id = map.get(key);
             if (id === undefined) { id = output.addVertex(vertex.position, vertex.attributes); map.set(key, id); } remap.set(vertex.id, id);
         }
-        for (const face of this.faces) if (!face.deleted) { const loop = this.faceVertices(face.id).map(id => remap.get(id)); if (new Set(loop).size >= 3) output.addFace(loop, { materialIndex: face.materialIndex, attributes: face.attributes }); }
+        for (const face of this.faces) if (!face.deleted) { const loop = this.faceVertices(face.id).map(id => remap.get(id)); if (new Set(loop).size === loop.length && loop.length >= 3) output.addFace(loop, { materialIndex: face.materialIndex, attributes: face.attributes }); }
         return output;
     }
 }
