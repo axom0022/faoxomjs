@@ -1,4 +1,5 @@
 import { ShaderMaterial } from "../materials/ShaderMaterial.js";
+import { PhysicalMaterial } from "../materials/PhysicalMaterial.js";
 import { TopologyMesh } from "./TopologyMesh.js";
 import { vertexNormals } from "./Modifiers.js";
 
@@ -65,6 +66,14 @@ vec4 faoxomTriplanar(sampler2D map,vec3 p,vec3 n,float scale,float sharpness){ v
 `;
 const triplanarWGSL = `fn faoxomTriplanarWeights(n:vec3<f32>,sharpness:f32)->vec3<f32>{let w=pow(abs(n),vec3<f32>(max(sharpness,0.0001)));return w/max(w.x+w.y+w.z,0.00001);}`;
 
+class TriplanarPhysicalMaterial extends PhysicalMaterial {
+    constructor(options = {}) {
+        super(options); this.type = "TriplanarPhysicalMaterial"; this.triplanarScale = options.triplanarScale ?? options.scale ?? 1; this.triplanarSharpness = options.triplanarSharpness ?? options.sharpness ?? 4; const previous = this.onBeforeCompile;
+        this.onBeforeCompile = (shader, renderer, object) => { if (previous && previous !== PhysicalMaterial.prototype.onBeforeCompile) previous.call(this, shader, renderer, object); const declaration = `uniform float triplanarScale; uniform float triplanarSharpness; ${triplanarGLSL}`; shader.fragmentShader = shader.fragmentShader.replace("precision highp float;", `precision highp float; ${declaration}`).replaceAll("texture2D(diffuseMap,vUv)", "faoxomTriplanar(diffuseMap,vPosition,vNormal,triplanarScale,triplanarSharpness)").replaceAll("texture2D(normalMap,vUv)", "faoxomTriplanar(normalMap,vPosition,vNormal,triplanarScale,triplanarSharpness)").replaceAll("texture2D(roughnessMap,vUv)", "faoxomTriplanar(roughnessMap,vPosition,vNormal,triplanarScale,triplanarSharpness)").replaceAll("texture2D(metalnessMap,vUv)", "faoxomTriplanar(metalnessMap,vPosition,vNormal,triplanarScale,triplanarSharpness)").replaceAll("texture2D(aoMap,vUv)", "faoxomTriplanar(aoMap,vPosition,vNormal,triplanarScale,triplanarSharpness)"); shader.uniforms.triplanarScale = this.triplanarScale; shader.uniforms.triplanarSharpness = this.triplanarSharpness; };
+        this.customProgramCacheKey = () => `faoxom-triplanar-physical:${this.triplanarScale}:${this.triplanarSharpness}`;
+    }
+}
+
 class TriplanarMaterial extends ShaderMaterial {
     constructor(options = {}) {
         const vertexShader = `varying vec3 vWorldPosition; varying vec3 vWorldNormal; uniform mat4 modelMatrix; uniform mat4 modelViewMatrix; uniform mat4 projectionMatrix; uniform mat3 normalMatrix; attribute vec3 position; attribute vec3 normal; void main(){vec4 world=modelMatrix*vec4(position,1.0);vWorldPosition=world.xyz;vWorldNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
@@ -73,4 +82,4 @@ class TriplanarMaterial extends ShaderMaterial {
     }
 }
 
-export { ProceduralNoise, ProceduralDisplacement, GeometryMapBaker, TriplanarMaterial, triplanarGLSL, triplanarWGSL };
+export { ProceduralNoise, ProceduralDisplacement, GeometryMapBaker, TriplanarMaterial, TriplanarPhysicalMaterial, triplanarGLSL, triplanarWGSL };

@@ -177,10 +177,11 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:topology && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:topology && npm run validate:v12:modeling-baking && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
+    "validate:v12:modeling-baking": "node scripts/validate-v12-modeling-baking.mjs",
     "validate:react-fiber": "node scripts/validate-react-fiber.mjs",
     "validate:v10": "node scripts/validate-v10.mjs",
     "validate:browser-artifact": "node scripts/validate-browser-artifact.mjs",

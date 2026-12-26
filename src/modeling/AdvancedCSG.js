@@ -2,6 +2,7 @@ import { CSG } from "../geometries/CSG.js";
 import { Geometry } from "../geometries/Geometry.js";
 import { TopologyMesh } from "./TopologyMesh.js";
 import { BevelModifier } from "./Modifiers.js";
+import { TriangleBVH } from "./SpatialGeometry.js";
 
 const add = (a, b) => a.map((x, i) => x + b[i]);
 const sub = (a, b) => a.map((x, i) => x - b[i]);
@@ -26,21 +27,21 @@ function rayTriangle(origin, a, b, c) { const direction = [ 1, .0000137, .000007
 class SignedDistanceField {
     constructor(sample, bounds = [ [ -1, -1, -1 ], [ 1, 1, 1 ] ], metadata = {}) { this.sample = sample; this.bounds = bounds; this.metadata = metadata; }
     distance(point) { return this.sample(point[0], point[1], point[2]); }
-    union(other) { return new SignedDistanceField((x, y, z) => Math.min(this.sample(x, y, z), other.sample(x, y, z)), unionBounds(this.bounds, other.bounds), { operation: "union" }); }
-    intersect(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), other.sample(x, y, z)), intersectionBounds(this.bounds, other.bounds), { operation: "intersect" }); }
-    subtract(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), -other.sample(x, y, z)), this.bounds, { operation: "subtract" }); }
-    smoothUnion(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = other.sample(x, y, z), h = clamp(.5 + .5 * (b - a) / radius, 0, 1); return b * (1 - h) + a * h - radius * h * (1 - h); }, unionBounds(this.bounds, other.bounds), { operation: "smoothUnion", radius }); }
-    smoothSubtract(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = -other.sample(x, y, z), h = clamp(.5 - .5 * (b + a) / radius, 0, 1); return a * (1 - h) + b * h + radius * h * (1 - h); }, this.bounds, { operation: "smoothSubtract", radius }); }
+    union(other) { return new SignedDistanceField((x, y, z) => Math.min(this.sample(x, y, z), other.sample(x, y, z)), unionBounds(this.bounds, other.bounds), { operation: "union", sources: sourcesOf(this, other) }); }
+    intersect(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), other.sample(x, y, z)), intersectionBounds(this.bounds, other.bounds), { operation: "intersect", sources: sourcesOf(this, other) }); }
+    subtract(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), -other.sample(x, y, z)), this.bounds, { operation: "subtract", sources: sourcesOf(this, other) }); }
+    smoothUnion(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = other.sample(x, y, z), h = clamp(.5 + .5 * (b - a) / radius, 0, 1); return b * (1 - h) + a * h - radius * h * (1 - h); }, unionBounds(this.bounds, other.bounds), { operation: "smoothUnion", radius, sources: sourcesOf(this, other) }); }
+    smoothSubtract(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = -other.sample(x, y, z), h = clamp(.5 - .5 * (b + a) / radius, 0, 1); return a * (1 - h) + b * h + radius * h * (1 - h); }, this.bounds, { operation: "smoothSubtract", radius, sources: sourcesOf(this, other) }); }
     offset(distance) { return new SignedDistanceField((x, y, z) => this.sample(x, y, z) - distance, this.bounds, { operation: "offset", distance }); }
     static sphere(center = [ 0, 0, 0 ], radius = 1) { return new SignedDistanceField((x, y, z) => Math.hypot(x - center[0], y - center[1], z - center[2]) - radius, [ center.map(x => x - radius), center.map(x => x + radius) ], { primitive: "sphere" }); }
     static box(center = [ 0, 0, 0 ], size = [ 1, 1, 1 ], rounding = 0) { const half = size.map(x => x * .5); return new SignedDistanceField((x, y, z) => { const q = [ Math.abs(x - center[0]) - half[0] + rounding, Math.abs(y - center[1]) - half[1] + rounding, Math.abs(z - center[2]) - half[2] + rounding ]; return Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(q[0], q[1], q[2]), 0) - rounding; }, [ center.map((x, i) => x - half[i] - rounding), center.map((x, i) => x + half[i] + rounding) ], { primitive: "box" }); }
     static capsule(a, b, radius) { const ba = sub(b, a), denominator = dot(ba, ba); return new SignedDistanceField((x, y, z) => { const pa = sub([ x, y, z ], a), h = clamp(dot(pa, ba) / Math.max(1e-12, denominator), 0, 1); return length(sub(pa, mul(ba, h))) - radius; }, [ a.map((x, i) => Math.min(x, b[i]) - radius), a.map((x, i) => Math.max(x, b[i]) + radius) ], { primitive: "capsule" }); }
-    static fromGeometry(input) {
-        const geometry = input.geometry || input, position = geometry.attributes.position, index = geometry.index || Array.from({ length: position.count }, (_, i) => i), triangles = []; let min = [ Infinity, Infinity, Infinity ], max = [ -Infinity, -Infinity, -Infinity ];
-        for (let i = 0; i + 2 < index.length; i += 3) { const triangle = [ index[i], index[i + 1], index[i + 2] ].map(id => [ position.getX(id), position.getY(id), position.getZ(id) ]); triangles.push(triangle); triangle.forEach(p => p.forEach((x, axis) => { min[axis] = Math.min(min[axis], x); max[axis] = Math.max(max[axis], x); })); }
-        return new SignedDistanceField((x, y, z) => { const p = [ x, y, z ]; let distance = Infinity, intersections = 0; for (const triangle of triangles) { distance = Math.min(distance, pointTriangleDistance(p, ...triangle)); if (rayTriangle(p, ...triangle)) intersections++; } return intersections % 2 ? -distance : distance; }, [ min, max ], { primitive: "mesh", triangles: triangles.length });
+    static fromGeometry(input, options = {}) {
+        const geometry = input.geometry || input, bvh = new TriangleBVH(geometry, options), min = bvh.root.min.slice(), max = bvh.root.max.slice();
+        return new SignedDistanceField((x, y, z) => { const point = [ x, y, z ], nearest = bvh.nearest(point), intersections = bvh.intersections(point); return (intersections % 2 ? -1 : 1) * (nearest?.distance ?? Infinity); }, [ min, max ], { primitive: "mesh", triangles: bvh.triangles.length, bvh, sources: [ bvh ] });
     }
 }
+function sourcesOf(...fields) { return fields.flatMap(field => field.metadata.sources || (field.metadata.bvh ? [ field.metadata.bvh ] : [])); }
 function unionBounds(a, b) { return [ a[0].map((x, i) => Math.min(x, b[0][i])), a[1].map((x, i) => Math.max(x, b[1][i])) ]; }
 function intersectionBounds(a, b) { return [ a[0].map((x, i) => Math.max(x, b[0][i])), a[1].map((x, i) => Math.min(x, b[1][i])) ]; }
 
@@ -56,7 +57,10 @@ class SDFMesher {
             if (values.every(v => v >= 0) || values.every(v => v < 0)) continue;
             for (const tetra of tetrahedra) polygonizeTetra(tetra.map(i => points[i]), tetra.map(i => values[i]), vertex, indices);
         }
-        const geometry = new Geometry(); geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices); geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData.sdf = { resolution: dimensions, field: field.metadata }; return geometry;
+        const geometry = new Geometry(); geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices);
+        const epsilon = Math.max(1e-6, Math.min(...step) * .35), normals = new Float32Array(positions.length), sources = field.metadata.sources || [], uvs = sources.some(source => source.geometry.attributes.uv) ? new Float32Array(positions.length / 3 * 2) : null, sourceMaterials = sources.length ? new Float32Array(positions.length / 3) : null;
+        for (let index = 0; index < positions.length; index += 3) { const x = positions[index], y = positions[index + 1], z = positions[index + 2], gradient = [ field.sample(x + epsilon, y, z) - field.sample(x - epsilon, y, z), field.sample(x, y + epsilon, z) - field.sample(x, y - epsilon, z), field.sample(x, y, z + epsilon) - field.sample(x, y, z - epsilon) ], magnitude = Math.hypot(...gradient) || 1; normals.set(gradient.map(value => value / magnitude), index); if (sources.length) { let nearest = null, source = null; for (const candidate of sources) { const hit = candidate.nearest([ x, y, z ], nearest?.distance ?? Infinity); if (hit && (!nearest || hit.distance < nearest.distance)) { nearest = hit; source = candidate; } } if (nearest) { sourceMaterials[index / 3] = nearest.triangle.materialIndex; const uv = source.interpolate(nearest, "uv"); if (uvs && uv) uvs.set(uv.slice(0, 2), index / 3 * 2); } } }
+        geometry.setAttribute("normal", normals, 3); if (uvs) geometry.setAttribute("uv", uvs, 2); if (sourceMaterials) geometry.setAttribute("sourceMaterial", sourceMaterials, 1); geometry.computeBounds(); geometry.userData.sdf = { resolution: dimensions, field: { ...field.metadata, bvh: undefined, sources: undefined }, accelerated: sources.length > 0 }; return geometry;
     }
 }
 function polygonizeTetra(points, values, vertex, indices) {
