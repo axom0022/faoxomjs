@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   BoxGeometry, PlaneGeometry, Geometry, TopologyMesh, WeightedNURBSCurve, WeightedNURBSSurface, TrimmedNURBSSurface, SmartUVUnwrapper, ConformalUVUnwrapper, UVAtlasAnalyzer, UVAtlasPacker,
-  QuadRetopologizer, TangentSpaceGenerator, SculptSession, MultiresolutionSculpt,
+  QuadRetopologizer, RetopologyFlowAnalyzer, TangentSpaceGenerator, SculptSession, MultiresolutionSculpt,
   GeometryNodeGraph, HairGroom, ProceduralAssetFactory
 } from "../src/index.js";
 
@@ -32,7 +32,7 @@ TangentSpaceGenerator.generate(unwrapped); assert.equal(unwrapped.attributes.tan
 
 const retopologizer = new QuadRetopologizer, retopology = retopologizer.retopologize(box,{maximumAngle:.1,relaxIterations:1});
 assert.ok(retopologizer.report().quads > 0);
-assert.ok(retopology.faces.some(face => !face.deleted && retopology.faceVertices(face.id).length === 4));
+assert.ok(retopology.faces.some(face => !face.deleted && retopology.faceVertices(face.id).length === 4));const guidedSource=new BoxGeometry(2,2,2,2,2,2),guidedRetopologizer=new QuadRetopologizer,guidedRetopology=guidedRetopologizer.retopologize(guidedSource,{maximumAngle:.1,guideDirection:[1,0,0],guideWeight:.5,blockedEdges:[[0,1]],symmetry:{axis:"x",tolerance:1e-5}}),guidedReport=guidedRetopologizer.report(),flowReport=RetopologyFlowAnalyzer.analyze(guidedRetopology,{symmetryAxis:"x"});assert.equal(guidedReport.blockedEdges,1);assert.equal(guidedReport.mirroredVertices,guidedReport.flow.vertices);assert.ok(guidedReport.quads>0&&guidedReport.residualTriangles>=0);assert.equal(flowReport.symmetry.maximum,0);assert.ok(flowReport.quadRatio>0&&flowReport.quadRatio<=1);assert.ok(flowReport.poleCount>=0);assert.ok(flowReport.edgeLength.mean>0&&Number.isFinite(flowReport.edgeLength.coefficientOfVariation));assert.ok(flowReport.aspect.maximum>=1);const repeatedGuided=new QuadRetopologizer;repeatedGuided.retopologize(guidedSource,{maximumAngle:.1,guideDirection:[1,0,0],guideWeight:.5,blockedEdges:[[0,1]],symmetry:{axis:"x",tolerance:1e-5}});assert.deepEqual(repeatedGuided.report(),guidedReport);
 
 const before = box.attributes.position.array.slice(), sculpt = new SculptSession(box,{symmetry:{x:true}});
 sculpt.stroke("inflate",[1,0,0],{radius:1.25,strength:.12}).stroke("smooth",[1,0,0],{radius:.6,strength:.1});
