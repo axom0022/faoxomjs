@@ -10,7 +10,8 @@ const coplanar = TriangleIntersectionClassifier.classify(
   [[0,0,0],[2,0,0],[0,2,0]],
   [[.25,.25,0],[1.25,.25,0],[.25,1.25,0]]
 );
-assert.equal(coplanar.type,"coplanar-overlap");
+assert.equal(coplanar.type,"coplanar-overlap"); assert.equal(coplanar.points.length,3);
+const coplanarTouch=TriangleIntersectionClassifier.classify([[0,0,0],[1,0,0],[0,1,0]],[[0,0,0],[-1,0,0],[0,-1,0]]);assert.equal(coplanarTouch.type,"touching");
 const separated = TriangleIntersectionClassifier.classify(
   [[0,0,0],[1,0,0],[0,1,0]],
   [[0,0,2],[1,0,2],[0,1,2]]
@@ -21,4 +22,6 @@ geometry.setAttribute("position",new Float32Array([-1,-1,0, 1,-1,0, 0,1,0, 0,-.5
 geometry.setIndex([0,1,2,3,4,5]);
 const analyzer = new MeshIntersectionAnalyzer(geometry), intersections = analyzer.selfIntersections();
 assert.equal(intersections.length,1); assert.equal(analyzer.report().stats.intersections,1);
-console.log(JSON.stringify({format:"faoxom-v12-mesh-intersections-1",proper:proper.type,coplanar:coplanar.type,selfIntersections:intersections.length,report:analyzer.report(),correctness:true},null,2));
+const leftGeometry=new Geometry,leftPositions=new Float32Array([-1,-1,0,1,-1,0,0,1,0]);leftGeometry.setAttribute("position",leftPositions,3);const rightGeometry=new Geometry;rightGeometry.setAttribute("position",new Float32Array([0,-.5,-1,0,-.5,1,0,.5,0]),3);const crossMesh=new MeshIntersectionAnalyzer(leftGeometry).intersections(rightGeometry);assert.equal(crossMesh.length,1);assert.equal(crossMesh[0].classification.type,"proper");
+const separatedGeometry=new Geometry, separatedPositions=[];for(let index=0;index<4096;index++){const x=index*2;separatedPositions.push(x,0,0,x+.25,0,0,x,.25,0);}separatedGeometry.setAttribute("position",new Float32Array(separatedPositions),3);const scaleAnalyzer=new MeshIntersectionAnalyzer(separatedGeometry),scaleIntersections=scaleAnalyzer.selfIntersections();assert.equal(scaleIntersections.length,0);assert.ok(scaleAnalyzer.report().stats.nodePairs<40960);assert.ok(scaleAnalyzer.report().stats.pairs<32768);
+console.log(JSON.stringify({format:"faoxom-v12-mesh-intersections-1",proper:proper.type,coplanar:coplanar.type,selfIntersections:intersections.length,report:analyzer.report(),scale:{triangles:4096,...scaleAnalyzer.report().stats},correctness:true},null,2));

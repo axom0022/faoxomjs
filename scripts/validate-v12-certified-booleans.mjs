@@ -6,6 +6,8 @@ const solver = new CertifiedBooleanSolver({baseResolution:12,maximumResolution:2
 for (const operation of ["union","subtract","intersect"]) {
   const output = solver.solve(left,overlap,operation,{resolution:12});
   assert.equal(output.userData.certifiedBoolean.passed,true);
+  assert.ok(output.userData.certifiedBoolean.preflight.intersections>0);
+  assert.ok(output.userData.certifiedBoolean.preflight.curveSegments>0);
   const final = output.userData.certifiedBoolean.attempts.at(-1).certification;
   assert.equal(final.passed,true); assert.equal(final.validation.closed,true); assert.ok(final.faces>0);
 }
