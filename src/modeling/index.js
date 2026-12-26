@@ -1,4 +1,5 @@
 export * from "./TopologyMesh.js";
+export * from "./TopologyEditing.js";
 export * from "./Modifiers.js";
 export * from "./SplineModeling.js";
 export * from "./AdvancedCSG.js";
