@@ -277,3 +277,4 @@ export class FBXAxisSystem {
   transformPosition(value: ArrayLike<number>): number[]; apply(root: Object3D): Object3D; report(): any;
 }
 export function applyFBXAxisSystem(globalSettings: any, root: Object3D, options?: { targetMetersPerUnit?: number }): Object3D;
+export { OPFSContentAddressedCache, RawGLBCompiler, compilerhash } from "./RawGLBCompiler.js";

@@ -87,3 +87,4 @@ export * from "./SplatPLYLoader.js";
 export * from "./SPZLoader.js";
 
 export * from "./SOGLoader.js";
+export * from "./RawGLBCompiler.js";
