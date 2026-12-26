@@ -2,7 +2,67 @@ import { Geometry } from "../geometries/Geometry.js";
 
 const edgeKey = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`;
 const directedKey = (a, b) => `${a}:${b}`;
-function topologyTriangulateLoop(loop,vertices,tolerance=1e-14){if(loop.length===3)return[loop.slice()];var normal=[0,0,0];for(var index=0;index<loop.length;index++){var a=vertices[loop[index]].position,b=vertices[loop[(index+1)%loop.length]].position;normal[0]+=(a[1]-b[1])*(a[2]+b[2]);normal[1]+=(a[2]-b[2])*(a[0]+b[0]);normal[2]+=(a[0]-b[0])*(a[1]+b[1]);}var absolute=normal.map(Math.abs),axis=absolute.indexOf(Math.max(...absolute)),project=point=>axis===0?[point[1],point[2]]:axis===1?[point[0],point[2]]:[point[0],point[1]],points=new Map(loop.map(id=>[id,project(vertices[id].position)])),area=0;for(var index=0;index<loop.length;index++){var a=points.get(loop[index]),b=points.get(loop[(index+1)%loop.length]);area+=a[0]*b[1]-a[1]*b[0];}var orientation=area>=0?1:-1,remaining=loop.slice(),triangles=[],orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),inside=(point,a,b,c)=>{var x=orientation*orient(a,b,point),y=orientation*orient(b,c,point),z=orientation*orient(c,a,point);return x>=-tolerance&&y>=-tolerance&&z>=-tolerance;},guard=0;while(remaining.length>3&&guard++<loop.length*loop.length){var clipped=false;for(var cursor=0;cursor<remaining.length;cursor++){var previous=remaining[(cursor+remaining.length-1)%remaining.length],current=remaining[cursor],next=remaining[(cursor+1)%remaining.length],a=points.get(previous),b=points.get(current),c=points.get(next);if(orientation*orient(a,b,c)<=tolerance)continue;var occupied=false;for(var candidate of remaining)if(candidate!==previous&&candidate!==current&&candidate!==next&&inside(points.get(candidate),a,b,c)){occupied=true;break;}if(occupied)continue;triangles.push([previous,current,next]);remaining.splice(cursor,1);clipped=true;break;}if(!clipped)break;}if(remaining.length===3)triangles.push(remaining.slice());if(triangles.length!==loop.length-2){triangles=[];for(var index=2;index<loop.length;index++)triangles.push([loop[0],loop[index-1],loop[index]]);}return triangles;}
+function topologyTriangulateLoop(loop, vertices, tolerance = 1e-14) {
+    if (loop.length === 3) return [ loop.slice() ];
+    const normal = [ 0, 0, 0 ];
+    for (let index = 0; index < loop.length; index++) {
+        const a = vertices[loop[index]].position, b = vertices[loop[(index + 1) % loop.length]].position;
+        normal[0] += (a[1] - b[1]) * (a[2] + b[2]); normal[1] += (a[2] - b[2]) * (a[0] + b[0]); normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    const absolute = normal.map(Math.abs), axis = absolute.indexOf(Math.max(...absolute));
+    const project = point => axis === 0 ? [ point[1], point[2] ] : axis === 1 ? [ point[0], point[2] ] : [ point[0], point[1] ];
+    const points = new Map(loop.map(id => [ id, project(vertices[id].position) ]));
+    const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const coordinates = Array.from(points.values()), extent = Math.max(...[0,1].map(component => Math.max(...coordinates.map(point => point[component])) - Math.min(...coordinates.map(point => point[component]))), 1);
+    const areaTolerance = Math.max(tolerance, Number.EPSILON * extent * extent * 32);
+    const simplified = loop.slice(), removed = [];
+    let changed = true;
+    while (changed && simplified.length > 3) {
+        changed = false;
+        for (let index = 0; index < simplified.length; index++) {
+            const previous = simplified[(index + simplified.length - 1) % simplified.length], current = simplified[index], next = simplified[(index + 1) % simplified.length];
+            const a = points.get(previous), b = points.get(current), c = points.get(next), determinant = orient(a, b, c);
+            const dot = (b[0] - a[0]) * (b[0] - c[0]) + (b[1] - a[1]) * (b[1] - c[1]);
+            if (Math.abs(determinant) <= areaTolerance && dot <= areaTolerance) { removed.push(current); simplified.splice(index, 1); changed = true; break; }
+        }
+    }
+    let area = 0;
+    for (let index = 0; index < simplified.length; index++) { const a = points.get(simplified[index]), b = points.get(simplified[(index + 1) % simplified.length]); area += a[0] * b[1] - a[1] * b[0]; }
+    const orientation = area >= 0 ? 1 : -1, remaining = simplified.slice(), triangles = [];
+    const inside = (point, a, b, c) => { const x = orientation * orient(a, b, point), y = orientation * orient(b, c, point), z = orientation * orient(c, a, point); return x >= -areaTolerance && y >= -areaTolerance && z >= -areaTolerance; };
+    let guard = 0;
+    while (remaining.length > 3 && guard++ < simplified.length * simplified.length) {
+        let clipped = false;
+        for (let cursor = 0; cursor < remaining.length; cursor++) {
+            const previous = remaining[(cursor + remaining.length - 1) % remaining.length], current = remaining[cursor], next = remaining[(cursor + 1) % remaining.length];
+            const a = points.get(previous), b = points.get(current), c = points.get(next);
+            if (orientation * orient(a, b, c) <= areaTolerance) continue;
+            let occupied = false;
+            for (const candidate of remaining) if (candidate !== previous && candidate !== current && candidate !== next && inside(points.get(candidate), a, b, c)) { occupied = true; break; }
+            if (occupied) continue;
+            triangles.push([ previous, current, next ]); remaining.splice(cursor, 1); clipped = true; break;
+        }
+        if (!clipped) break;
+    }
+    if (remaining.length === 3 && Math.abs(orient(points.get(remaining[0]), points.get(remaining[1]), points.get(remaining[2]))) > areaTolerance) triangles.push(remaining.slice());
+    if (triangles.length !== simplified.length - 2) { triangles.length = 0; for (let index = 2; index < simplified.length; index++) triangles.push([ simplified[0], simplified[index - 1], simplified[index] ]); }
+    // Reinsert collinear boundary vertices by splitting the containing triangle edge.
+    for (const id of loop) {
+        if (!removed.includes(id)) continue;
+        const point = points.get(id); let inserted = false;
+        for (let triangleIndex = 0; triangleIndex < triangles.length && !inserted; triangleIndex++) {
+            const triangle = triangles[triangleIndex];
+            for (let edge = 0; edge < 3; edge++) {
+                const start = triangle[edge], end = triangle[(edge + 1) % 3], opposite = triangle[(edge + 2) % 3], a = points.get(start), b = points.get(end);
+                const lengthSquared = (b[0]-a[0])**2 + (b[1]-a[1])**2, t = lengthSquared ? ((point[0]-a[0])*(b[0]-a[0]) + (point[1]-a[1])*(b[1]-a[1])) / lengthSquared : -1;
+                if (t > areaTolerance && t < 1 - areaTolerance && Math.abs(orient(a, b, point)) <= areaTolerance) {
+                    triangles.splice(triangleIndex, 1, [ start, id, opposite ], [ id, end, opposite ]); inserted = true; break;
+                }
+            }
+        }
+    }
+    return triangles;
+}
 
 const copyValue = value => Array.isArray(value) ? value.slice() : value && typeof value === "object" ? { ...value } : value;
 
