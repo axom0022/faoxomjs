@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "12.0.1",
+  "version": "12.1.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./esm/index.js",
@@ -186,7 +186,7 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:topology && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
@@ -233,7 +233,8 @@
     "validate:performance-workspaces": "node scripts/validate-v12-performance-workspaces.mjs",
     "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs",
     "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs",
-    "validate:architectural-gaps": "node scripts/validate-architectural-gaps.mjs"
+    "validate:architectural-gaps": "node scripts/validate-architectural-gaps.mjs",
+    "validate:v12:code-modeling": "node scripts/validate-v12-code-modeling-parity.mjs"
   },
   "publishConfig": {
     "access": "public"
