@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "12.0.0",
+  "version": "12.0.1",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./esm/index.js",

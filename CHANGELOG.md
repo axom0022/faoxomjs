@@ -1,5 +1,16 @@
 # Changelog
 
+## v12.0.1
+
+FaoxomJS 12.0.1 closes the remaining architectural gaps identified by the V12 source audit.
+
+- Added unified scheduling for static, skinned, cloth, and destruction workloads with dormancy, dynamic bounds, probe-lighting refreshes, and shadow invalidation.
+- Added centralized WebGPU, WebGL2, WebGL, and CPU fallback initialization with feature tiers and driver policy controls.
+- Added worker-side GLB validation and compaction, optimized PAK generation, and content-addressed OPFS caching.
+- Added a strict four-hook micro-kernel and independently versioned feature package boundaries while retaining compatibility exports.
+- Added velocity and camera-angular-motion padding for conservative Hi-Z occlusion bounds.
+- Passed the complete V12 release certification and dedicated architectural-gap validation.
+
 ## v12.0.0
 
 FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, diagnostics, and React integration release centered on deterministic compiled execution and complete WebGL2, WebGPU, and CPU fallback paths.
