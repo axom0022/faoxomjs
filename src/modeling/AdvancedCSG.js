@@ -1,0 +1,93 @@
+import { CSG } from "../geometries/CSG.js";
+import { Geometry } from "../geometries/Geometry.js";
+import { TopologyMesh } from "./TopologyMesh.js";
+import { BevelModifier } from "./Modifiers.js";
+
+const add = (a, b) => a.map((x, i) => x + b[i]);
+const sub = (a, b) => a.map((x, i) => x - b[i]);
+const mul = (a, s) => a.map(x => x * s);
+const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+const cross = (a, b) => [ a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] ];
+const length = a => Math.hypot(...a);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mixPoint = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+
+function pointTriangleDistance(p, a, b, c) {
+    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return length(ap);
+    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return length(bp);
+    const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return length(sub(p, mixPoint(a, b, d1 / (d1 - d3))));
+    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return length(cp);
+    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return length(sub(p, mixPoint(a, c, d2 / (d2 - d6))));
+    const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) return length(sub(p, mixPoint(b, c, (d4 - d3) / ((d4 - d3) + (d5 - d6)))));
+    return Math.abs(dot(ap, cross(ab, ac))) / Math.max(1e-12, length(cross(ab, ac)));
+}
+function rayTriangle(origin, a, b, c) { const direction = [ 1, .0000137, .0000079 ], e1 = sub(b, a), e2 = sub(c, a), h = cross(direction, e2), determinant = dot(e1, h); if (Math.abs(determinant) < 1e-9) return false; const inv = 1 / determinant, s = sub(origin, a), u = inv * dot(s, h); if (u < 0 || u > 1) return false; const q = cross(s, e1), v = inv * dot(direction, q); if (v < 0 || u + v > 1) return false; return inv * dot(e2, q) > 1e-8; }
+
+class SignedDistanceField {
+    constructor(sample, bounds = [ [ -1, -1, -1 ], [ 1, 1, 1 ] ], metadata = {}) { this.sample = sample; this.bounds = bounds; this.metadata = metadata; }
+    distance(point) { return this.sample(point[0], point[1], point[2]); }
+    union(other) { return new SignedDistanceField((x, y, z) => Math.min(this.sample(x, y, z), other.sample(x, y, z)), unionBounds(this.bounds, other.bounds), { operation: "union" }); }
+    intersect(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), other.sample(x, y, z)), intersectionBounds(this.bounds, other.bounds), { operation: "intersect" }); }
+    subtract(other) { return new SignedDistanceField((x, y, z) => Math.max(this.sample(x, y, z), -other.sample(x, y, z)), this.bounds, { operation: "subtract" }); }
+    smoothUnion(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = other.sample(x, y, z), h = clamp(.5 + .5 * (b - a) / radius, 0, 1); return b * (1 - h) + a * h - radius * h * (1 - h); }, unionBounds(this.bounds, other.bounds), { operation: "smoothUnion", radius }); }
+    smoothSubtract(other, radius = .1) { return new SignedDistanceField((x, y, z) => { const a = this.sample(x, y, z), b = -other.sample(x, y, z), h = clamp(.5 - .5 * (b + a) / radius, 0, 1); return a * (1 - h) + b * h + radius * h * (1 - h); }, this.bounds, { operation: "smoothSubtract", radius }); }
+    offset(distance) { return new SignedDistanceField((x, y, z) => this.sample(x, y, z) - distance, this.bounds, { operation: "offset", distance }); }
+    static sphere(center = [ 0, 0, 0 ], radius = 1) { return new SignedDistanceField((x, y, z) => Math.hypot(x - center[0], y - center[1], z - center[2]) - radius, [ center.map(x => x - radius), center.map(x => x + radius) ], { primitive: "sphere" }); }
+    static box(center = [ 0, 0, 0 ], size = [ 1, 1, 1 ], rounding = 0) { const half = size.map(x => x * .5); return new SignedDistanceField((x, y, z) => { const q = [ Math.abs(x - center[0]) - half[0] + rounding, Math.abs(y - center[1]) - half[1] + rounding, Math.abs(z - center[2]) - half[2] + rounding ]; return Math.hypot(Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)) + Math.min(Math.max(q[0], q[1], q[2]), 0) - rounding; }, [ center.map((x, i) => x - half[i] - rounding), center.map((x, i) => x + half[i] + rounding) ], { primitive: "box" }); }
+    static capsule(a, b, radius) { const ba = sub(b, a), denominator = dot(ba, ba); return new SignedDistanceField((x, y, z) => { const pa = sub([ x, y, z ], a), h = clamp(dot(pa, ba) / Math.max(1e-12, denominator), 0, 1); return length(sub(pa, mul(ba, h))) - radius; }, [ a.map((x, i) => Math.min(x, b[i]) - radius), a.map((x, i) => Math.max(x, b[i]) + radius) ], { primitive: "capsule" }); }
+    static fromGeometry(input) {
+        const geometry = input.geometry || input, position = geometry.attributes.position, index = geometry.index || Array.from({ length: position.count }, (_, i) => i), triangles = []; let min = [ Infinity, Infinity, Infinity ], max = [ -Infinity, -Infinity, -Infinity ];
+        for (let i = 0; i + 2 < index.length; i += 3) { const triangle = [ index[i], index[i + 1], index[i + 2] ].map(id => [ position.getX(id), position.getY(id), position.getZ(id) ]); triangles.push(triangle); triangle.forEach(p => p.forEach((x, axis) => { min[axis] = Math.min(min[axis], x); max[axis] = Math.max(max[axis], x); })); }
+        return new SignedDistanceField((x, y, z) => { const p = [ x, y, z ]; let distance = Infinity, intersections = 0; for (const triangle of triangles) { distance = Math.min(distance, pointTriangleDistance(p, ...triangle)); if (rayTriangle(p, ...triangle)) intersections++; } return intersections % 2 ? -distance : distance; }, [ min, max ], { primitive: "mesh", triangles: triangles.length });
+    }
+}
+function unionBounds(a, b) { return [ a[0].map((x, i) => Math.min(x, b[0][i])), a[1].map((x, i) => Math.max(x, b[1][i])) ]; }
+function intersectionBounds(a, b) { return [ a[0].map((x, i) => Math.max(x, b[0][i])), a[1].map((x, i) => Math.min(x, b[1][i])) ]; }
+
+const cubeCorners = [ [ 0, 0, 0 ], [ 1, 0, 0 ], [ 1, 1, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ], [ 1, 0, 1 ], [ 1, 1, 1 ], [ 0, 1, 1 ] ];
+const tetrahedra = [ [ 0, 5, 1, 6 ], [ 0, 1, 2, 6 ], [ 0, 2, 3, 6 ], [ 0, 3, 7, 6 ], [ 0, 7, 4, 6 ], [ 0, 4, 5, 6 ] ];
+class SDFMesher {
+    constructor(options = {}) { this.resolution = options.resolution || 32; this.padding = options.padding ?? .05; this.isoLevel = options.isoLevel || 0; }
+    mesh(field, options = {}) {
+        const resolution = options.resolution || this.resolution, dimensions = Array.isArray(resolution) ? resolution : [ resolution, resolution, resolution ], bounds = options.bounds || field.bounds, extent = bounds[1].map((x, i) => x - bounds[0][i]), padding = options.padding ?? this.padding, min = bounds[0].map((x, i) => x - extent[i] * padding), max = bounds[1].map((x, i) => x + extent[i] * padding), step = max.map((x, i) => (x - min[i]) / dimensions[i]), positions = [], indices = [], cache = new Map();
+        const sample = (x, y, z) => field.sample(x, y, z) - this.isoLevel, vertex = (a, b, va, vb) => { const t = clamp(va / (va - vb), 0, 1), p = mixPoint(a, b, t), key = p.map((x, i) => Math.round(x / Math.max(1e-12, step[i]) * 1e5)).join(":"); let id = cache.get(key); if (id === undefined) { id = positions.length / 3; positions.push(...p); cache.set(key, id); } return id; };
+        for (let z = 0; z < dimensions[2]; z++) for (let y = 0; y < dimensions[1]; y++) for (let x = 0; x < dimensions[0]; x++) {
+            const points = cubeCorners.map(c => [ min[0] + (x + c[0]) * step[0], min[1] + (y + c[1]) * step[1], min[2] + (z + c[2]) * step[2] ]), values = points.map(p => sample(...p));
+            if (values.every(v => v >= 0) || values.every(v => v < 0)) continue;
+            for (const tetra of tetrahedra) polygonizeTetra(tetra.map(i => points[i]), tetra.map(i => values[i]), vertex, indices);
+        }
+        const geometry = new Geometry(); geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices); geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData.sdf = { resolution: dimensions, field: field.metadata }; return geometry;
+    }
+}
+function polygonizeTetra(points, values, vertex, indices) {
+    const inside = values.map(v => v < 0), insideIds = inside.map((v, i) => v ? i : -1).filter(i => i >= 0), outsideIds = inside.map((v, i) => !v ? i : -1).filter(i => i >= 0); if (!insideIds.length || !outsideIds.length) return;
+    if (insideIds.length === 1 || insideIds.length === 3) { const invert = insideIds.length === 3, pivot = (invert ? outsideIds : insideIds)[0], others = invert ? insideIds : outsideIds, triangle = others.map(id => vertex(points[pivot], points[id], values[pivot], values[id])); if (new Set(triangle).size === 3) indices.push(...(invert ? triangle.slice().reverse() : triangle)); }
+    else { const [ a, b ] = insideIds, [ c, d ] = outsideIds, ac = vertex(points[a], points[c], values[a], values[c]), ad = vertex(points[a], points[d], values[a], values[d]), bc = vertex(points[b], points[c], values[b], values[c]), bd = vertex(points[b], points[d], values[b], values[d]); indices.push(ac, ad, bc, ad, bd, bc); }
+}
+
+class AdvancedCSG {
+    static boolean(a, b, operation = "union", options = {}) {
+        const method = operation === "difference" ? "subtract" : operation;
+        if (options.manifold !== false || options.backend === "sdf" || options.smoothRadius > 0) {
+            const left = SignedDistanceField.fromGeometry(a), right = SignedDistanceField.fromGeometry(b), radius = Math.max(0, options.smoothRadius || options.filletRadius || 0);
+            let field;
+            if (method === "subtract") field = radius ? left.smoothSubtract(right, radius) : left.subtract(right);
+            else if (method === "intersect") field = left.intersect(right);
+            else field = radius ? left.smoothUnion(right, radius) : left.union(right);
+            const geometry = new SDFMesher(options).mesh(field, options), mesh = TopologyMesh.fromGeometry(geometry).weld(options.weldTolerance ?? 1e-7), report = mesh.validate({ closed: true });
+            if (!report.valid && options.strict !== false) throw new Error(`Manifold CSG meshing failed: ${report.errors.join("; ")}`);
+            const output = mesh.toGeometry(); output.userData.advancedCSG = { operation: method, backend: "sdf", manifold: report, filletRadius: radius }; return output;
+        }
+        const result = CSG[method](a, b), welded = TopologyMesh.fromGeometry(result).weld(options.weldTolerance ?? 1e-6), report = welded.validate({ allowNonManifold: !!options.allowNonManifold });
+        if (!report.valid && options.strict !== false) throw new Error(`CSG produced invalid topology: ${report.errors.join("; ")}`);
+        let output = welded;
+        if (options.filletRadius > 0) output = new BevelModifier({ width: options.filletRadius, segments: options.filletSegments || 2, weighted: false, materialIndex: options.filletMaterialIndex || 0 }).evaluate(output);
+        const geometry = output.toGeometry(); geometry.userData.advancedCSG = { operation: method, backend: "bsp", manifold: output.validate({ allowNonManifold: true }), filletRadius: options.filletRadius || 0 }; return geometry;
+    }
+    static union(a, b, options) { return AdvancedCSG.boolean(a, b, "union", options); }
+    static subtract(a, b, options) { return AdvancedCSG.boolean(a, b, "subtract", options); }
+    static intersect(a, b, options) { return AdvancedCSG.boolean(a, b, "intersect", options); }
+    static smoothUnion(a, b, radius = .1, options = {}) { return AdvancedCSG.union(a, b, { ...options, smoothRadius: radius }); }
+}
+
+export { AdvancedCSG, SignedDistanceField, SDFMesher, pointTriangleDistance };
