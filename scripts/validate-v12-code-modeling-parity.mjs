@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import {
+  BoxGeometry, PlaneGeometry, TopologyMesh, WeightedNURBSCurve, WeightedNURBSSurface, SmartUVUnwrapper,
+  QuadRetopologizer, TangentSpaceGenerator, SculptSession, MultiresolutionSculpt,
+  GeometryNodeGraph, HairGroom, ProceduralAssetFactory
+} from "../src/index.js";
+
+const curve = new WeightedNURBSCurve([ [0,0,0,1], [1,2,0,.7], [2,-1,1,1.3], [3,0,0,1] ]);
+assert.deepEqual(curve.getPoint(0), [0,0,0]);
+assert.ok(curve.adaptiveSample({tolerance:1e-3}).length > 16);
+assert.ok(Math.abs(Math.hypot(...curve.tangent(.5)) - 1) < 1e-6);
+
+const net = [];
+for (let u=0;u<4;u++) { const row=[]; for (let v=0;v<4;v++) row.push([u-1.5, Math.sin(u*1.2)*Math.cos(v*.8)*.35, v-1.5, 1]); net.push(row); }
+const surface = new WeightedNURBSSurface(net), nurbsGeometry = surface.tessellate({segmentsU:40,segmentsV:40});
+assert.equal(nurbsGeometry.attributes.position.count, 1681);
+assert.equal(nurbsGeometry.attributes.uv.count, 1681);
+assert.ok(nurbsGeometry.attributes.normal);
+
+const box = new BoxGeometry(2,2,2,4,4,4);
+const unwrapper = new SmartUVUnwrapper({angle:.2,padding:.02}), unwrapped = unwrapper.unwrap(box);
+assert.ok(unwrapper.report().charts >= 6);
+for (let i=0;i<unwrapped.attributes.uv.count;i++) { assert.ok(unwrapped.attributes.uv.getX(i)>=0&&unwrapped.attributes.uv.getX(i)<=1); assert.ok(unwrapped.attributes.uv.getY(i)>=0&&unwrapped.attributes.uv.getY(i)<=1); }
+TangentSpaceGenerator.generate(unwrapped); assert.equal(unwrapped.attributes.tangent.count, unwrapped.attributes.position.count);
+
+const retopologizer = new QuadRetopologizer, retopology = retopologizer.retopologize(box,{maximumAngle:.1,relaxIterations:1});
+assert.ok(retopologizer.report().quads > 0);
+assert.ok(retopology.faces.some(face => !face.deleted && retopology.faceVertices(face.id).length === 4));
+
+const before = box.attributes.position.array.slice(), sculpt = new SculptSession(box,{symmetry:{x:true}});
+sculpt.stroke("inflate",[1,0,0],{radius:1.25,strength:.12}).stroke("smooth",[1,0,0],{radius:.6,strength:.1});
+assert.ok(sculpt.report().verticesMoved > 0);
+assert.notDeepEqual(Array.from(sculpt.result().attributes.position.array), Array.from(before));
+assert.equal(sculpt.undo(), true);
+
+const cubeTopology = TopologyMesh.fromFaces(
+  [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+  [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]
+);
+const multires = new MultiresolutionSculpt(cubeTopology).subdivide(2);
+assert.equal(multires.report().levels,3);
+assert.ok(multires.topology().vertices.length > cubeTopology.vertices.length);
+multires.applyDetail(0,[.01,.02,0]); assert.ok(multires.geometry().attributes.normal);
+
+const graph = new GeometryNodeGraph;
+graph.addNode("source","value",{value:cubeTopology}).addNode("subdivision","subdivide",{levels:2}).addNode("result","output");
+graph.connect("source","subdivision","geometry").connect("subdivision","result","geometry").setOutput("result");
+const graphGeometry = await graph.evaluate({cacheKey:"certification"});
+assert.ok(graphGeometry.attributes.position.count > cubeTopology.vertices.length);
+await graph.evaluate({cacheKey:"certification"}); assert.ok(graph.report().stats.cacheHits > 0);
+
+const scalp = new PlaneGeometry(2,2,8,8), groom = new HairGroom({seed:42}).generateFromSurface(scalp,{count:32,segments:8,length:.4,curl:2}).interpolateGuides(16);
+assert.equal(groom.strands.length,48);
+const cards = groom.toCardGeometry({width:.02}), tubes = groom.toTubeGeometry({radialSegments:4});
+assert.ok(cards.attributes.position.count > 500); assert.ok(tubes.attributes.position.count > cards.attributes.position.count);
+
+const assets = { gear:ProceduralAssetFactory.gear({teeth:32}), panel:ProceduralAssetFactory.beveledPanel({bevelSegments:3}), staircase:ProceduralAssetFactory.staircase({steps:10}), vessel:ProceduralAssetFactory.vessel({radialSegments:48}), facade:ProceduralAssetFactory.facade({columns:5,rows:3}) };
+for (const geometry of Object.values(assets)) { assert.ok(geometry.attributes.position.count > 0); assert.ok(geometry.attributes.normal); }
+
+console.log(JSON.stringify({
+  format:"faoxom-v12-code-modeling-parity-1", nurbs:{curveSamples:curve.adaptiveSample({tolerance:1e-3}).length,surfaceVertices:nurbsGeometry.attributes.position.count},
+  uv:{charts:unwrapper.report().charts,tangents:unwrapped.attributes.tangent.count}, retopology:retopologizer.report(), sculpt:sculpt.report(),
+  multires:multires.report(), geometryNodes:graph.report(), hair:{strands:groom.strands.length,cardVertices:cards.attributes.position.count,tubeVertices:tubes.attributes.position.count}, proceduralAssets:Object.fromEntries(Object.entries(assets).map(([name,geometry])=>[name,geometry.attributes.position.count])), correctness:true
+},null,2));
