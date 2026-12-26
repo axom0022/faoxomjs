@@ -20,3 +20,4 @@ export * from "./TopologyRobustness.js";
 export * from "./CertifiedBoolean.js";
 export * from "./TopologyWorkflow.js";
 export * from "./MeshIntersections.js";
+export * from "./IntersectionCurves.js";
