@@ -21,6 +21,9 @@ FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, 
 - Added deterministic FBM, ridged, Worley/Voronoi, and Gabor surface noise; triplanar material projection; curvature, cavity, and local AO generation; and procedural height, normal, roughness, and AO data.
 - Added skeleton-envelope watertight mesh generation with normalized skin weights plus RBF pose-space correctives and capsule-driven muscle bulging.
 - Added the `faoxomjs/modeling` package subpath, declarations, documentation, and permanent modeling validation.
+- Added transactional topology editing with undo/redo, split/collapse, inset/extrude, bridge/fill, triangulation, loop traversal, and UV/skin/morph/custom-attribute propagation.
+- Added BVH-accelerated signed-distance and ray queries, field-gradient CSG normals, source UV/material transfer, concave sweep caps, UV-space ray-baked maps, PNG/PFM encoding, and physical-material triplanar integration.
+- Added heat-diffused skin weights, CPU and shader dual-quaternion contracts, twist weighting, serializable pose correctives, volume-preserving muscles, asynchronous cancellable modifier evaluation, deterministic fuzzing, and modeling performance gates.
 
 ### Rendering and worlds
 

@@ -48,7 +48,12 @@ export class GeometryMapBaker { constructor(options?: Record<string, any>); bake
 export class TriplanarMaterial extends ShaderMaterial { constructor(options?: Record<string, any>); }
 export class TriplanarPhysicalMaterial extends PhysicalMaterial { triplanarScale:number; triplanarSharpness:number; constructor(options?: Record<string, any>); }
 export const triplanarGLSL: string; export const triplanarWGSL: string;
-export class PoseSpaceDeformer { poses: any[]; muscles: any[]; constructor(options?: Record<string, any>); capture(mesh: SkinnedMesh): this; addPose(name: string, drivers: any[], deltas: Float32Array | number[], options?: Record<string, any>): this; addMuscle(muscle: Record<string, any>): this; evaluate(skeleton: Skeleton): number[]; apply(mesh: SkinnedMesh, skeleton?: Skeleton, target?: Float32Array): {positions: Float32Array; weights: number[]}; }
+export class PoseSpaceDeformer { poses: any[]; muscles: any[]; constructor(options?: Record<string, any>); capture(mesh: SkinnedMesh): this; addPose(name: string, drivers: any[], deltas: Float32Array | number[], options?: Record<string, any>): this; addMuscle(muscle: Record<string, any>): this; evaluate(skeleton: Skeleton): number[]; apply(mesh: SkinnedMesh, skeleton?: Skeleton, target?: Float32Array): {positions: Float32Array; weights: number[]}; toJSON():any; static fromJSON(data:any):PoseSpaceDeformer; }
 export class SkeletonSkinModifier { constructor(options?: Record<string, any>); generate(skeleton: Skeleton, options?: Record<string, any>): BufferGeometry; }
+export class DualQuaternionSkinner { palette:any[]; constructor(options?:Record<string,any>); update(skeleton:Skeleton):this; blend(indices:number[],weights:number[]):{real:number[];dual:number[]}; deform(geometry:BufferGeometry,skeleton:Skeleton,target?:Float32Array):Float32Array; }
+export class RigModelingTools { static distributeTwistWeights(geometry:BufferGeometry,startBone:number,endBone:number,options?:Record<string,any>):BufferGeometry; }
+export const dualQuaternionSkinningGLSL:string; export const dualQuaternionSkinningWGSL:string; export const poseSpaceWGSL:string;
+export class ModelingAbortError extends Error {}
+export class AsyncModifierEvaluator { stats:Record<string,number>; constructor(options?:{yieldEvery?:number}); evaluate(stack:ModifierStack,input:any,options?:ModifierContext & {signal?:AbortSignal;onProgress?:(event:any)=>void}):Promise<BufferGeometry|TopologyMesh>; }
 export function circleProfile(segments?: number): Point2[];
 export function resampleProfile(profile: Point2[], count: number): Point2[];

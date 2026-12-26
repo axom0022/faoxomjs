@@ -7,4 +7,6 @@ export * from "./SpatialGeometry.js";
 export * from "./TextureBaking.js";
 export * from "./ProceduralSurface.js";
 export * from "./DeformationModeling.js";
+export * from "./AdvancedDeformation.js";
 export * from "./AdvancedModifiers.js";
+export * from "./AsyncModeling.js";
