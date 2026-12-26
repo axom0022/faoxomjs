@@ -1,5 +1,18 @@
 # Changelog
 
+## v12.1.0
+
+FaoxomJS 12.1 adds a code-first production modeling suite for creating high-detail assets without imported source models.
+
+- Added weighted rational B-spline curves and tensor-product surfaces with adaptive curve sampling and configurable final tessellation.
+- Added angle-chart UV unwrapping, deterministic atlas packing, seam-safe output, and four-component tangent generation.
+- Added triangle-to-quad retopology with optional relaxation and BVH projection.
+- Added symmetric sculpt brushes, bounded undo, regenerated normals/bounds, and multiresolution detail levels.
+- Added serializable, cacheable, cycle-checked geometry node graphs with extensible node registration.
+- Added deterministic guide-based hair grooming with realtime card and tapered tube output.
+- Added import-free procedural generators for gears, beveled panels, staircases, hollow vessels, and modular facades.
+- Added permanent code-modeling certification and an end-to-end high-detail generation example.
+
 ## v12.0.1
 
 FaoxomJS 12.0.1 closes the remaining architectural gaps identified by the V12 source audit.
