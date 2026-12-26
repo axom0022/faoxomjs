@@ -50,6 +50,38 @@ class TopologyEditor {
     triangulate(faceIds = this.mesh.faces.map(face => face.id)) { const selected = new Set(faceIds); return this.transaction("triangulate", mesh => { const data = description(mesh, selected); for (const id of selected) { const face = mesh.faces[id]; if (!face || face.deleted) continue; const loop = mesh.faceVertices(id); for (let i = 2; i < loop.length; i++) data.faces.push({ indices: [ loop[0], loop[i - 1], loop[i] ], materialIndex: face.materialIndex, attributes: structuredCloneSafe(face.attributes) }); } return fromDescription(data, mesh.userData); }); }
     fillHole(loop, options = {}) { return this.transaction("fillHole", mesh => { const output = mesh.clone(); output.addFace(Array.from(loop), { materialIndex: options.materialIndex || 0 }); return output; }); }
     bridgeLoops(loopA, loopB, options = {}) { return this.transaction("bridgeLoops", mesh => { if (loopA.length !== loopB.length || loopA.length < 2) throw new RangeError("Bridge loops require equal non-empty vertex counts"); const output = mesh.clone(), offset = options.offset || 0; for (let i = 0; i < loopA.length; i++) { const next = (i + 1) % loopA.length; output.addFace([ loopA[i], loopA[next], loopB[(next + offset + loopB.length) % loopB.length], loopB[(i + offset + loopB.length) % loopB.length] ], { materialIndex: options.materialIndex || 0 }); } return output; }); }
+    flipEdge(edgeId) { return this.transaction("flipEdge", mesh => {
+        const edge = mesh.edges[edgeId]; if (!edge || edge.deleted || edge.halfEdges.length !== 2) throw new Error("Edge flip requires one manifold interior edge");
+        const faces = mesh.edgeFaces(edgeId), left = mesh.faceVertices(faces[0]), right = mesh.faceVertices(faces[1]);
+        if (left.length !== 3 || right.length !== 3) throw new Error("Edge flip requires two triangular faces");
+        const [ a, b ] = edge.vertices, c = left.find(id => id !== a && id !== b), d = right.find(id => id !== a && id !== b);
+        if (c === undefined || d === undefined || c === d || mesh._edgeMap.has(edgeKey(c, d))) throw new Error("Edge flip would create a duplicate or degenerate edge");
+        const data = description(mesh, new Set(faces)), half = mesh.halfEdges[edge.halfEdges[0]], forward = half.vertex === a;
+        data.faces.push({ indices: forward ? [ c, d, b ] : [ c, d, a ], materialIndex: mesh.faces[faces[0]].materialIndex, attributes: structuredCloneSafe(mesh.faces[faces[0]].attributes) });
+        data.faces.push({ indices: forward ? [ d, c, a ] : [ d, c, b ], materialIndex: mesh.faces[faces[1]].materialIndex, attributes: structuredCloneSafe(mesh.faces[faces[1]].attributes) });
+        return fromDescription(data, mesh.userData);
+    }); }
+    dissolveEdge(edgeId) { return this.transaction("dissolveEdge", mesh => {
+        const edge = mesh.edges[edgeId]; if (!edge || edge.deleted || edge.halfEdges.length !== 2) throw new Error("Edge dissolve requires one manifold interior edge");
+        const faces = mesh.edgeFaces(edgeId), boundary = [];
+        for (const faceId of faces) { const loop = mesh.faceVertices(faceId); for (let index = 0; index < loop.length; index++) { const a = loop[index], b = loop[(index + 1) % loop.length]; if (edgeKey(a, b) !== edgeKey(...edge.vertices)) boundary.push([ a, b ]); } }
+        const polygon = [ boundary[0][0] ], remaining = boundary.slice(); let current = polygon[0];
+        while (remaining.length) { const index = remaining.findIndex(pair => pair[0] === current); if (index < 0) throw new Error("Edge dissolve boundary is not orientable"); const pair = remaining.splice(index, 1)[0]; current = pair[1]; if (current !== polygon[0]) polygon.push(current); }
+        if (polygon.length < 3 || current !== polygon[0]) throw new Error("Edge dissolve produced an open boundary");
+        const data = description(mesh, new Set(faces)); data.faces.push({ indices: polygon, materialIndex: mesh.faces[faces[0]].materialIndex, attributes: structuredCloneSafe(mesh.faces[faces[0]].attributes) }); return fromDescription(data, mesh.userData);
+    }); }
+    pokeFace(faceId, options = {}) { return this.transaction("pokeFace", mesh => {
+        const face = mesh.faces[faceId]; if (!face || face.deleted) throw new RangeError("Unknown face"); const loop = mesh.faceVertices(faceId), data = description(mesh, new Set([ faceId ])), weights = new Array(loop.length).fill(1 / loop.length), center = centroid(mesh, loop), attributes = interpolateAttributes(loop.map(id => mesh.vertices[id].attributes), weights), centerId = data.vertices.length;
+        data.vertices.push({ position: options.position ? Array.from(options.position) : center, attributes });
+        for (let index = 0; index < loop.length; index++) data.faces.push({ indices: [ loop[index], loop[(index + 1) % loop.length], centerId ], materialIndex: options.materialIndex ?? face.materialIndex, attributes: structuredCloneSafe(face.attributes) });
+        return fromDescription(data, mesh.userData);
+    }); }
+    deleteFaces(faceIds, options = {}) { const selected = new Set(faceIds); return this.transaction("deleteFaces", mesh => {
+        const data = description(mesh, selected); if (options.removeOrphans !== false) { const used = new Set(data.faces.flatMap(face => face.indices)), remap = new Map(), vertices = []; data.vertices.forEach((vertex, id) => { if (used.has(id)) { remap.set(id, vertices.length); vertices.push(vertex); } }); data.vertices = vertices; data.faces.forEach(face => { face.indices = face.indices.map(id => remap.get(id)); }); } return fromDescription(data, mesh.userData);
+    }); }
+    duplicateFaces(faceIds, options = {}) { const selected = new Set(faceIds), offset = options.offset || [ 0, 0, 0 ]; return this.transaction("duplicateFaces", mesh => {
+        const data = description(mesh), duplicate = new Map; for (const faceId of selected) { const face = mesh.faces[faceId]; if (!face || face.deleted) continue; const loop = mesh.faceVertices(faceId).map(id => { if (!duplicate.has(id)) { const source = mesh.vertices[id]; duplicate.set(id, data.vertices.length); data.vertices.push({ position: add(source.position, offset), attributes: structuredCloneSafe(source.attributes) }); } return duplicate.get(id); }); data.faces.push({ indices: loop, materialIndex: options.materialIndex ?? face.materialIndex, attributes: structuredCloneSafe(face.attributes) }); } return fromDescription(data, mesh.userData);
+    }); }
     edgeLoop(startEdgeId) { const result = [], visited = new Set(); let edgeId = startEdgeId; while (edgeId >= 0 && !visited.has(edgeId)) { visited.add(edgeId); result.push(edgeId); const edge = this.mesh.edges[edgeId], faceId = this.mesh.edgeFaces(edgeId).find(face => this.mesh.faceVertices(face).length === 4); if (faceId === undefined) break; const loop = this.mesh.faceHalfEdges(faceId), halfIndex = loop.findIndex(id => this.mesh.halfEdges[id].edge === edgeId), opposite = this.mesh.halfEdges[loop[(halfIndex + 2) % 4]].edge; edgeId = opposite; } return result; }
     edgeRing(startEdgeId) { return this.edgeLoop(startEdgeId); }
     result() { return this.mesh; }

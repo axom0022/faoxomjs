@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { TopologyMesh, TopologyEditor, CatmullClarkModifier, Geometry, BufferAttribute } from "../src/index.js";
+import { TopologyMesh, TopologyEditor, CatmullClarkModifier, Geometry, BufferAttribute, MeshRepair, RobustPredicates, TopologyDiagnostics } from "../src/index.js";
 
 const positions = [ [-1,-1,-1], [1,-1,-1], [1,1,-1], [-1,1,-1], [-1,-1,1], [1,-1,1], [1,1,1], [-1,1,1] ];
 const faces = [ [0,3,2,1], [4,5,6,7], [0,1,5,4], [1,2,6,5], [2,3,7,6], [3,0,4,7] ];
@@ -17,9 +17,18 @@ const twoLoops = TopologyMesh.fromFaces([ [0,0,0],[1,0,0],[1,1,0],[0,1,0], [0,0,
 const bridge = new TopologyEditor(twoLoops); bridge.bridgeLoops([0,1,2,3],[4,5,6,7]); bridge.fillHole([3,2,1,0]); bridge.fillHole([4,5,6,7]); assert.equal(bridge.result().validate({closed:true}).valid, true);
 assert.ok(new TopologyEditor(cube).edgeLoop(0).length >= 2);
 
+const squareTriangles = TopologyMesh.fromFaces([[0,0,0],[1,0,0],[1,1,0],[0,1,0]],[[0,1,2],[0,2,3]]);
+const diagonal = squareTriangles.edges.find(edge => edge.vertices[0] === 0 && edge.vertices[1] === 2).id;
+const flipped = new TopologyEditor(squareTriangles); flipped.flipEdge(diagonal); assert.equal(flipped.result().validate().valid,true); assert.ok(flipped.result().edges.some(edge => edge.vertices[0] === 1 && edge.vertices[1] === 3));
+const dissolved = new TopologyEditor(squareTriangles); dissolved.dissolveEdge(diagonal); assert.equal(dissolved.result().faces.length,1); assert.equal(dissolved.result().faceVertices(0).length,4);
+const poked = new TopologyEditor(dissolved.result()); poked.pokeFace(0); assert.equal(poked.result().faces.length,4); assert.equal(poked.result().vertices.length,5);
+const duplicated = new TopologyEditor(cube); duplicated.duplicateFaces([0],{offset:[0,0,-1]}); assert.equal(duplicated.result().faces.length,7); duplicated.deleteFaces([6],{removeOrphans:true}); assert.equal(duplicated.result().faces.length,6);
+assert.ok(RobustPredicates.orient2d([0,0],[1,0],[0,1]) > 0); assert.ok(RobustPredicates.orient3d([0,0,0],[1,0,0],[0,1,0],[0,0,1]) < 0);
+const dirty = TopologyMesh.fromFaces([[0,0,0],[1,0,0],[2,0,0],[0,1,0]],[[0,1,2],[0,1,3],[0,1,3]]); const repaired = MeshRepair.clean(dirty); assert.equal(repaired.faces.length,1); assert.equal(TopologyDiagnostics.inspect(repaired).valid,true);
+
 const subdivided = new CatmullClarkModifier({levels:1}).evaluate(cube); const generated = subdivided.vertices.find(vertex => vertex.attributes.subdivisionRole); assert.equal(generated.attributes.uv.length, 2); assert.equal(generated.attributes.skinWeight.length, 4);
 
 const geometry = new Geometry(); geometry.setAttribute("position", new Float32Array([0,0,0, 1,0,0, 0,1,0]), 3); geometry.setAttribute("uv", new Float32Array([0,0, 1,0, 0,1]), 2); geometry.setIndex([0,1,2]); geometry.setMorphAttribute("position", [ new BufferAttribute(new Float32Array([0,0,.1, 1,0,.1, 0,1,.1]), 3) ]); geometry.morphTargetsRelative = false;
 const roundTrip = TopologyMesh.fromGeometry(geometry).toGeometry(); assert.equal(roundTrip.morphAttributes.position.length, 1); assert.deepEqual(Array.from(roundTrip.morphAttributes.position[0].array), Array.from(geometry.morphAttributes.position[0].array)); assert.deepEqual(Array.from(roundTrip.attributes.uv.array), Array.from(geometry.attributes.uv.array));
 
-console.log(JSON.stringify({format:"faoxom-v12-topology-editing-1", split:true, collapse:true, inset:true, extrude:true, bridge:true, fill:true, triangulate:true, undoRedo:true, loops:true, attributes:true, morphTargets:true}, null, 2));
+console.log(JSON.stringify({format:"faoxom-v12-topology-editing-1", split:true, collapse:true, inset:true, extrude:true, bridge:true, fill:true, triangulate:true, undoRedo:true, loops:true, attributes:true, morphTargets:true,flip:true,dissolve:true,poke:true,duplicateDelete:true,robustPredicates:true,repair:true}, null, 2));

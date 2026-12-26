@@ -16,3 +16,4 @@ export * from "./Sculpting.js";
 export * from "./GeometryNodes.js";
 export * from "./HairGroom.js";
 export * from "./ProceduralAssets.js";
+export * from "./TopologyRobustness.js";
