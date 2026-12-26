@@ -215,3 +215,4 @@ export * from "./faoxomfontcreatepath.js";
 export * from "./faoxomgpureadbuffer.js";
 
 export * from "./faoxomnodebuiltin.js";
+export * from "./MicroKernel.js";

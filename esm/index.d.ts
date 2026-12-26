@@ -32,3 +32,7 @@ export type { StaticMegaBufferHandle, StaticMegaBufferRange } from "./StaticMega
 
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";
+export * from "./kernel.js";
+export * from "./BackendFeatureFactory.js";
+export * from "./DynamicWorkloadCoordinator.js";
+export * from "./RawGLBCompiler.js";

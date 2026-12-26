@@ -132,6 +132,14 @@
     },
     "./production-worker": {
       "default": "./src/extras/production-worker.js"
+    },
+    "./kernel": {
+      "types": "./esm/kernel.d.ts",
+      "default": "./esm/kernel.js"
+    },
+    "./rendering": {
+      "types": "./esm/rendering.d.ts",
+      "default": "./esm/rendering.js"
     }
   },
   "files": [
@@ -141,6 +149,7 @@
     "esm",
     "src",
     "bindings",
+    "packages",
     "codemods",
     "benchmarks",
     "bin",
@@ -223,7 +232,8 @@
     "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js",
     "validate:performance-workspaces": "node scripts/validate-v12-performance-workspaces.mjs",
     "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs",
-    "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs"
+    "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs",
+    "validate:architectural-gaps": "node scripts/validate-architectural-gaps.mjs"
   },
   "publishConfig": {
     "access": "public"
