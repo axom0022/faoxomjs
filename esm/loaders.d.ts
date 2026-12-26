@@ -86,6 +86,30 @@ export class STLLoader {
   parse(data: ArrayBuffer | string): BufferGeometry;
 }
 
+export class OfflineArchiveExporter {
+  constructor(options?: { maximumBytes?: number; maximumContextTokens?: number; collector?: PrintMeshExporter; contextCompiler?: any });
+  export(scene: any, options?: { title?: string; createdAt?: number; sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; maximumContextTokens?: number; background?: string; foreground?: string }): { format: "html"; html: string; bytes: Uint8Array; hash: string; payloadHash: string; vertices: number; triangles: number; context: any };
+  report(): any;
+}
+export function offlinearchivehash(bytes: Uint8Array): string;
+
+export class BlueprintExporter {
+  constructor(options?: { tolerance?: number; collector?: PrintMeshExporter });
+  export(scene: any, options?: { sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; view?: "front" | "top" | "side" | "isometric" | [number, number, number]; creaseAngle?: number; width?: number; height?: number; padding?: number; title?: string; background?: string; stroke?: string; strokeWidth?: number; dimensions?: boolean }): { format: "svg"; svg: string; bytes: Uint8Array; edges: number; width: number; height: number; bounds: number[] };
+  report(): any;
+}
+
+export interface PrintMeshValidationReport { manifold: boolean; vertices: number; triangles: number; degenerateTriangles: number[]; boundaryEdges: number; nonManifoldEdges: number; inconsistentEdges: number; }
+export class PrintMeshExporter {
+  constructor(options?: { tolerance?: number });
+  collect(scene: any, options?: { sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch" }): { vertices: Float64Array; triangles: Uint32Array; unit: "millimeter" };
+  validate(mesh: { vertices: Float64Array; triangles: Uint32Array }): PrintMeshValidationReport;
+  stl(mesh: { vertices: Float64Array; triangles: Uint32Array }, options?: any): ArrayBuffer;
+  threemf(mesh: { vertices: Float64Array; triangles: Uint32Array }, options?: { name?: string }): Uint8Array;
+  export(scene: any, options?: { format?: "stl" | "3mf"; name?: string; sourceUnit?: "millimeter" | "centimeter" | "meter" | "inch"; requireManifold?: boolean }): { format: "stl" | "3mf"; bytes: Uint8Array; report: PrintMeshValidationReport; mesh: any };
+  report(): any;
+}
+
 export class STLExporter {
   parse(scene: Object3D, options?: { binary?: boolean }): string | DataView;
 }
@@ -115,9 +139,33 @@ export class FBXLoader {
   parse(buffer: ArrayBuffer | string, path?: string): Group;
 }
 
+export interface PakArchiveEntryOptions { mime?: string; encoding?: string; priority?: number; group?: string; metadata?: any; }
+export class PakArchiveBuilder {
+  constructor(options?: { maximumBytes?: number });
+  add(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, options?: PakArchiveEntryOptions): this;
+  addEncrypted(path: string, data: string | Uint8Array | ArrayBuffer | ArrayBufferView, key: CryptoKey, options?: PakArchiveEntryOptions & { keyId?: string; crypto?: Crypto; iv?: Uint8Array }): Promise<this>;
+  remove(path: string): boolean;
+  build(): Uint8Array;
+  buildSigned(privateKey: CryptoKey, options?: { keyId?: string; crypto?: Crypto }): Promise<Uint8Array>;
+  report(): any;
+}
+export class PakArchiveReader {
+  constructor(source: Uint8Array | ArrayBuffer | ((start: number, end: number) => Promise<Uint8Array | ArrayBuffer>), options?: { size?: number; verify?: boolean; maximumConcurrency?: number; maximumCacheBytes?: number; publicKey?: CryptoKey; requireSignature?: boolean; crypto?: Crypto; decryptionKeys?: CryptoKey | Map<string | null, CryptoKey> | Record<string, CryptoKey> | ((keyId: string | null, entry: any) => CryptoKey | Promise<CryptoKey>) });
+  open(): Promise<this>;
+  entry(path: string): any;
+  read(path: string, options?: { verify?: boolean; cache?: boolean; decryptionKeys?: any; crypto?: Crypto }): Promise<Uint8Array>;
+  readText(path: string, options?: { verify?: boolean; cache?: boolean; decryptionKeys?: any; crypto?: Crypto }): Promise<string>;
+  readGroup(group: string, options?: { verify?: boolean; cache?: boolean }): Promise<Record<string, Uint8Array>>;
+  clearCache(): this;
+  report(): any;
+}
+export function pakhash(bytes: Uint8Array): number;
+export function pakpath(path: string): string;
+
 export class KTX2Loader {
-  manager: LoadingManager;
-  constructor(manager?: LoadingManager);
+  manager: LoadingManager | AssetLoader;
+  constructor(manager?: LoadingManager | AssetLoader, renderer?: any);
+  setTranscoderPath(path: string): this;
   detectSupport(renderer: any): this;
   load(url: string, onLoad: (texture: any) => void, onProgress?: (event: ProgressEvent) => void, onError?: (err: any) => void): void;
 }
@@ -142,7 +190,16 @@ export class AssetLoader {
   readonly allowRemoteDecoders: boolean;
   readonly trustedDecoderOrigins: string[];
   decoderResourceURL(url: string): string;
-  load(url: string, onLoad?: (asset: any) => void, onProgress?: (event: any) => void): Promise<any> | void;
+  mountPak(name: string, reader: PakArchiveReader): Promise<this>;
+  unmountPak(name: string): boolean;
+  retainPakObjectURL(mount: string, url: string, owner?: any): string;
+  releasePakObjectURL(mount: string, url: string): boolean;
+  disposePakAssets(mount?: string): this;
+  dispose(): this;
+  pakReference(url: string): { mount: string; path: string } | null;
+  loadPak(url: string, type?: string, options?: any): Promise<any>;
+  pakReport(): any;
+  load(url: string, type?: string | any, options?: any): Promise<any>;
   loadModel(url: string, options?: any): Promise<any>;
   loadTexture(url: string, options?: any): Promise<any>;
   loadBinary(url: string): Promise<ArrayBuffer>;

@@ -48,11 +48,15 @@ class WebGLRenderer {
         this.outputColorSpace = zauga.outputColorSpace || "srgb";
         this.currentRenderTarget = null;
         this.programCache = {};
+        this.shaderDiagnostics = [];
+        this.maxShaderDiagnostics = Math.max(1, Number(zauga.maxShaderDiagnostics || 32) | 0);
+        this.onShaderDiagnostic = typeof zauga.onShaderDiagnostic === "function" ? zauga.onShaderDiagnostic : null;
         this.bufferCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.instanceBufferCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.textureCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.cubeTextureCache = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this.renderQueue = [];
+        this._uniformScratch = Object.create(null);
         this.autoBatch = zauga.autoBatch !== false;
         this.autoBatchMin = Math.max(2, Math.floor(faoxomvalue(zauga.autoBatchMin, 2)));
         this.autoBatchCache = {};
@@ -484,6 +488,24 @@ class WebGLRenderer {
         var zaugb = zauga.customProgramCacheKey();
         return zaugb === undefined || zaugb === null ? "" : String(zaugb);
     }
+    numbershadersource(zauga) {
+        var zaugb = String(zauga || "").split("\n");
+        for (var zaugc = 0; zaugc < zaugb.length; zaugc++) zaugb[zaugc] = String(zaugc + 1).padStart(4, " ") + " | " + zaugb[zaugc];
+        return zaugb.join("\n");
+    }
+    recordshaderdiagnostic(zauga, zaugb, zaugc, zaugd) {
+        var zauge = { phase: String(zauga), type: String(zaugb || "program"), log: String(zaugc || ""), source: zaugd ? this.numbershadersource(zaugd) : "", frame: this.info && this.info.render ? this.info.render.frame : 0 };
+        this.shaderDiagnostics.push(zauge);
+        if (this.shaderDiagnostics.length > this.maxShaderDiagnostics) this.shaderDiagnostics.splice(0, this.shaderDiagnostics.length - this.maxShaderDiagnostics);
+        if (this.onShaderDiagnostic) this.onShaderDiagnostic(zauge, this);
+        return zauge;
+    }
+    checkprogram(zauga, zaugb, zaugc) {
+        var zaugd = this.gl;
+        if (zaugd.getProgramParameter(zauga, zaugd.LINK_STATUS)) return true;
+        this.recordshaderdiagnostic("link", zaugb || "program", zaugd.getProgramInfoLog ? zaugd.getProgramInfoLog(zauga) : "Program link failed", zaugc || "");
+        return false;
+    }
     compileShader(zauga, zaugb) {
         var zaugc = this.gl;
         if (!zaugc) return null;
@@ -491,6 +513,8 @@ class WebGLRenderer {
         zaugc.shaderSource(zaugd, zaugb);
         zaugc.compileShader(zaugd);
         if (!zaugc.getShaderParameter(zaugd, zaugc.COMPILE_STATUS)) {
+            var zauge = zauga === zaugc.VERTEX_SHADER ? "vertex" : zauga === zaugc.FRAGMENT_SHADER ? "fragment" : "shader";
+            this.recordshaderdiagnostic("compile", zauge, zaugc.getShaderInfoLog ? zaugc.getShaderInfoLog(zaugd) : "Shader compile failed", zaugb);
             zaugc.deleteShader(zaugd);
             return null;
         }
@@ -542,7 +566,7 @@ class WebGLRenderer {
         zaugc.bindAttribLocation(zaugy, 6, "instanceMatrix");
         zaugc.bindAttribLocation(zaugy, 10, "instanceColor");
         zaugc.linkProgram(zaugy);
-        if (!zaugc.getProgramParameter(zaugy, zaugc.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugy, "custom", zaugs + "\n--- fragment ---\n" + zaugt)) return null;
         zaugy.customShader = true;
         zaugy.customUniforms = shader.uniforms;
         zaugy.uniforms = {};
@@ -566,6 +590,10 @@ class WebGLRenderer {
         zauga._cachedProg = zaugy;
         return zaugy;
     }
+    uniformScratch(zauga, zaugb) {
+        var zaugc = zauga + ":" + zaugb;
+        return this._uniformScratch[zaugc] || (this._uniformScratch[zaugc] = new Float32Array(zaugb));
+    }
     setShaderUniform(zauga, zaugb, zaugc) {
         var zaugd = this.gl;
         if (!zaugd || zauga === null || zauga === undefined || zaugb === undefined) return;
@@ -583,28 +611,26 @@ class WebGLRenderer {
             zaugd.uniform1i(zauga, zaugf);
             return;
         }
-        if (zaugb instanceof Matrix4) zaugd.uniformMatrix4fv(zauga, false, new Float32Array(zaugb.elements)); else if (zaugb instanceof Matrix3) zaugd.uniformMatrix3fv(zauga, false, new Float32Array(zaugb.elements)); else if (zaugb instanceof Vector2) zaugd.uniform2f(zauga, zaugb.x, zaugb.y); else if (zaugb instanceof Vector3) zaugd.uniform3f(zauga, zaugb.x, zaugb.y, zaugb.z); else if (zaugb instanceof Vector4) zaugd.uniform4f(zauga, zaugb.x, zaugb.y, zaugb.z, zaugb.w); else if (zaugb instanceof Color) zaugd.uniform3f(zauga, zaugb.r, zaugb.g, zaugb.b); else if (typeof zaugb === "boolean") zaugd.uniform1i(zauga, zaugb ? 1 : 0); else if (typeof zaugb === "number") zaugd.uniform1f(zauga, zaugb); else if (Array.isArray(zaugb) || ArrayBuffer.isView(zaugb)) {
+        if (zaugb instanceof Matrix4) zaugd.uniformMatrix4fv(zauga, false, zaugb.elements); else if (zaugb instanceof Matrix3) zaugd.uniformMatrix3fv(zauga, false, zaugb.elements); else if (zaugb instanceof Vector2) zaugd.uniform2f(zauga, zaugb.x, zaugb.y); else if (zaugb instanceof Vector3) zaugd.uniform3f(zauga, zaugb.x, zaugb.y, zaugb.z); else if (zaugb instanceof Vector4) zaugd.uniform4f(zauga, zaugb.x, zaugb.y, zaugb.z, zaugb.w); else if (zaugb instanceof Color) zaugd.uniform3f(zauga, zaugb.r, zaugb.g, zaugb.b); else if (typeof zaugb === "boolean") zaugd.uniform1i(zauga, zaugb ? 1 : 0); else if (typeof zaugb === "number") zaugd.uniform1f(zauga, zaugb); else if (Array.isArray(zaugb) || ArrayBuffer.isView(zaugb)) {
             if (!zaugb.length) return;
+            var zaugh, zaugi, zaugj;
             if (zaugb[0] instanceof Matrix4) {
-                var zaugh = [];
-                for (var zaugi = 0; zaugi < zaugb.length; zaugi++) zaugh.push.apply(zaugh, Array.from(zaugb[zaugi].elements));
-                zaugd.uniformMatrix4fv(zauga, false, new Float32Array(zaugh));
+                zaugh = this.uniformScratch("matrix4", zaugb.length * 16);
+                for (zaugi = 0; zaugi < zaugb.length; zaugi++) zaugh.set(zaugb[zaugi].elements, zaugi * 16);
+                zaugd.uniformMatrix4fv(zauga, false, zaugh);
             } else if (zaugb[0] instanceof Matrix3) {
-                var zaugj = [];
-                for (var zaugk = 0; zaugk < zaugb.length; zaugk++) zaugj.push.apply(zaugj, Array.from(zaugb[zaugk].elements));
-                zaugd.uniformMatrix3fv(zauga, false, new Float32Array(zaugj));
+                zaugh = this.uniformScratch("matrix3", zaugb.length * 9);
+                for (zaugi = 0; zaugi < zaugb.length; zaugi++) zaugh.set(zaugb[zaugi].elements, zaugi * 9);
+                zaugd.uniformMatrix3fv(zauga, false, zaugh);
             } else if (zaugb[0] instanceof Vector3 || zaugb[0] instanceof Color) {
-                var zaugl = [];
-                for (var zaugm = 0; zaugm < zaugb.length; zaugm++) {
-                    var zaugn = zaugb[zaugm];
-                    zaugl.push(zaugn.x !== undefined ? zaugn.x : zaugn.r, zaugn.y !== undefined ? zaugn.y : zaugn.g, zaugn.z !== undefined ? zaugn.z : zaugn.b);
-                }
-                zaugd.uniform3fv(zauga, new Float32Array(zaugl));
+                zaugh = this.uniformScratch("vector3", zaugb.length * 3);
+                for (zaugi = 0; zaugi < zaugb.length; zaugi++) { zaugj = zaugb[zaugi]; zaugh[zaugi * 3] = zaugj.x !== undefined ? zaugj.x : zaugj.r; zaugh[zaugi * 3 + 1] = zaugj.y !== undefined ? zaugj.y : zaugj.g; zaugh[zaugi * 3 + 2] = zaugj.z !== undefined ? zaugj.z : zaugj.b; }
+                zaugd.uniform3fv(zauga, zaugh);
             } else if (zaugb[0] instanceof Vector4) {
-                var zaugo = [];
-                for (var zaugp = 0; zaugp < zaugb.length; zaugp++) zaugo.push(zaugb[zaugp].x, zaugb[zaugp].y, zaugb[zaugp].z, zaugb[zaugp].w);
-                zaugd.uniform4fv(zauga, new Float32Array(zaugo));
-            } else if (zaugb.length === 16) zaugd.uniformMatrix4fv(zauga, false, new Float32Array(zaugb)); else if (zaugb.length === 9) zaugd.uniformMatrix3fv(zauga, false, new Float32Array(zaugb)); else if (zaugc && (zaugc.indexOf("Ink") >= 0 || zaugc.indexOf("Color") >= 0) && zaugb.length % 3 === 0) zaugd.uniform3fv(zauga, new Float32Array(zaugb)); else if (zaugb.length === 4) zaugd.uniform4fv(zauga, new Float32Array(zaugb)); else if (zaugb.length === 3) zaugd.uniform3fv(zauga, new Float32Array(zaugb)); else if (zaugb.length === 2) zaugd.uniform2fv(zauga, new Float32Array(zaugb)); else zaugd.uniform1fv(zauga, new Float32Array(zaugb));
+                zaugh = this.uniformScratch("vector4", zaugb.length * 4);
+                for (zaugi = 0; zaugi < zaugb.length; zaugi++) { zaugj = zaugb[zaugi]; zaugh[zaugi * 4] = zaugj.x; zaugh[zaugi * 4 + 1] = zaugj.y; zaugh[zaugi * 4 + 2] = zaugj.z; zaugh[zaugi * 4 + 3] = zaugj.w; }
+                zaugd.uniform4fv(zauga, zaugh);
+            } else if (zaugb.length === 16) zaugd.uniformMatrix4fv(zauga, false, zaugb); else if (zaugb.length === 9) zaugd.uniformMatrix3fv(zauga, false, zaugb); else if (zaugc && (zaugc.indexOf("Ink") >= 0 || zaugc.indexOf("Color") >= 0) && zaugb.length % 3 === 0) zaugd.uniform3fv(zauga, zaugb); else if (zaugb.length === 4) zaugd.uniform4fv(zauga, zaugb); else if (zaugb.length === 3) zaugd.uniform3fv(zauga, zaugb); else if (zaugb.length === 2) zaugd.uniform2fv(zauga, zaugb); else zaugd.uniform1fv(zauga, zaugb);
         }
     }
     drawShaderMesh(zauga, zaugb) {
@@ -826,7 +852,7 @@ class WebGLRenderer {
         zaugc.bindAttribLocation(zaugj, 10, "tangent");
         zaugc.bindAttribLocation(zaugj, 11, "uv1");
         zaugc.linkProgram(zaugj);
-        if (!zaugc.getProgramParameter(zaugj, zaugc.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugj, "material", zaugf + "\n--- fragment ---\n" + zaugg)) return null;
         zaugj.uniforms = {};
         var zaugk = [ "modelMatrix", "modelPositionHigh", "modelPositionLow", "cameraPositionHigh", "cameraPositionLow", "highPrecisionWorld", "viewMatrix", "projectionMatrix", "normalMatrix", "boneMatrices[0]", "displacementMap", "useDisplacementMap", "displacementScale", "displacementBias", "useSkinning", "useInstancing", "pointSize", "color", "emissive", "opacity", "lodTransition", "lodTransitionDirection", "alphaTest", "alphaCutoff", "cameraPosition", "lightCount", "diffuseMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap", "emissiveMap", "alphaMap", "shadowMap0", "shadowMap1", "shadowMap2", "shadowMap3", "pointShadowMap", "envMap", "shadowMatrix0", "shadowMatrix1", "shadowMatrix2", "shadowMatrix3", "shadowSplits", "shadowCascadeCount", "useDiffuseMap", "useNormalMap", "useRoughnessMap", "useMetalnessMap", "useAoMap", "useEmissiveMap", "useAlphaMap", "useEnvMap", "useShadow", "shadowMode", "shadowBias", "shadowFar", "shadowLightPosition", "contactShadowEnabled", "contactShadowDistance", "contactShadowStrength", "envMapIntensity", "iblShadowVisibility", "aoMapIntensity", "normalScale", "metallic", "roughness", "clearcoat", "clearcoatRoughness", "coatColor", "coatDarkening", "sheen", "sheenColor", "sheenRoughness", "transmission", "diffuseTransmission", "diffuseTransmissionColor", "diffuseTransmissionMap", "useDiffuseTransmissionMap", "ior", "iridescence", "iridescenceIor", "iridescenceThickness", "anisotropy", "anisotropyRotation", "specularIntensity", "specularColor", "thickness", "attenuationDistance", "attenuationColor", "dispersion", "subsurface", "subsurfaceColor", "subsurfaceRadius", "parallaxMap", "useParallaxMap", "parallaxScale", "parallaxMinLayers", "parallaxMaxLayers", "diffuseMapTransform", "diffuseUvChannel", "exposure", "gammaValue", "toneMapping", "useVertexColor", "unlit", "fogEnabled", "fogColor", "fogNear", "fogFar" ];
         for (var zaugl = 0; zaugl < 8; zaugl++) zaugk.push("lightPosition[" + zaugl + "]", "lightDirection[" + zaugl + "]", "lightColor[" + zaugl + "]", "lightGroundColor[" + zaugl + "]", "lightIntensity[" + zaugl + "]", "lightDistance[" + zaugl + "]", "lightCone[" + zaugl + "]", "lightPenumbra[" + zaugl + "]", "lightType[" + zaugl + "]", "lightArea[" + zaugl + "]", "lightRectRight[" + zaugl + "]");
@@ -1213,7 +1239,7 @@ class WebGLRenderer {
         zauga.bindAttribLocation(zaugd, 3, "instanceMatrix2");
         zauga.bindAttribLocation(zaugd, 4, "instanceMatrix3");
         zauga.linkProgram(zaugd);
-        if (!zauga.getProgramParameter(zaugd, zauga.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugd, "shadow")) return null;
         zaugd.useInstancing = zauga.getUniformLocation(zaugd, "useInstancing");
         zaugd.modelMatrix = zauga.getUniformLocation(zaugd, "modelMatrix");
         zaugd.viewMatrix = zauga.getUniformLocation(zaugd, "viewMatrix");
@@ -1546,7 +1572,7 @@ class WebGLRenderer {
         zaugb.bindAttribLocation(zaugh, 0, "position");
         if (zauga) for (var zaugi = 0; zaugi < 4; zaugi++) zaugb.bindAttribLocation(zaugh, 6 + zaugi, "instanceMatrix" + zaugi);
         zaugb.linkProgram(zaugh);
-        if (!zaugb.getProgramParameter(zaugh, zaugb.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugh, "basic", zaugd + "\n--- fragment ---\n" + zauge)) return null;
         zaugh.uniforms = {
             modelMatrix: zaugb.getUniformLocation(zaugh, "modelMatrix"),
             viewMatrix: zaugb.getUniformLocation(zaugh, "viewMatrix"),
@@ -2237,7 +2263,7 @@ class WebGLRenderer {
         zauga.attachShader(zaugd, zaugc);
         zauga.bindAttribLocation(zaugd, 0, "position");
         zauga.linkProgram(zaugd);
-        if (!zauga.getProgramParameter(zaugd, zauga.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugd, "point-shadow")) return null;
         zaugd.modelMatrix = zauga.getUniformLocation(zaugd, "modelMatrix");
         zaugd.viewMatrix = zauga.getUniformLocation(zaugd, "viewMatrix");
         zaugd.projectionMatrix = zauga.getUniformLocation(zaugd, "projectionMatrix");
@@ -2307,7 +2333,7 @@ class WebGLRenderer {
         zauga.bindAttribLocation(zaugd, 0, "position");
         zauga.bindAttribLocation(zaugd, 1, "normal");
         zauga.linkProgram(zaugd);
-        if (!zauga.getProgramParameter(zaugd, zauga.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugd, "gbuffer")) return null;
         zaugd.modelMatrix = zauga.getUniformLocation(zaugd, "modelMatrix");
         zaugd.viewMatrix = zauga.getUniformLocation(zaugd, "viewMatrix");
         zaugd.projectionMatrix = zauga.getUniformLocation(zaugd, "projectionMatrix");
@@ -2379,7 +2405,7 @@ class WebGLRenderer {
         zaugb.bindAttribLocation(zaugf, 0, "position");
         zaugb.bindAttribLocation(zaugf, 1, "uv");
         zaugb.linkProgram(zaugf);
-        if (!zaugb.getProgramParameter(zaugf, zaugb.LINK_STATUS)) return null;
+        if (!this.checkprogram(zaugf, "postprocess", zaugc + "\n--- fragment ---\n" + zauga)) return null;
         zaugf.uniforms = {};
         var zaugg = zaugc + "\n" + zauga, zaugh = zaugg.matchAll ? zaugg.matchAll(/uniform\s+(\w+)\s+(\w+)(?:\s*\[\s*(\d+)\s*\])?\s*;/g) : [];
         for (var zaugi of zaugh) {

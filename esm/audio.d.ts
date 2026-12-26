@@ -102,6 +102,7 @@ export interface AcousticArrival {
   distance: number;
   bounce: number;
   energy: Float32Array;
+  phase: Float32Array;
   direction: import("./math.js").Vector3;
   occluded: boolean;
 }
@@ -129,11 +130,12 @@ export class AcousticRayTracer {
   removeMaterial(id: string | number): boolean;
   addGeometry(id: string | number, geometryOrMesh: any, options?: { material?: string | number; materials?: ArrayLike<string | number>; matrix?: any }): this;
   removeGeometry(id: string | number): boolean;
+  updateGeometry(id: string | number, geometryOrMesh: any, options?: { material?: string | number; materials?: ArrayLike<string | number>; matrix?: any; build?: any }): this;
   clearGeometry(): this;
   build(options?: { maxLeafTris?: number; maxDepth?: number; spatialSplits?: boolean }): this;
-  trace(source: any, listener: any, options?: { rays?: number; maxBounces?: number; maxDistance?: number; receiverRadius?: number; energyFloor?: number; seed?: number; build?: any }): AcousticTraceResult;
-  synthesizeImpulseResponse(result: AcousticTraceResult, options?: { sampleRate?: number; duration?: number }): { sampleRate: number; duration: number; frequencies: Float32Array; bands: Float32Array[]; mono: Float32Array };
-  analyze(result: AcousticTraceResult): { arrivals: number; directEnergy: number; reflectedEnergy: number; earlyEnergy: number; lateEnergy: number; clarity80: number; centerTime: number };
+  trace(source: any, listener: any, options?: { rays?: number; maxBounces?: number; maxDistance?: number; receiverRadius?: number; energyFloor?: number; seed?: number; diffraction?: boolean; build?: any }): AcousticTraceResult;
+  synthesizeImpulseResponse(result: AcousticTraceResult, options?: { sampleRate?: number; duration?: number; binaural?: boolean; phase?: boolean; headRadius?: number; right?: any }): { sampleRate: number; duration: number; frequencies: Float32Array; bands: Float32Array[]; mono: Float32Array; binaural: { left: Float32Array; right: Float32Array; headRadius: number } | null };
+  analyze(result: AcousticTraceResult): { arrivals: number; directEnergy: number; reflectedEnergy: number; earlyEnergy: number; lateEnergy: number; clarity80: number; centerTime: number; rt60: number };
   report(): any;
   dispose(): this;
 }

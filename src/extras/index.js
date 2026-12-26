@@ -239,6 +239,8 @@ export * from "./AdaptiveFrameBudget.js";
 export * from "./EngineRuntime.js";
 
 export * from "./ArchetypeECS.js";
+export * from "./TypedEntityStore.js";
+export * from "./FrameArena.js";
 
 export * from "./ApplicationLifecycle.js";
 
@@ -247,6 +249,7 @@ export * from "./GPUResidencyManager2.js";
 export * from "./RuntimeQualityContract.js";
 
 export * from "./UnifiedSpatialDatabase.js";
+export * from "./TypedSpatialBVH.js";
 
 export * from "./WorldPartition.js";
 
@@ -303,6 +306,7 @@ export * from "./CausalTimeTravel.js";
 export * from "./NeuralAudioPropagation.js";
 export * from "./ProceduralCivilizationGenerator.js";
 export * from "./LiveSceneCollaboration.js";
+export * from "./CollaborationTransport.js";
 export * from "./RuntimeContentFabricator.js";
 export * from "./AdaptiveNPCMind.js";
 export * from "./AutomaticCinematicSystem.js";
@@ -310,6 +314,11 @@ export * from "./AutonomousEngineCertificationSuite.js";
 export * from "./ParallelWorkerTaskGraph.js";
 export * from "./ExactAdaptiveSimulationScheduler.js";
 export * from "./IncrementalStateArchive.js";
+export * from "./BinaryStateArchive.js";
+export * from "./DeterministicStateSynchronizer.js";
+export * from "./SpatialAccessibilityTree.js";
+export * from "./SpatialContext.js";
+export * from "./MicroSceneCodec.js";
 export * from "./DeterministicIslandScheduler.js";
 export * from "./ProductionWorkloadGraph.js";
 export * from "./AdaptiveSubsystemOrchestrator.js";
@@ -317,3 +326,4 @@ export * from "./RegionSynchronizationSession.js";
 export * from "./IncrementalRollbackStore.js";
 export * from "./ExecutionOptimizationCertification.js";
 export * from "./ProductionWorkerPool.js";
+export * from "./ParallelRadixSorter.js";

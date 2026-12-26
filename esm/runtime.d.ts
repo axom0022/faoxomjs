@@ -321,6 +321,78 @@ export class StateArchive {
   restore(bytes: Uint8Array | ArrayBuffer, handlers?: Record<string, (value: any, inspection: any) => void>, options?: any): { metadata: any; created: number; checksum: string; sections: Record<string, any> };
   report(): any;
 }
+export interface BinaryStateSection { hash: number; bytes: Uint8Array; }
+export interface BinaryStateSnapshot { format: "faoxom-binary-state-1"; id: string; tick: number; metadata: any; sections: Record<string, BinaryStateSection>; bytes: number; }
+export interface BinaryStateDiff { format: "faoxom-binary-diff-1"; base: string; id: string; tick: number; metadata: any; changed: Record<string, BinaryStateSection>; removed: string[]; }
+export { DeterministicStateSynchronizer } from "./DeterministicStateSynchronizer.js";
+export class BinaryStateArchive {
+  constructor(options?: { maximumBytes?: number; maximumSnapshots?: number });
+  readonly stats: Record<string, number>;
+  encode(value: any): Uint8Array;
+  decode(bytes: Uint8Array): any;
+  capture(sections: Record<string, any | (() => any)>, options?: { tick?: number; metadata?: any }): BinaryStateSnapshot;
+  restore(snapshotOrId: BinaryStateSnapshot | string, handlers?: Record<string, (value: any, snapshot: BinaryStateSnapshot) => void>): { id: string; tick: number; metadata: any; sections: Record<string, any> };
+  diff(base: BinaryStateSnapshot | string, next: BinaryStateSnapshot | string): BinaryStateDiff;
+  apply(base: BinaryStateSnapshot | string, diff: BinaryStateDiff): BinaryStateSnapshot;
+  report(): any;
+}
+export function binaryhash(bytes: Uint8Array): number;
+export class MicroSceneCodec {
+  constructor(options?: { maximumBytes?: number; prefix?: string });
+  encode(state: any, metadata?: any): string;
+  decode(hash: string): { state: any; metadata: any; hash: string };
+  write(state: any, metadata?: any, locationTarget?: { hash: string }): string;
+  read(hash?: string): { state: any; metadata: any; hash: string };
+  report(): any;
+}
+export function microscenehash(bytes: Uint8Array): string;
+export interface CollaborationTransport { send(packet: any): void; subscribe(listener: (packet: any) => void): (() => void); close?(): void; }
+export class CollaborationTransportHub {
+  constructor(collaboration: any, options?: { room?: string; maximumSeen?: number; enabled?: boolean });
+  static broadcast(name: string): CollaborationTransport;
+  static dataChannel(channel: any): CollaborationTransport;
+  attach(transport: CollaborationTransport): this;
+  detach(): this;
+  send(type: string, payload: any): false | any;
+  operation(type: string, id: string | number, path?: string, value?: any): any;
+  operations(operations: any[]): number;
+  updatePresence(presence?: { cursor?: any; frustum?: any; camera?: any; selection?: any; note?: any; updatedAt?: number }): any;
+  sendSnapshot(): any;
+  receive(packet: any): boolean;
+  subscribe(listener: (packet: any) => void): () => void;
+  prunePresence(maximumAge?: number, now?: number): number;
+  report(): any;
+  dispose(): this;
+}
+export interface SpatialContextOptions { maximumTokens?: number; precision?: number; localOnly?: boolean; focus?: string | number; camera?: any; sceneName?: string; includeUserData?: boolean; }
+export interface SpatialContext { format: "faoxom-spatial-context-1"; localOnly: boolean; scene: string | null; nodes: any[]; omitted: number; text: string; hash: string; estimatedTokens: number; }
+export class SpatialContextCompiler {
+  constructor(options?: SpatialContextOptions);
+  compile(scene: any, options?: SpatialContextOptions): SpatialContext;
+  diff(previous: SpatialContext, next: SpatialContext): { format: "faoxom-spatial-context-diff-1"; from: string; to: string; added: any[]; removed: string[]; changed: any[] };
+  report(): any;
+}
+export function spatialcontexthash(value: any): string;
+export function toSpatialContext(scene: any, options?: SpatialContextOptions): SpatialContext;
+export interface SpatialAccessibilityOptions { id?: string | number; label?: string; description?: string; role?: string; disabled?: boolean; hidden?: boolean; position?: any | ((object: any) => any); activate?: (object: any, node: any, tree: SpatialAccessibilityTree) => void; actions?: Record<string, Function>; group?: string; order?: number; }
+export class SpatialAccessibilityTree {
+  constructor(options?: { enabled?: boolean; wrap?: boolean; reducedMotion?: boolean; highContrast?: boolean; onFocus?: Function; onActivate?: Function });
+  register(object: any, options?: SpatialAccessibilityOptions): string;
+  update(id: string | number, options?: Partial<SpatialAccessibilityOptions>): boolean;
+  remove(id: string | number): boolean;
+  attach(container?: any): this;
+  detach(): this;
+  sync(): this;
+  focus(id: string | number, moveDomFocus?: boolean): boolean;
+  first(): string | null;
+  move(direction: "left" | "right" | "up" | "down" | "forward" | "back"): string | null;
+  activate(id?: string | number, action?: string): boolean;
+  announce(message: string): this;
+  preferences(): { reducedMotion: boolean; highContrast: boolean };
+  snapshot(): any;
+  report(): any;
+  dispose(): this;
+}
 export interface WorkflowNode { id: string; handler: string; depends?: string[]; input?: any; condition?: boolean | ((state: any) => boolean | Promise<boolean>); retries?: number; timeout?: number; capability?: string; options?: any; }
 export class WorkflowRuntime {
   handlers: Map<string, Function>; nodes: Map<string, WorkflowNode>; order: string[] | null; lastRun: any; stats: Record<string, number>;
@@ -332,5 +404,68 @@ export class WorkflowRuntime {
   compile(): string[];
   execute(context?: any, options?: { checkpoint?: any; signal?: AbortSignal; continueOnError?: boolean; now?: number }): Promise<any>;
   describe(): any;
+  report(): any;
+}
+
+export class TypedVectorView {
+  readonly length: number;
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  set(x: number, y?: number, z?: number, w?: number): this;
+  copy(value: { x: number; y?: number; z?: number; w?: number }): this;
+  toArray(target?: number[] | Float32Array, offset?: number): number[] | Float32Array;
+}
+export class TypedMatrixView {
+  readonly elements: Float32Array;
+  identity(): this;
+  copy(value: { elements: ArrayLike<number> } | ArrayLike<number>): this;
+}
+export class TypedEntity {
+  readonly id: number;
+  readonly alive: boolean;
+  readonly version: number;
+  visible: boolean;
+  readonly position: TypedVectorView;
+  readonly quaternion: TypedVectorView;
+  readonly scale: TypedVectorView;
+  readonly boundingSphere: TypedVectorView;
+  readonly matrixWorld: TypedMatrixView;
+  readonly userData: Record<string, any>;
+  markDirty(): this;
+  destroy(): boolean;
+}
+export class TypedEntityStore {
+  readonly capacity: number;
+  readonly count: number;
+  constructor(options?: { capacity?: number; shared?: boolean });
+  create(options?: { id?: number; visible?: boolean; position?: any; quaternion?: any; scale?: any; boundingSphere?: any; matrixWorld?: any }): TypedEntity;
+  valid(entity: TypedEntity): boolean;
+  destroy(entity: TypedEntity): boolean;
+  forEach(callback: (entity: TypedEntity, context?: any) => void, context?: any): number;
+  arrays(): { ids: Uint32Array; generations: Uint32Array; versions: Uint32Array; flags: Uint32Array; positions: Float32Array; quaternions: Float32Array; scales: Float32Array; bounds: Float32Array; matrices: Float32Array };
+  report(): any;
+}
+export class FrameArenaValue {
+  readonly type: string;
+  readonly offset: number;
+  readonly length: number;
+  valid(): boolean;
+  view(): Float32Array | Float64Array | Int32Array | Uint32Array | Int16Array | Uint16Array | Int8Array | Uint8Array;
+  copy(target?: ArrayBufferView): ArrayBufferView;
+  get(index: number): number;
+  set(index: number, value: number): this;
+}
+export class FrameArena {
+  constructor(options?: { capacity?: number; shared?: boolean; strict?: boolean });
+  beginFrame(frame?: number): this;
+  createValue(): FrameArenaValue;
+  reserve(target: FrameArenaValue, type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): FrameArenaValue;
+  allocate(type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): FrameArenaValue;
+  view(type: "f32" | "f64" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8", length: number): ArrayBufferView;
+  retain(value: FrameArenaValue, target?: ArrayBufferView): ArrayBufferView;
+  remaining(type?: string): number;
+  reset(): this;
   report(): any;
 }

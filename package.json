@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "11.0.0",
+  "version": "12.0.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./esm/index.js",
@@ -105,6 +105,11 @@
       "types": "./esm/react.d.ts",
       "default": "./esm/react.js"
     },
+    "./react-fiber": {
+      "types": "./esm/react-fiber.d.ts",
+      "import": "./esm/react-fiber.js",
+      "default": "./esm/react-fiber.js"
+    },
     "./controls": {
       "types": "./esm/controls.d.ts",
       "default": "./esm/controls.js"
@@ -168,7 +173,9 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "validate:v12": "node scripts/validate-v12-foundations.mjs",
+    "validate:react-fiber": "node scripts/validate-react-fiber.mjs",
     "validate:v10": "node scripts/validate-v10.mjs",
     "validate:browser-artifact": "node scripts/validate-browser-artifact.mjs",
     "benchmark:engines": "node benchmarks/engine-comparison.mjs",
@@ -196,21 +203,40 @@
     "validate:renderer:advanced": "node scripts/validate-renderer-advanced-foundations.mjs",
     "validate:futuristic": "node scripts/validate-futuristic-systems.mjs",
     "validate:execution-optimization": "node scripts/validate-execution-optimization.mjs",
-    "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs"
+    "certify:execution-optimization": "node scripts/certify-execution-optimization.mjs",
+    "certify:v12:reference": "node --expose-gc scripts/certify-v12-reference-scene.mjs",
+    "certify:v12:release": "npm test && npm run validate:futuristic && npm run validate:execution-optimization && npm run certify:execution-optimization && npm run certify:v12:reference && npm run build:browser && npm run validate:browser-artifact && npm run validate:v12:xr && npm run validate:v12:package",
+    "validate:v12:package": "node scripts/validate-v12-release-package.mjs",
+    "benchmark:v11-v12": "node benchmarks/v11-v12-comparison.mjs",
+    "certify:v12:profiles": "node scripts/certify-v12-device-profiles.mjs",
+    "validate:v12:xr": "node scripts/validate-v12-xr-contract.mjs",
+    "build:v12:device-harness": "esbuild certification/v12-device/entry.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=certification/v12-device/faoxom.module.min.js",
+    "validate:performance-workspaces": "node scripts/validate-v12-performance-workspaces.mjs",
+    "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs",
+    "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs"
   },
   "publishConfig": {
     "access": "public"
   },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@babylonjs/core": "9.26.1",
-    "esbuild": "^0.25.12",
     "@babylonjs/havok": "^1.3.14",
     "@dimforge/rapier3d-compat": "0.19.3",
     "ammojs-typed": "^1.1.0",
     "cannon-es": "0.20.0",
+    "esbuild": "^0.25.12",
     "jolt-physics": "^1.1.2",
     "matter-js": "0.20.0",
     "playwright": "^1.65.0",
+    "react": "^19.2.0",
     "terser": "^5.51.4",
     "three": "0.186.1",
     "typescript": "^5.9.3"

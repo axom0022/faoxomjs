@@ -1,9 +1,17 @@
 export { ApplicationLifecycle } from "../src/extras/ApplicationLifecycle.js";
 export { ArchetypeJobScheduler, ArchetypeQuery, ArchetypeTable, ArchetypeWorld, ComponentSchema } from "../src/extras/ArchetypeECS.js";
+export { TypedEntity, TypedEntityStore, TypedMatrixView, TypedVectorView } from "../src/extras/TypedEntityStore.js";
+export { FrameArena, FrameArenaValue } from "../src/extras/FrameArena.js";
 export { CapabilityProfile, Engine, EngineWorld, FeatureManifest, FrameContext } from "../src/extras/EngineRuntime.js";
 export { FunctionIntelligenceProvider, IntelligenceRuntime } from "../src/extras/IntelligenceRuntime.js";
 export { SceneCommandRuntime } from "../src/extras/SceneCommandRuntime.js";
 export { RuntimePermissionPolicy } from "../src/extras/RuntimePermissionPolicy.js";
 export { RuntimeTelemetry } from "../src/extras/RuntimeTelemetry.js";
 export { StateArchive } from "../src/extras/StateArchive.js";
+export { DeterministicStateSynchronizer } from "../src/extras/DeterministicStateSynchronizer.js";
+export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive.js";
+export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
+export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "../src/extras/SpatialContext.js";
+export { CollaborationTransportHub } from "../src/extras/CollaborationTransport.js";
+export { MicroSceneCodec, microscenehash } from "../src/extras/MicroSceneCodec.js";
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";

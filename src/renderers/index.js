@@ -36,6 +36,10 @@ export * from "./OcclusionCuller.js";
 
 export * from "./WebGPUResourceManager.js";
 
+export * from "./SafeGPUResourceRegistry.js";
+
+export * from "./DirtyFrameScheduler.js";
+
 export * from "./WebGPURenderer.js";
 
 export * from "./WebGPUPostProcessPass.js";
@@ -119,6 +123,10 @@ export * from "./ResourceLedger.js";
 export * from "./DeviceLossManager.js";
 
 export * from "./FrameProfiler.js";
+export * from "./ExecutionCostModel.js";
+export * from "./AdaptiveDeviceController.js";
+export * from "./AdaptiveRendererRuntime.js";
+export * from "./PerceptualAccessibilityFilter.js";
 export * from "./GPUFrameBudgetController.js";
 export * from "./GPUDeformableSimulation.js";
 export * from "./GPUWorldClipmap.js";
@@ -317,6 +325,8 @@ export * from "./InfiniteWorldRadianceStreaming.js";
 export * from "./HighPrecisionInstances.js";
 export * from "./GPUDrivenEverythingPipeline.js";
 export * from "./WorldExecutionPlan.js";
+export * from "./WorldSubmissionExecutor.js";
+export * from "./StaticMegaBuffer.js";
 export * from "./ConservativeVisibilitySystem.js";
 export * from "./CompiledWorldRuntime.js";
 export * from "./VisibilityEvidenceProviders.js";

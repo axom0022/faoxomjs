@@ -24,6 +24,7 @@ export * from "./GLTFLoader.js";
 export * from "./DRACOLoader.js";
 
 export * from "./KTX2Loader.js";
+export * from "./PakArchive.js";
 
 export * from "./STLLoader.js";
 
@@ -66,6 +67,9 @@ export * from "./HDRCubeTextureLoader.js";
 export * from "./OBJExporter.js";
 
 export * from "./STLExporter.js";
+export * from "./PrintMeshExporter.js";
+export * from "./BlueprintExporter.js";
+export * from "./OfflineArchiveExporter.js";
 
 export * from "./PLYExporter.js";
 

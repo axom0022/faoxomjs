@@ -63,23 +63,25 @@ export class GPUIndirectDrawBuffer {
 
 export class GPUCloudVolume {
   width: number; height: number; depth: number; texture: any; view: any; stats: any;
-  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number });
-  update(weather?: any, options?: { position?: any; time?: number; encoder?: any }): this;
+  constructor(deviceOrRenderer: any, options?: { width?: number; height?: number; depth?: number; baseScale?: number; detailScale?: number; density?: number; erosion?: number; seed?: number; temporalWeight?: number });
+  update(weather?: any, options?: { position?: any; time?: number; encoder?: any; sunDirection?: ArrayLike<number> | { x: number; y: number; z: number }; sunColor?: ArrayLike<number> | { r: number; g: number; b: number }; sunIntensity?: number; lightStep?: number; extinction?: number; powder?: number }): this;
   samplingWGSL(group?: number, binding?: number, name?: string): string;
-  bindings(): { texture: any; dimensions: number[]; format: string };
+  weatherSamplingWGSL(group?: number, firstBinding?: number, name?: string): string;
+  bindings(): { texture: any; lighting: any; shadow: any; precipitation: any; dimensions: number[]; format: string; lightingFormat: string; weatherFormat: string };
   readDensity(x: number, y: number, z: number): Promise<number>;
   report(): any;
   dispose(): this;
 }
+export const gpuCloudLightingWGSL: string;
 export const gpuCloudVolumeWGSL: string;
 
 export class GPUFluidSimulation {
   count: number; maxParticles: number; stateIndex: number; stats: any;
-  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[] });
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; smoothingRadius?: number; restDensity?: number; stiffness?: number; viscosity?: number; gravity?: number[]; boundsMin?: number[]; boundsMax?: number[]; maxGridCells?: number });
   setParticles(positions: ArrayLike<number>, velocities?: ArrayLike<number>): this;
   encode(encoder: any, delta?: number): this;
   execute(delta?: number): this;
-  bindings(): { particles: { buffer: any }; densities: { buffer: any }; count: number; stride: number };
+  bindings(): { particles: { buffer: any }; densities: { buffer: any }; cellHeads: { buffer: any }; nextParticles: { buffer: any }; gridDimensions: number[]; count: number; stride: number };
   readParticles(): Promise<Float32Array>;
   report(): any;
   dispose(): this;
@@ -87,27 +89,36 @@ export class GPUFluidSimulation {
 
 export class GPUSoftBodySimulation {
   count: number; edgeCount: number; stateIndex: number; stats: any;
-  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number });
+  constructor(deviceOrRenderer: any, options?: { maxParticles?: number; maxEdges?: number; damping?: number; gravity?: number[]; ground?: number; restitution?: number; compliance?: number; iterations?: number });
   setMesh(positions: ArrayLike<number>, edges: Array<ArrayLike<number> | { a: number; b: number; restLength?: number; stiffness?: number }>, options?: { invMasses?: ArrayLike<number>; stiffness?: number }): this;
   encode(encoder: any, delta?: number): this;
   execute(delta?: number): this;
-  bindings(): { particles: { buffer: any }; edges: { buffer: any }; count: number; edgeCount: number; stride: number };
+  bindings(): { particles: { buffer: any }; edges: { buffer: any }; adjacencyOffsets: { buffer: any }; adjacencyEdges: { buffer: any }; count: number; edgeCount: number; stride: number };
   readParticles(): Promise<Float32Array>;
   report(): any;
   dispose(): this;
 }
 
+export const gpuFluidHashWGSL: string;
 export const gpuFluidDensityWGSL: string;
 export const gpuFluidIntegrateWGSL: string;
 export const gpuSoftBodyWGSL: string;
 
 export class GPUWorldClipmap {
   levelCount: number; resolution: number; baseSpacing: number; texture: any; view: any; levelBuffer: any; levels: any[]; stats: any;
-  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
-  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number }): this;
+  constructor(deviceOrRenderer: any, provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number; loadTile?(request: any, signal?: AbortSignal): Promise<any> }, options?: { levels?: number; resolution?: number; baseSpacing?: number; maxUpdatesPerFrame?: number });
+  setProvider(provider: ((x: number, z: number, level?: number) => number) | { heightAt(x: number, z: number, level?: number): number; loadTile?(request: any, signal?: AbortSignal): Promise<any> }): this;
+  heightAt(x: number, z: number, level?: number): number;
+  setEdit(id: any, edit: { x: number; z: number; radius?: number; delta?: number; falloff?: number }): this;
+  removeEdit(id: any): boolean;
+  clearEdits(): this;
+  snapshotEdits(): any[];
+  restoreEdits(edits: any[]): this;
+  stream(center: { x: number; z: number } | { position: { x: number; z: number } }, options?: { maximumConcurrency?: number; signal?: AbortSignal }): Promise<string[]>;
   extent(level: number): number;
   update(center: { x: number; z: number } | { position: { x: number; z: number } }): { updated: number[]; pending: number };
   sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  generatePatch(level?: number, options?: { resolution?: number }): { positions: Float32Array; normals: Float32Array; indices: Uint32Array; level: number; spacing: number };
   bindings(): any;
   readHeight(level: number, x: number, y: number): Promise<number>;
   report(): any;
@@ -322,8 +333,9 @@ export class GPUOpticalFlowEstimator {
   constructor(deviceOrRenderer: any, options?: { searchRadius?: number; errorScale?: number });
   resize(width: number, height: number): this;
   encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
-  execute(inputs: any, options?: any): this;
-  bindings(): { flow: any; flowTexture: any };
+  encodeBidirectional(encoder: any, inputs: { previousColorView: any; currentColorView: any; width?: number; height?: number }, options?: { width?: number; height?: number }): this;
+  execute(inputs: any, options?: { width?: number; height?: number; bidirectional?: boolean }): this;
+  bindings(): { flow: any; flowTexture: any; backwardFlow: any; forwardFlow: any; forwardFlowTexture: any };
   report(): any;
   dispose(): this;
 }
@@ -332,11 +344,23 @@ export class ArtifactGatedFrameInterpolator {
   width: number; height: number; outputTexture: any; outputView: any; artifactTexture: any; artifactView: any; stats: Record<string, number | boolean>;
   constructor(deviceOrRenderer: any, options?: { confidenceThreshold?: number; differenceThreshold?: number; reactiveThreshold?: number });
   resize(width: number, height: number): this;
-  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
+  encode(encoder: any, inputs: { previousColorView: any; currentColorView: any; flowView: any; forwardFlowView?: any; reactiveView?: any; width?: number; height?: number }, options?: { width?: number; height?: number; interpolation?: number }): this;
   execute(inputs: any, options?: any): this;
   bindings(): { output: any; outputTexture: any; artifactMap: any; artifactTexture: any };
   report(): any;
   dispose(): this;
+}
+
+export class FramePresentationPacer {
+  interval: number;
+  maximumqueue: number;
+  frames: Array<{ frame: any; timestamp: number }>;
+  stats: Record<string, number>;
+  constructor(options?: { refreshRate?: number; maximumQueue?: number });
+  enqueue(frame: any, timestamp: number): this;
+  sample(timestamp: number): { previous: any; current: any; interpolation: number; presentationTime: number; sourceStart: number; sourceEnd: number } | null;
+  reset(): this;
+  report(): any;
 }
 
 export const opticalFlowWGSL: string;
@@ -679,8 +703,10 @@ export class LayeredPhysicalMaterialTable {
 
 export class SparseVoxelOctreeReflections {
   width: number; height: number; levels: number; nodeCount: number; outputTexture: any; outputView: any; stats: Record<string, number>;
-  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number });
+  constructor(deviceOrRenderer: any, options?: { maxNodes?: number; maxSteps?: number; stepSize?: number; stepGrowth?: number; coneSpread?: number; coneRays?: number });
   build(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): this;
+  update(voxels: Array<{ x: number; y: number; z: number; color?: ArrayLike<number> }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): { updated: number; rebuild: boolean; added: number };
+  remove(voxels: Array<string | { x: number; y: number; z: number }>, options?: { levels?: number; boundsMin?: ArrayLike<number>; boundsMax?: ArrayLike<number> }): number;
   resize(width: number, height: number): this;
   encode(encoder: any, inputs: { depthView: any; normalRoughnessView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
   execute(inputs: any, camera: any, options?: any): this;
@@ -698,6 +724,8 @@ export class RadianceCascadeGI {
   triangleCount: number;
   textures: any[];
   views: any[];
+  directionalTextures: any[];
+  directionalViews: any[][];
   stats: Record<string, number>;
   constructor(deviceOrRenderer: any, options?: { cascadeCount?: number; resolution?: number; baseExtent?: number; extentScale?: number; maxTriangles?: number; intensity?: number; maxRadiance?: number; minimumDistanceSquared?: number; updateInterval?: number });
   configure(center: ArrayLike<number> | { x: number; y: number; z: number }): this;
@@ -706,10 +734,11 @@ export class RadianceCascadeGI {
   encode(encoder: any): this;
   execute(): this;
   sampleWGSL(group?: number, firstBinding?: number, name?: string): string;
+  directionalSampleWGSL(group?: number, firstBinding?: number, name?: string): string;
   screenWGSL(): string;
   resizeScreen(width: number, height: number): this;
   encodeScreen(encoder: any, inputs: { depthView: any; width?: number; height?: number }, camera: any, options?: { width?: number; height?: number }): this;
-  bindings(): { cascades: any[]; textures: any[]; center: number[]; extents: number[] };
+  bindings(): { cascades: any[]; textures: any[]; directionalCascades: any[][]; directionalTextures: any[]; center: number[]; extents: number[] };
   report(): any;
   dispose(): this;
 }
@@ -731,6 +760,7 @@ export class GPUAnimationPipeline {
   setMesh(attributes: { positions: ArrayLike<number>; position?: ArrayLike<number>; normals?: ArrayLike<number>; normal?: ArrayLike<number>; joints: ArrayLike<number>; weights: ArrayLike<number>; morph?: ArrayLike<number>; morphPositions?: ArrayLike<number> }): this;
   setPalettes(palettes: Array<ArrayLike<number> | { matrices: ArrayLike<number> }>): this;
   addInstance(values?: { paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }): number;
+  addInstances(values: number | Array<{ paletteA?: number; paletteB?: number; blend?: number; morphWeight?: number; previousPaletteA?: number; previousPaletteB?: number; previousBlend?: number; previousMorphWeight?: number }>): { first: number; count: number };
   updateInstance(id: number, values?: any): this;
   encode(encoder: any): this;
   execute(): this;
@@ -1021,7 +1051,7 @@ export const gpuDirectionalRadiancePropagationWGSL: string;
 export const glossyRadianceEvaluationWGSL: string;
 export class GlossyDirectionalRadianceCache {
   readonly resolution: number; readonly cascadeCount: number; readonly lobeCount: number; readonly cascades: any[];
-  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
+  constructor(options?: { resolution?: number; cascadeCount?: number; baseExtent?: number; extentScale?: number; lobeCount?: number; baseSharpness?: number; temporalBlend?: number; maxRadiance?: number; device?: any; renderer?: any; uploadProvider?: (payload: any[], cache: GlossyDirectionalRadianceCache) => any; rayGenerator?: GlossyProbeRayGenerator });
   configure(center: any): GlossyDirectionalRadianceCache;
   position(cascade: number, x: number, y: number, z: number): number[];
   inject(sample: { position: any; direction: any; radiance?: any; color?: any; cascade?: number; weight?: number; sharpness?: number; distance?: number; mergeThreshold?: number }): boolean;
@@ -1029,6 +1059,7 @@ export class GlossyDirectionalRadianceCache {
   updateFromRays(provider: any, options?: any): Promise<any[]>;
   invalidate(bounds: { min: any; max: any }): number;
   upload(): any;
+  bindings(): { parameters: { buffer: any }; lobes: { buffer: any }; cascadeBytes: number; cascadeCount: number; lobeCount: number } | null;
   snapshot(): any;
   restore(state: any): GlossyDirectionalRadianceCache;
   report(): any;
@@ -1455,6 +1486,10 @@ export * from "./LargeWorldOrigin.js";
 export * from "./LODRegionGraph.js";
 export * from "./WebGPUCompilationManager.js";
 export * from "./ResourceLedger.js";
+export * from "./SafeGPUResourceRegistry.js";
+export * from "./DirtyFrameScheduler.js";
+export * from "./AdaptiveRendererRuntime.js";
+export * from "./PerceptualAccessibilityFilter.js";
 export * from "./PhysicalLightingModel.js";
 export * from "./RendererDiagnostics.js";
 export * from "./GaussianSplatRenderer.js";
@@ -1494,13 +1529,17 @@ export * from "./PersistentSimulationRegions.js";
 export * from "./CausalTimeTravel.js";
 export * from "./NeuralAudioPropagation.js";
 export * from "./ProceduralCivilizationGenerator.js";
+export * from "./DeterministicStateSynchronizer.js";
 export * from "./LiveSceneCollaboration.js";
+export * from "./CollaborationTransport.js";
 export * from "./RuntimeContentFabricator.js";
 export * from "./AdaptiveNPCMind.js";
 export * from "./AutomaticCinematicSystem.js";
 export * from "./AutonomousEngineCertificationSuite.js";
 export * from "./GPUDrivenEverythingPipeline.js";
 export * from "./WorldExecutionPlan.js";
+export * from "./WorldSubmissionExecutor.js";
+export * from "./StaticMegaBuffer.js";
 export * from "./ConservativeVisibilitySystem.js";
 export * from "./ParallelWorkerTaskGraph.js";
 export * from "./ExactAdaptiveSimulationScheduler.js";
@@ -1514,3 +1553,4 @@ export * from "./RegionSynchronizationSession.js";
 export * from "./IncrementalRollbackStore.js";
 export * from "./ExecutionOptimizationCertification.js";
 export * from "./ProductionWorkerPool.js";
+export * from "./ParallelRadixSorter.js";

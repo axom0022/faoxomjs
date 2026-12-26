@@ -1,5 +1,36 @@
 # Changelog
 
+## v12.0.0
+
+FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, diagnostics, and React integration release centered on deterministic compiled execution and complete WebGL2, WebGPU, and CPU fallback paths.
+
+### Execution and certification
+
+- Added typed compiled-world storage, conservative visibility, deterministic submission, frame arenas, reusable subsystem scratch, static geometry mega-buffers, and execution-cost orchestration.
+- Accelerated initial world compilation by 5.04x, incremental compilation by 5.74x, conservative visibility by 1.86x, small-scene execution by 1.36x, and 1,000-instance animation setup by 123.47x versus V11 in seven alternating same-host median rounds.
+- Added a canonical 65,536-object reference-scene profile with 16 submission batches and 128 MiB of explicitly accounted resources.
+- Added permanent certification for steady-state structural reuse, fallback equivalence, camera-cut visibility, LOD continuity, cached preparation, draw-call budgets, and runtime shader-compilation counts.
+- Added a strict completeness audit that distinguishes engine-owned implementation from physical-platform and application-policy boundaries.
+
+### Rendering and worlds
+
+- Added GPU-driven visibility and indirect submission, virtualized geometry, radiance cascades, glossy radiance residency, sparse voxel reflections, temporal cloud weather, spectral transport, layered materials, translucent virtual shadows, and persistent streamed world clipmaps.
+- Added native WebGPU BC7, ASTC, and ETC2 KTX2 retention with WebGL compressed-format selection.
+- Added persistent procedural terrain edits, sparse tile streaming, generated patch topology and reusable clipmap uploads.
+
+### Simulation, audio, and delivery
+
+- Added exact linked-grid SPH, adjacency-accelerated XPBD, deterministic rollback and synchronization, threaded WASM physics, and rotational CCD certification.
+- Added frequency-dependent diffraction, acoustic phase, dynamic acoustic geometry, RT60 analysis, and binaural impulse responses.
+- Added the `faoxomjs/react-fiber` package subpath and permanent concurrent reconciliation, Suspense, event, portal, and identity validation.
+- Retained the startup browser artifact within the 800,000-byte raw and 225,000-byte gzip release budgets.
+
+### Release status
+
+- Repository-owned implementation and local certification gates are complete.
+- Physical low-, mid-, and high-device FPS, native GPU memory, load-time, draw-call, and XR measurements remain deferred release blockers.
+- Version 12.0.0 is prepared locally but is not tagged, pushed, published, or publicly released.
+
 ## v11.0.0
 
 FaoxomJS v11 is a coordinated engine and renderer release focused on compiled world execution, conservative visibility, exact adaptive simulation, deterministic parallel physics, lower frame latency, and a much smaller browser startup artifact.

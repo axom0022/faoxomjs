@@ -12,6 +12,7 @@ class NeuralRadianceLightBaker {
         this.volume = null;
         this.network = null;
         this.bounds = null;
+        this._featureScratch = new Float32Array(6); this._hiddenScratch = new Float32Array(this.hiddenSize); this._outputScratch = new Float32Array(3); this._outputGradient = new Float32Array(3); this._hiddenGradient = new Float32Array(this.hiddenSize); this._forwardResult = { output: this._outputScratch, hidden: this._hiddenScratch };
         this.stats = { bakes: 0, tracedRays: 0, trainingSamples: 0, trainingLoss: 0, lightmapTexels: 0 };
     }
     random() { this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0; return this.seed / 4294967296; }
@@ -22,18 +23,18 @@ class NeuralRadianceLightBaker {
         this.network = { inputWeights: inputWeights, inputBias: inputBias, outputWeights: outputWeights, outputBias: outputBias };
         return this.network;
     }
-    features(position, normal) {
-        var bounds = this.bounds || { minimum: [ 0, 0, 0 ], maximum: [ 1, 1, 1 ] }, values = new Float32Array(6);
+    features(position, normal, target) {
+        var bounds = this.bounds || { minimum: [ 0, 0, 0 ], maximum: [ 1, 1, 1 ] }, values = target || new Float32Array(6);
         for (var axis = 0; axis < 3; axis++) values[axis] = ((position[axis] - bounds.minimum[axis]) / Math.max(1e-6, bounds.maximum[axis] - bounds.minimum[axis])) * 2 - 1;
         values[3] = normal[0]; values[4] = normal[1]; values[5] = normal[2];
         return values;
     }
-    forward(features, target) {
+    forward(features, target, hiddenTarget, resultTarget) {
         if (!this.network) this.initializeNetwork();
-        var hidden = new Float32Array(this.hiddenSize), output = target || new Float32Array(3), network = this.network;
+        var hidden = hiddenTarget || new Float32Array(this.hiddenSize), output = target || new Float32Array(3), network = this.network;
         for (var unit = 0; unit < this.hiddenSize; unit++) { var value = network.inputBias[unit]; for (var input = 0; input < 6; input++) value += network.inputWeights[unit * 6 + input] * features[input]; hidden[unit] = Math.tanh(value); }
         for (var channel = 0; channel < 3; channel++) { var radiance = network.outputBias[channel]; for (var hiddenIndex = 0; hiddenIndex < this.hiddenSize; hiddenIndex++) radiance += network.outputWeights[channel * this.hiddenSize + hiddenIndex] * hidden[hiddenIndex]; output[channel] = Math.max(0, radiance); }
-        return { output: output, hidden: hidden };
+        if (resultTarget) { resultTarget.output = output; resultTarget.hidden = hidden; return resultTarget; } return { output: output, hidden: hidden };
     }
     train(samples, options) {
         options = options || {};
@@ -42,7 +43,7 @@ class NeuralRadianceLightBaker {
         for (var epoch = 0; epoch < epochs; epoch++) {
             loss = 0;
             for (var sampleIndex = 0; sampleIndex < samples.length; sampleIndex++) {
-                var sample = samples[sampleIndex], features = this.features(sample.position, sample.normal), result = this.forward(features), output = result.output, hidden = result.hidden, outputGradient = new Float32Array(3), hiddenGradient = new Float32Array(this.hiddenSize);
+                var sample = samples[sampleIndex], features = this.features(sample.position, sample.normal, this._featureScratch), result = this.forward(features, this._outputScratch, this._hiddenScratch, this._forwardResult), output = result.output, hidden = result.hidden, outputGradient = this._outputGradient, hiddenGradient = this._hiddenGradient; outputGradient.fill(0); hiddenGradient.fill(0);
                 for (var channel = 0; channel < 3; channel++) { var error = output[channel] - sample.radiance[channel]; loss += error * error; outputGradient[channel] = output[channel] > 0 ? error * 2 / 3 : 0; }
                 for (var unit = 0; unit < this.hiddenSize; unit++) { var gradient = 0; for (var outputChannel = 0; outputChannel < 3; outputChannel++) gradient += outputGradient[outputChannel] * network.outputWeights[outputChannel * this.hiddenSize + unit]; hiddenGradient[unit] = gradient * (1 - hidden[unit] * hidden[unit]); }
                 for (var outputChannelIndex = 0; outputChannelIndex < 3; outputChannelIndex++) { for (var outputUnit = 0; outputUnit < this.hiddenSize; outputUnit++) network.outputWeights[outputChannelIndex * this.hiddenSize + outputUnit] -= rate * outputGradient[outputChannelIndex] * hidden[outputUnit]; network.outputBias[outputChannelIndex] -= rate * outputGradient[outputChannelIndex]; }
@@ -73,9 +74,9 @@ class NeuralRadianceLightBaker {
         return { format: "faoxom-neural-radiance-bake-1", volume: volume, network: this.network, training: training, stats: Object.assign({}, this.stats) };
     }
     predict(position, normal, target) { return this.forward(this.features(position, normal), target || new Float32Array(3)).output; }
-    bakeLightmap(surfels, options) { options = options || {}; var data = new Float32Array(surfels.length * 4), neuralWeight = Math.max(0, Math.min(1, Number(options.neuralWeight === undefined ? 1 : options.neuralWeight))); for (var index = 0; index < surfels.length; index++) { var surfel = surfels[index], predicted = this.predict(surfel.position, surfel.normal), sampled = this.volume ? this.volume.sample(surfel.position, surfel.normal, [ 0, 0, 0 ]) : predicted; for (var channel = 0; channel < 3; channel++) data[index * 4 + channel] = sampled[channel] * (1 - neuralWeight) + predicted[channel] * neuralWeight; data[index * 4 + 3] = surfel.coverage === undefined ? 1 : surfel.coverage; } this.stats.lightmapTexels += surfels.length; return { data: data, width: options.width || surfels.length, height: options.height || 1, channels: 4 }; }
+    bakeLightmap(surfels, options) { options = options || {}; var data = new Float32Array(surfels.length * 4), neuralWeight = Math.max(0, Math.min(1, Number(options.neuralWeight === undefined ? 1 : options.neuralWeight))); for (var index = 0; index < surfels.length; index++) { var surfel = surfels[index], predicted = this.forward(this.features(surfel.position, surfel.normal, this._featureScratch), this._outputScratch, this._hiddenScratch, this._forwardResult).output, sampled = this.volume ? this.volume.sample(surfel.position, surfel.normal, [ 0, 0, 0 ]) : predicted; for (var channel = 0; channel < 3; channel++) data[index * 4 + channel] = sampled[channel] * (1 - neuralWeight) + predicted[channel] * neuralWeight; data[index * 4 + 3] = surfel.coverage === undefined ? 1 : surfel.coverage; } this.stats.lightmapTexels += surfels.length; return { data: data, width: options.width || surfels.length, height: options.height || 1, channels: 4 }; }
     serialize() { if (!this.volume || !this.network) throw new Error("Bake radiance before serialization"); return { format: "faoxom-neural-radiance-bake-1", bounds: this.bounds, volume: this.volume.serialize(), network: { hiddenSize: this.hiddenSize, inputWeights: Array.from(this.network.inputWeights), inputBias: Array.from(this.network.inputBias), outputWeights: Array.from(this.network.outputWeights), outputBias: Array.from(this.network.outputBias) }, stats: Object.assign({}, this.stats) }; }
-    restore(asset) { if (!asset || asset.format !== "faoxom-neural-radiance-bake-1") throw new Error("Unsupported neural radiance bake asset"); this.bounds = asset.bounds; this.volume = ProbeVolume.fromJSON(asset.volume); this.hiddenSize = asset.network.hiddenSize; this.network = { inputWeights: Float32Array.from(asset.network.inputWeights), inputBias: Float32Array.from(asset.network.inputBias), outputWeights: Float32Array.from(asset.network.outputWeights), outputBias: Float32Array.from(asset.network.outputBias) }; this.stats = Object.assign(this.stats, asset.stats); return this; }
+    restore(asset) { if (!asset || asset.format !== "faoxom-neural-radiance-bake-1") throw new Error("Unsupported neural radiance bake asset"); this.bounds = asset.bounds; this.volume = ProbeVolume.fromJSON(asset.volume); this.hiddenSize = asset.network.hiddenSize; this._hiddenScratch = new Float32Array(this.hiddenSize); this._hiddenGradient = new Float32Array(this.hiddenSize); this._forwardResult.hidden = this._hiddenScratch; this.network = { inputWeights: Float32Array.from(asset.network.inputWeights), inputBias: Float32Array.from(asset.network.inputBias), outputWeights: Float32Array.from(asset.network.outputWeights), outputBias: Float32Array.from(asset.network.outputBias) }; this.stats = Object.assign(this.stats, asset.stats); return this; }
 }
 
 export { NeuralRadianceLightBaker };

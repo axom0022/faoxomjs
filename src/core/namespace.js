@@ -12,7 +12,7 @@ import { AntiTamper, AtmosphericSky, BVHNode, BallAndSocketJoint, BlindedInt32, 
 
 import { AnimationAction, AnimationClip, AnimationCompressor, AnimationController, AnimationGraph, AnimationManager, AnimationMixer, AnimationRetargeter, AnimationStateMachine, AnimationTrack, BlendTree, FacialAnimation, MotionMatcher, NeuralMotionModel, NeuralMotionController, RigDefinition, PoseRetargeter, HUMANOID_BONE_ALIASES, RootMotionExtractor, SkeletonRetargeter, TwoBoneIKSolver } from "../animation/index.js";
 
-import { AssetLoader, AssetStreamManager, BlenderFidelityProfile, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
+import { AssetLoader, AssetStreamManager, BlenderFidelityProfile, BlueprintExporter, DDSLoader, DRACOLoader, EXRLoader, FBXLoader, FileLoader, Font, FontLoader, GCodeLoader, GLTFExporter, GLTFLoader, HDRCubeTextureLoader, KTX2Loader, OfflineArchiveExporter, LoadingManager, MD2Loader, MDDLoader, MSDFText, ModelBuilder, OBJExporter, PCDLoader, PLYExporter, PLYLoader, PrintMeshExporter, RGBELoader, STLExporter, STLLoader, SVGLoader, SceneExporter, TGALoader, TextureLoader, VTKLoader, SplatPLYLoader, SPZLoader, SOGLoader } from "../loaders/index.js";
 
 import { ArcballControls, Camera, FirstPersonControls, InputManager, MapControls, MultiScreenFrustum, OrbitControls, OrthographicCamera, PerspectiveCamera, PointerLockControls, TransformControls } from "../camera/index.js";
 
@@ -1019,6 +1019,9 @@ FaoxomJs.HDRCubeTextureLoader = HDRCubeTextureLoader;
 FaoxomJs.OBJExporter = OBJExporter;
 
 FaoxomJs.STLExporter = STLExporter;
+FaoxomJs.PrintMeshExporter = PrintMeshExporter;
+FaoxomJs.BlueprintExporter = BlueprintExporter;
+FaoxomJs.OfflineArchiveExporter = OfflineArchiveExporter;
 
 FaoxomJs.PLYExporter = PLYExporter;
 

@@ -23,7 +23,6 @@ import { FrameUpdateController } from "./FrameUpdateController.js";
 import { CompiledWorldRuntime } from "./CompiledWorldRuntime.js";
 import { WebGPUHiZEvidenceProvider } from "./VisibilityEvidenceProviders.js";
 
-function splitWorldValue(value) { var high = Math.fround(Number(value) || 0); return [ high, Number(value) - high ]; }
 
 class WebGPURenderer {
     constructor(zauma) {
@@ -77,6 +76,26 @@ class WebGPURenderer {
         this._morphZeroWrappers = {};
         this._instanceData = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this._identityInstanceBuffer = null;
+        this._drawrecords = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this._drawmodel = new Matrix4;
+        this._drawnormal = new Matrix4;
+        this._drawupload = new Float32Array(80);
+        this._drawopaque = [];
+        this._drawtransparent = [];
+        this._defaultwhite = new Color(16777215);
+        this._defaultblack = new Color(0);
+        this._defaultground = new Color(4473924);
+        this._visiblelights = [];
+        this._lightposition = new Vector3;
+        this._lightdirection = new Vector3;
+        this._cameraupload = new Float32Array(52);
+        this._probearraybuffer = new ArrayBuffer(48);
+        this._probefloats = new Float32Array(this._probearraybuffer);
+        this._probeuints = new Uint32Array(this._probearraybuffer);
+        this._cameratranslation = new Matrix4;
+        this._cameraview = new Matrix4;
+        this._cameraviewprojection = new Matrix4;
+        this._originShiftScratch = { x: 0, y: 0, z: 0 };
         this.info = {
             render: {
                 calls: 0,
@@ -570,11 +589,11 @@ class WebGPURenderer {
         var zaumc = Math.max(128, zaumb.data.byteLength), zaumd = this._probeResources;
         if (!zaumd || zaumd.size < zaumc) { if (zaumd && zaumd.data && zaumd.data.destroy) zaumd.data.destroy(); zaumd = { data: this.device.createBuffer({ size: zaumc + 3 & ~3, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }), params: zaumd ? zaumd.params : this.device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }), size: zaumc, version: -1 }; this._probeResources = zaumd; }
         if (zaumd.version !== zaumb.version || zaumd.source !== zauma) { this.device.queue.writeBuffer(zaumd.data, 0, zaumb.data); zaumd.version = zaumb.version; zaumd.source = zauma; }
-        var zaume = new ArrayBuffer(48), zaumf = new Float32Array(zaume), zaumg = new Uint32Array(zaume), zaumh = this._originShift;
+        var zaumf = this._probefloats, zaumg = this._probeuints, zaumh = this._originShift; zaumf.fill(0);
         zaumf[0] = zaumb.origin[0] - (zaumh ? zaumh.x : 0); zaumf[1] = zaumb.origin[1] - (zaumh ? zaumh.y : 0); zaumf[2] = zaumb.origin[2] - (zaumh ? zaumh.z : 0);
         zaumf[4] = zaumb.spacing[0]; zaumf[5] = zaumb.spacing[1]; zaumf[6] = zaumb.spacing[2];
         zaumg[8] = zaumb.dimensions[0]; zaumg[9] = zaumb.dimensions[1]; zaumg[10] = zaumb.dimensions[2];
-        this.device.queue.writeBuffer(zaumd.params, 0, zaume); return zaumd;
+        this.device.queue.writeBuffer(zaumd.params, 0, this._probearraybuffer); return zaumd;
     }
     modelBufferFor(zauma) {
         var zaumb = this._modelBuffers && this._modelBuffers.get(zauma);
@@ -582,6 +601,15 @@ class WebGPURenderer {
         zaumb = this.resourceManager.uniform(320);
         if (this._modelBuffers) this._modelBuffers.set(zauma, zaumb);
         return zaumb;
+    }
+    drawBindGroups(zauma, zaumb, zaumc, zaumd, zaume, zaumf, zaumg, zaumh, zaumi, zaumj, zaumk, zauml, zaumm) {
+        var zaumo = this._drawrecords && this._drawrecords.get(zauma), zaump = !zaumo || zaumo.pipeline !== zaumb || zaumo.model !== zaumc || zaumo.diffuseView !== zaumd.view || zaumo.diffuseSampler !== zaumd.sampler || zaumo.normalView !== zaume.view || zaumo.normalSampler !== zaume.sampler || zaumo.roughnessView !== zaumf.view || zaumo.roughnessSampler !== zaumf.sampler || zaumo.metalnessView !== zaumg.view || zaumo.metalnessSampler !== zaumg.sampler || zaumo.aoView !== zaumh.view || zaumo.aoSampler !== zaumh.sampler || zaumo.emissiveView !== zaumi.view || zaumo.emissiveSampler !== zaumi.sampler || zaumo.environmentView !== zaumj.view || zaumo.environmentSampler !== zaumj.sampler || zaumo.probedata !== zaumk.data || zaumo.probeparams !== zaumk.params || zaumo.parallaxView !== (zauml && zauml.view) || zaumo.parallaxSampler !== (zauml && zauml.sampler) || zaumo.bone !== zaumm.buffer;
+        if (!zaump) return zaumo;
+        var zaumq = [ { binding: 0, resource: { buffer: zaumc } }, { binding: 1, resource: zaumd.view }, { binding: 2, resource: zaumd.sampler }, { binding: 3, resource: zaume.view }, { binding: 4, resource: zaume.sampler }, { binding: 5, resource: zaumf.view }, { binding: 6, resource: zaumf.sampler }, { binding: 7, resource: zaumg.view }, { binding: 8, resource: zaumg.sampler }, { binding: 9, resource: zaumh.view }, { binding: 10, resource: zaumh.sampler }, { binding: 11, resource: zaumi.view }, { binding: 12, resource: zaumi.sampler }, { binding: 13, resource: zaumj.view }, { binding: 14, resource: zaumj.sampler }, { binding: 17, resource: { buffer: zaumk.data } }, { binding: 18, resource: { buffer: zaumk.params } } ];
+        if (zauml) zaumq.push({ binding: 15, resource: zauml.view }, { binding: 16, resource: zauml.sampler });
+        zaumo = { pipeline: zaumb, model: zaumc, diffuseView: zaumd.view, diffuseSampler: zaumd.sampler, normalView: zaume.view, normalSampler: zaume.sampler, roughnessView: zaumf.view, roughnessSampler: zaumf.sampler, metalnessView: zaumg.view, metalnessSampler: zaumg.sampler, aoView: zaumh.view, aoSampler: zaumh.sampler, emissiveView: zaumi.view, emissiveSampler: zaumi.sampler, environmentView: zaumj.view, environmentSampler: zaumj.sampler, probedata: zaumk.data, probeparams: zaumk.params, parallaxView: zauml && zauml.view, parallaxSampler: zauml && zauml.sampler, bone: zaumm.buffer, material: this.device.createBindGroup({ layout: zaumb.getBindGroupLayout(1), entries: zaumq }), skeleton: this.device.createBindGroup({ layout: zaumb.getBindGroupLayout(2), entries: [ { binding: 0, resource: { buffer: zaumm.buffer } } ] }) };
+        if (this._drawrecords) this._drawrecords.set(zauma, zaumo);
+        return zaumo;
     }
     identityInstanceBuffer() {
         if (this._identityInstanceBuffer) return this._identityInstanceBuffer;
@@ -595,16 +623,16 @@ class WebGPURenderer {
         return this._identityInstanceBuffer;
     }
     instanceResource(zauma, zaumb, zaumc) {
-        var zaumd = this._instanceData && this._instanceData.get(zauma), zaume = zauma instanceof InstancedMesh ? Math.max(1, zauma.count | 0) : 1, zaumf = zauma.instanceMatrix64 || zauma.instanceMatrices || zauma.instanceMatrix && zauma.instanceMatrix.array, zaumg = this.highPrecisionWorld && zaumb && zaumc, zaumh = zaumd && zaumd.count >= zaume ? zaumd.array : new Float32Array(zaume * 16), zaumi = new Matrix4, zaumj = new Matrix4;
+        var zaumd = this._instanceData && this._instanceData.get(zauma), zaume = zauma instanceof InstancedMesh ? Math.max(1, zauma.count | 0) : 1, zaumf = zauma.instanceMatrix64 || zauma.instanceMatrices || zauma.instanceMatrix && zauma.instanceMatrix.array, zaumg = this.highPrecisionWorld && zaumb && zaumc, zaumh = zaumd && zaumd.capacity >= zaume ? zaumd.array : new Float32Array(zaume * 16), zaumi = zaumd ? zaumd.matrix : new Matrix4, zaumj = zaumd ? zaumd.worldMatrix : new Matrix4;
         for (var zaumk = 0; zaumk < zaume; zaumk++) {
             if (zaumf && zaumf.length >= (zaumk + 1) * 16) zaumi.fromArray(zaumf, zaumk * 16); else zauma.getMatrixAt(zaumk, zaumi);
             if (zaumg) { zaumj.multiplyMatrices(zauma.matrixWorld, zaumi); zaumj.elements[12] -= zaumc.x; zaumj.elements[13] -= zaumc.y; zaumj.elements[14] -= zaumc.z; zaumh.set(zaumj.elements, zaumk * 16); } else zaumh.set(zaumi.elements, zaumk * 16);
         }
-        if (zaumd && zaumd.count >= zaume) { this.device.queue.writeBuffer(zaumd.buffer, 0, zaumh, 0, zaume * 16); return { buffer: zaumd.buffer, count: zaume, cameraRelative: !!zaumg }; }
-        var zauml = this.device.createBuffer({ size: zaume * 64 + 3 & ~3, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST, mappedAtCreation: true }); new Float32Array(zauml.getMappedRange()).set(zaumh); zauml.unmap(); zaumd = { buffer: zauml, array: zaumh, matrix: zaumi, count: zaume }; if (this._instanceData) this._instanceData.set(zauma, zaumd); return { buffer: zauml, count: zaume, cameraRelative: !!zaumg };
+        if (zaumd && zaumd.capacity >= zaume) { this.device.queue.writeBuffer(zaumd.buffer, 0, zaumh, 0, zaume * 16); zaumd.count = zaume; zaumd.cameraRelative = !!zaumg; return zaumd; }
+        var zauml = this.device.createBuffer({ size: zaume * 64 + 3 & ~3, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST, mappedAtCreation: true }); new Float32Array(zauml.getMappedRange()).set(zaumh); zauml.unmap(); zaumd = { buffer: zauml, array: zaumh, matrix: zaumi, worldMatrix: zaumj, capacity: zaume, count: zaume, cameraRelative: !!zaumg }; if (this._instanceData) this._instanceData.set(zauma, zaumd); return zaumd;
     }
     collectLights(zauma) {
-        var zaumb = [];
+        var zaumb = this._visiblelights; zaumb.length = 0;
         zauma.traverseVisible(function(zauma) {
             if (zauma instanceof Light && zaumb.length < 8) zaumb.push(zauma);
         });
@@ -617,8 +645,9 @@ class WebGPURenderer {
             var zaumd = 4 + zaumc * 20;
             if (zaumc < zauma.length) {
                 var zaume = zauma[zaumc];
-                var zaumf = (new Vector3).setFromMatrixPosition(zaume.matrixWorld);
-                var zaumg = zaume.target ? (new Vector3).setFromMatrixPosition(zaume.target.matrixWorld).sub(zaumf).normalize() : new Vector3(0, -1, 0);
+                var zaumf = this._lightposition.setFromMatrixPosition(zaume.matrixWorld);
+                var zaumg = this._lightdirection;
+                if (zaume.target) zaumg.setFromMatrixPosition(zaume.target.matrixWorld).sub(zaumf).normalize(); else zaumg.set(0, -1, 0);
                 var zaumh = zaume.type === "AmbientLight" ? 0 : zaume.type === "DirectionalLight" ? 1 : zaume.type === "SpotLight" ? 3 : zaume.type === "HemisphereLight" ? 4 : 2;
                 var zaumi = this._originShift;
                 zaumb[zaumd] = zaumf.x - (zaumi ? zaumi.x : 0);
@@ -638,7 +667,7 @@ class WebGPURenderer {
                 zaumb[zaumd + 14] = zaume.angle ? Math.cos(zaume.angle) : -1;
                 zaumb[zaumd + 15] = zaume.penumbra || 0;
                 zaumb[zaumd + 16] = zaumh;
-                var zaumGround = zaume.groundColor || new Color(4473924);
+                var zaumGround = zaume.groundColor || this._defaultground;
                 zaumb[zaumd + 17] = zaumGround.r;
                 zaumb[zaumd + 18] = zaumGround.g;
                 zaumb[zaumd + 19] = zaumGround.b;
@@ -661,25 +690,21 @@ class WebGPURenderer {
         var zaumc = null;
         if (this.cameraRelative || this.highPrecisionWorld) {
             var zaumd = zaumb.matrixWorld.elements;
-            zaumc = {
-                x: zaumd[12],
-                y: zaumd[13],
-                z: zaumd[14]
-            };
+            zaumc = this._originShiftScratch; zaumc.x = zaumd[12]; zaumc.y = zaumd[13]; zaumc.z = zaumd[14];
         }
         this._originShift = zaumc;
-        var zaume;
+        var zaume = this._cameraviewprojection;
         if (zaumc) {
-            var zaumf = (new Matrix4).makeTranslation(zaumc.x, zaumc.y, zaumc.z);
-            var zaumg = (new Matrix4).multiplyMatrices(zaumb.matrixWorldInverse, zaumf);
-            zaume = (new Matrix4).multiplyMatrices(zaumb.projectionMatrix, zaumg);
-        } else zaume = (new Matrix4).multiplyMatrices(zaumb.projectionMatrix, zaumb.matrixWorldInverse);
+            this._cameratranslation.makeTranslation(zaumc.x, zaumc.y, zaumc.z);
+            this._cameraview.multiplyMatrices(zaumb.matrixWorldInverse, this._cameratranslation);
+            zaume.multiplyMatrices(zaumb.projectionMatrix, this._cameraview);
+        } else zaume.multiplyMatrices(zaumb.projectionMatrix, zaumb.matrixWorldInverse);
         var zaumh = null;
         zauma.traverseVisible(function(zauma) {
             if (!zaumh && zauma instanceof DirectionalLight && (zauma.castShadow || zauma.shadow && zauma.shadow.enabled)) zaumh = zauma;
         });
         if (zaumh) this.renderShadowMap(zauma, zaumh); else this.ensureShadowResources();
-        var zaumi = new Float32Array(52);
+        var zaumi = this._cameraupload; zaumi.fill(0);
         zaumi.set(zaume.elements, 0);
         zaumi[16] = zaumc ? 0 : zaumb.position.x;
         zaumi[17] = zaumc ? 0 : zaumb.position.y;
@@ -691,9 +716,9 @@ class WebGPURenderer {
         zaumi.set(this.shadowMatrix.elements, 24);
         zaumi[40] = this.shadowReady ? 1 : 0;
         zaumi[41] = zaumh && zaumh.shadow ? zaumh.shadow.bias || 5e-4 : 5e-4;
-        var originX = splitWorldValue(zaumc ? zaumc.x : 0), originY = splitWorldValue(zaumc ? zaumc.y : 0), originZ = splitWorldValue(zaumc ? zaumc.z : 0);
-        zaumi[44] = originX[0]; zaumi[45] = originY[0]; zaumi[46] = originZ[0];
-        zaumi[48] = originX[1]; zaumi[49] = originY[1]; zaumi[50] = originZ[1];
+        var originValueX = zaumc ? Number(zaumc.x) || 0 : 0, originValueY = zaumc ? Number(zaumc.y) || 0 : 0, originValueZ = zaumc ? Number(zaumc.z) || 0 : 0, originHighX = Math.fround(originValueX), originHighY = Math.fround(originValueY), originHighZ = Math.fround(originValueZ);
+        zaumi[44] = originHighX; zaumi[45] = originHighY; zaumi[46] = originHighZ;
+        zaumi[48] = originValueX - originHighX; zaumi[49] = originValueY - originHighY; zaumi[50] = originValueZ - originHighZ;
         this.device.queue.writeBuffer(this.cameraBuffer, 0, zaumi);
         this.uploadLights(this.collectLights(zauma));
         var probeResources = this.probeVolumeResources();
@@ -725,7 +750,7 @@ class WebGPURenderer {
         var zaumo = this;
         this.info.render.calls = 0;
         this.info.render.triangles = 0;
-        var zaump = [], zaumq = [];
+        var zaump = this._drawopaque, zaumq = this._drawtransparent; zaump.length = 0; zaumq.length = 0;
         zauma.traverseVisible(function(zauma) {
             if (!(zauma instanceof Mesh) || !zauma.geometry || !zauma.geometry.attributes || !zauma.geometry.attributes.position) return;
             if (zauma.material && zauma.material.transparent) zaumq.push(zauma); else zaump.push(zauma);
@@ -753,17 +778,17 @@ class WebGPURenderer {
             var zaumx = zaumv ? zaumw.buffer : zaumo.identityInstanceBuffer();
             var zaumy = zaumv ? zaumw.count : 1;
             var preciseInstances = zaumv && zaumw.cameraRelative, worldX = preciseInstances ? zaumc.x : zaumb.matrixWorld.elements[12], worldY = preciseInstances ? zaumc.y : zaumb.matrixWorld.elements[13], worldZ = preciseInstances ? zaumc.z : zaumb.matrixWorld.elements[14];
-            var zaumz = preciseInstances ? new Matrix4 : zaumo._originShift ? zaumb.matrixWorld.clone() : zaumb.matrixWorld;
-            if (zaumo.highPrecisionWorld) { if (zaumz === zaumb.matrixWorld) zaumz = zaumb.matrixWorld.clone(); zaumz.elements[12] = 0; zaumz.elements[13] = 0; zaumz.elements[14] = 0; } else if (zaumo._originShift) {
+            var zaumz = zaumo._drawmodel; if (preciseInstances) zaumz.identity(); else zaumz.copy(zaumb.matrixWorld);
+            if (zaumo.highPrecisionWorld) { zaumz.elements[12] = 0; zaumz.elements[13] = 0; zaumz.elements[14] = 0; } else if (zaumo._originShift) {
                 zaumz.elements[12] -= zaumo._originShift.x;
                 zaumz.elements[13] -= zaumo._originShift.y;
                 zaumz.elements[14] -= zaumo._originShift.z;
             }
-            var zaumaa = zaumz.clone().invert().transpose();
-            var zaumab = new Float32Array(80);
+            var zaumaa = zaumo._drawnormal.copy(zaumz).invert().transpose();
+            var zaumab = zaumo._drawupload;
             zaumab.set(zaumz.elements, 0);
             zaumab.set(zaumaa.elements, 16);
-            var zaumac = zaumb.material && zaumb.material.color ? zaumb.material.color : new Color(16777215);
+            var zaumac = zaumb.material && zaumb.material.color ? zaumb.material.color : zaumo._defaultwhite;
             zaumab[32] = zaumac.r;
             zaumab[33] = zaumac.g;
             zaumab[34] = zaumac.b;
@@ -772,7 +797,7 @@ class WebGPURenderer {
             zaumab[37] = zaumb.material && zaumb.material.roughness !== undefined ? zaumb.material.roughness : .5;
             zaumab[38] = zaumb.material && zaumb.material.clearcoat !== undefined ? zaumb.material.clearcoat : 0;
             zaumab[39] = zaumb.material && zaumb.material.transmission !== undefined ? zaumb.material.transmission : 0;
-            var zaumad = zaumb.material && zaumb.material.emissive ? zaumb.material.emissive : new Color(0);
+            var zaumad = zaumb.material && zaumb.material.emissive ? zaumb.material.emissive : zaumo._defaultblack;
             zaumab[40] = zaumad.r;
             zaumab[41] = zaumad.g;
             zaumab[42] = zaumad.b;
@@ -807,13 +832,13 @@ class WebGPURenderer {
             zaumab[66] = zaumapomenabled ? zaumb.material.parallaxScale : 0;
             zaumab[67] = zaumapomenabled ? zaumb.material.parallaxMaxLayers : 0;
             zaumab[68] = zaumb.material && zaumb.material.diffuseTransmission !== undefined ? zaumb.material.diffuseTransmission : 0;
-            var zaumdiffusetransmissioncolor = zaumb.material && zaumb.material.diffuseTransmissionColor ? zaumb.material.diffuseTransmissionColor : new Color(16777215);
+            var zaumdiffusetransmissioncolor = zaumb.material && zaumb.material.diffuseTransmissionColor ? zaumb.material.diffuseTransmissionColor : zaumo._defaultwhite;
             zaumab[69] = zaumdiffusetransmissioncolor.r;
             zaumab[70] = zaumdiffusetransmissioncolor.g;
             zaumab[71] = zaumdiffusetransmissioncolor.b;
-            var worldSplitX = zaumo.highPrecisionWorld ? splitWorldValue(worldX) : [ 0, 0 ], worldSplitY = zaumo.highPrecisionWorld ? splitWorldValue(worldY) : [ 0, 0 ], worldSplitZ = zaumo.highPrecisionWorld ? splitWorldValue(worldZ) : [ 0, 0 ];
-            zaumab[72] = worldSplitX[0]; zaumab[73] = worldSplitY[0]; zaumab[74] = worldSplitZ[0]; zaumab[75] = Math.max(0, Math.min(1, zaumb.material && zaumb.material.lodTransition !== undefined ? zaumb.material.lodTransition : 1));
-            zaumab[76] = worldSplitX[1]; zaumab[77] = worldSplitY[1]; zaumab[78] = worldSplitZ[1]; zaumab[79] = zaumb.material && zaumb.material.lodTransitionDirection !== undefined ? zaumb.material.lodTransitionDirection : 1;
+            var worldHighX = zaumo.highPrecisionWorld ? Math.fround(Number(worldX) || 0) : 0, worldHighY = zaumo.highPrecisionWorld ? Math.fround(Number(worldY) || 0) : 0, worldHighZ = zaumo.highPrecisionWorld ? Math.fround(Number(worldZ) || 0) : 0;
+            zaumab[72] = worldHighX; zaumab[73] = worldHighY; zaumab[74] = worldHighZ; zaumab[75] = Math.max(0, Math.min(1, zaumb.material && zaumb.material.lodTransition !== undefined ? zaumb.material.lodTransition : 1));
+            zaumab[76] = zaumo.highPrecisionWorld ? Number(worldX) - worldHighX : 0; zaumab[77] = zaumo.highPrecisionWorld ? Number(worldY) - worldHighY : 0; zaumab[78] = zaumo.highPrecisionWorld ? Number(worldZ) - worldHighZ : 0; zaumab[79] = zaumb.material && zaumb.material.lodTransitionDirection !== undefined ? zaumb.material.lodTransitionDirection : 1;
             var zaumai = zaumo.modelBufferFor(zaumb);
             zaumo.device.queue.writeBuffer(zaumai, 0, zaumab);
             var zaumaj = zaumb.material && (zaumb.material.diffuseMap || zaumb.material.map);
@@ -829,84 +854,10 @@ class WebGPURenderer {
             var zaumat = zauman ? zaumo.resourceManager.texture(zauman) : zaumo.resourceManager.defaultTextureResource("ao", [ 255, 255, 255, 255 ]);
             var zaumau = zaumao ? zaumo.resourceManager.texture(zaumao) : zaumo.resourceManager.defaultTextureResource("emissive", [ 0, 0, 0, 255 ]);
             var zaumav = zaumae && zaumae.resource ? zaumae.resource : zaumae && zaumae instanceof CubeTexture ? zaumo.resourceManager.cubeTexture(zaumae) : zaumo.resourceManager.defaultCubeResource();
-            var zaumaentries = [ {
-                    binding: 0,
-                    resource: {
-                        buffer: zaumai
-                    }
-                }, {
-                    binding: 1,
-                    resource: zaumap.view
-                }, {
-                    binding: 2,
-                    resource: zaumap.sampler
-                }, {
-                    binding: 3,
-                    resource: zaumaq.view
-                }, {
-                    binding: 4,
-                    resource: zaumaq.sampler
-                }, {
-                    binding: 5,
-                    resource: zaumar.view
-                }, {
-                    binding: 6,
-                    resource: zaumar.sampler
-                }, {
-                    binding: 7,
-                    resource: zaumas.view
-                }, {
-                    binding: 8,
-                    resource: zaumas.sampler
-                }, {
-                    binding: 9,
-                    resource: zaumat.view
-                }, {
-                    binding: 10,
-                    resource: zaumat.sampler
-                }, {
-                    binding: 11,
-                    resource: zaumau.view
-                }, {
-                    binding: 12,
-                    resource: zaumau.sampler
-                }, {
-                    binding: 13,
-                    resource: zaumav.view
-                }, {
-                    binding: 14,
-                    resource: zaumav.sampler
-                }, {
-                    binding: 17,
-                    resource: { buffer: probeResources.data }
-                }, {
-                    binding: 18,
-                    resource: { buffer: probeResources.params }
-                } ];
-            if (zaumapomenabled) {
-                var zaumapor = zaumo.resourceManager.texture(zaumb.material.parallaxMap);
-                zaumaentries.push({
-                    binding: 15,
-                    resource: zaumapor.view
-                }, {
-                    binding: 16,
-                    resource: zaumapor.sampler
-                });
-            }
-            var zaumaw = zaumo.device.createBindGroup({
-                layout: zaume.getBindGroupLayout(1),
-                entries: zaumaentries
-            });
+            var zaumapor = zaumapomenabled ? zaumo.resourceManager.texture(zaumb.material.parallaxMap) : null;
             var zaumax = zaumo.resourceManager.boneResource(zaumb.skeleton);
-            var zaumay = zaumo.device.createBindGroup({
-                layout: zaume.getBindGroupLayout(2),
-                entries: [ {
-                    binding: 0,
-                    resource: {
-                        buffer: zaumax.buffer
-                    }
-                } ]
-            });
+            var zaumbinds = zaumo.drawBindGroups(zaumb, zaume, zaumai, zaumap, zaumaq, zaumar, zaumas, zaumat, zaumau, zaumav, probeResources, zaumapor, zaumax);
+            var zaumaw = zaumbinds.material, zaumay = zaumbinds.skeleton;
             zaumn.setPipeline(zaume);
             zaumn.setBindGroup(0, zaumf);
             zaumn.setBindGroup(1, zaumaw);
@@ -928,9 +879,7 @@ class WebGPURenderer {
             zaumn.setVertexBuffer(6, zaumx);
             if (zaumb.geometry.index) {
                 var zaumbb = zaumb.geometry.index;
-                var zaumbc = zaumo.resourceManager.buffer({
-                    array: zaumbb
-                }, GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST);
+                var zaumbc = zaumo.resourceManager.buffer(zaumbb, GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST);
                 zaumn.setIndexBuffer(zaumbc, zaumbb instanceof Uint32Array ? "uint32" : "uint16");
                 zaumn.drawIndexed(zaumbb.length, zaumy, 0, 0, 0);
                 zaumo.info.render.triangles += Math.floor(zaumbb.length / 3) * zaumy;
@@ -1320,6 +1269,8 @@ class WebGPURenderer {
         this._cameraBindCache = null;
         this._modelBuffers = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this._shadowModelBuffers = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this._drawrecords = typeof WeakMap !== "undefined" ? new WeakMap : null;
+        this._probeResources = null;
         this._syntheticAttributes = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this._skinIndexWrappers = typeof WeakMap !== "undefined" ? new WeakMap : null;
         this._skinWeightWrappers = typeof WeakMap !== "undefined" ? new WeakMap : null;

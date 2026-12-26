@@ -16,6 +16,8 @@ class GaussianSplatRenderer {
         this.stageStaging = null;
         this.sortStageCount = 0;
         this.shDegree = 0;
+        this._cameraUpload = new Float32Array(48);
+        this._sortUpload = new Uint32Array(4);
         this.stats = {
             frames: 0,
             splats: 0,
@@ -351,7 +353,7 @@ class GaussianSplatRenderer {
         return this;
     }
     _cameraUniforms(zatfa, zatfb) {
-        var zatfc = new Float32Array(48);
+        var zatfc = this._cameraUpload;
         for (var zatfd = 0; zatfd < 16; zatfd++) {
             zatfc[zatfd] = Math.fround(zatfa.matrixWorldInverse.elements[zatfd]);
             zatfc[16 + zatfd] = Math.fround(zatfa.projectionMatrix.elements[zatfd]);
@@ -384,7 +386,8 @@ class GaussianSplatRenderer {
         var zatfe = this.device;
         var zatff = this._cameraUniforms(zatfc, zatfd);
         zatfe.queue.writeBuffer(this.cameraBuffer, 0, zatff);
-        zatfe.queue.writeBuffer(this.sortParamsBuffer, 0, new Uint32Array([ this.count, this.padded, 0, 0 ]));
+        this._sortUpload[0] = this.count; this._sortUpload[1] = this.padded; this._sortUpload[2] = 0; this._sortUpload[3] = 0;
+        zatfe.queue.writeBuffer(this.sortParamsBuffer, 0, this._sortUpload);
         var zatfg = zatfe.createBindGroup({
             layout: this.blitPipeline.getBindGroupLayout(0),
             entries: [ {
