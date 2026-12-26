@@ -9,7 +9,7 @@ const curve = new WeightedNURBSCurve([ [0,0,0,1], [1,2,0,.7], [2,-1,1,1.3], [3,0
 assert.deepEqual(curve.getPoint(0), [0,0,0]);
 assert.ok(curve.adaptiveSample({tolerance:1e-3}).length > 16);
 assert.ok(Math.abs(Math.hypot(...curve.tangent(.5)) - 1) < 1e-6);
-const curveBefore=curve.getPoint(.37);curve.insertKnot(.4,2);const curveAfter=curve.getPoint(.37);assert.ok(Math.hypot(...curveBefore.map((value,index)=>value-curveAfter[index]))<1e-9);
+const curveBefore=curve.getPoint(.37);curve.insertKnot(.4,2);const curveAfter=curve.getPoint(.37);assert.ok(Math.hypot(...curveBefore.map((value,index)=>value-curveAfter[index]))<1e-9);const [curveLeft,curveRight]=curve.split(.43);for(let index=0;index<=20;index++){const local=index/20,parentLeft=curve.getPoint(.43*local),childLeft=curveLeft.getPoint(local),parentRight=curve.getPoint(.43+(1-.43)*local),childRight=curveRight.getPoint(local);assert.ok(Math.hypot(...parentLeft.map((value,axis)=>value-childLeft[axis]))<1e-9);assert.ok(Math.hypot(...parentRight.map((value,axis)=>value-childRight[axis]))<1e-9);}assert.deepEqual(curve.continuityAt(.4),{parameter:.4,multiplicity:2,degree:3,continuity:1});
 
 const net = [];
 for (let u=0;u<4;u++) { const row=[]; for (let v=0;v<4;v++) row.push([u-1.5, Math.sin(u*1.2)*Math.cos(v*.8)*.35, v-1.5, 1]); net.push(row); }
@@ -17,7 +17,7 @@ const surface = new WeightedNURBSSurface(net), nurbsGeometry = surface.tessellat
 assert.equal(nurbsGeometry.attributes.position.count, 1681);
 assert.equal(nurbsGeometry.attributes.uv.count, 1681);
 assert.ok(nurbsGeometry.attributes.normal);
-const surfacePoint=surface.getPoint(.31,.67);surface.insertKnotU(.45).insertKnotV(.55);const refinedPoint=surface.getPoint(.31,.67);assert.ok(Math.hypot(...surfacePoint.map((value,index)=>value-refinedPoint[index]))<1e-8);
+const surfacePoint=surface.getPoint(.31,.67);surface.insertKnotU(.45).insertKnotV(.55);const refinedPoint=surface.getPoint(.31,.67);assert.ok(Math.hypot(...surfacePoint.map((value,index)=>value-refinedPoint[index]))<1e-8);const [surfaceLeft,surfaceRight]=surface.splitU(.42),[surfaceBottom,surfaceTop]=surface.splitV(.61);for(let index=0;index<=8;index++){const local=index/8;for(const fixed of [.17,.73]){const left=surfaceLeft.getPoint(local,fixed),leftParent=surface.getPoint(.42*local,fixed),right=surfaceRight.getPoint(local,fixed),rightParent=surface.getPoint(.42+(1-.42)*local,fixed),bottom=surfaceBottom.getPoint(fixed,local),bottomParent=surface.getPoint(fixed,.61*local),top=surfaceTop.getPoint(fixed,local),topParent=surface.getPoint(fixed,.61+(1-.61)*local);for(const [a,b] of [[left,leftParent],[right,rightParent],[bottom,bottomParent],[top,topParent]])assert.ok(Math.hypot(...a.map((value,axis)=>value-b[axis]))<1e-8);}}
 const trimmed=new TrimmedNURBSSurface(surface,{holes:[[[.35,.35],[.65,.35],[.65,.65],[.35,.65]]]});const trimmedGeometry=trimmed.tessellate({segmentsU:32,segmentsV:32});assert.ok(trimmedGeometry.index.length>0);assert.ok(trimmedGeometry.index.length<32*32*6);
 
 const box = new BoxGeometry(2,2,2,4,4,4);
@@ -61,7 +61,7 @@ const assets = { gear:ProceduralAssetFactory.gear({teeth:32}), panel:ProceduralA
 for (const geometry of Object.values(assets)) { assert.ok(geometry.attributes.position.count > 0); assert.ok(geometry.attributes.normal); }
 
 console.log(JSON.stringify({
-  format:"faoxom-v12-code-modeling-parity-1", nurbs:{curveSamples:curve.adaptiveSample({tolerance:1e-3}).length,surfaceVertices:nurbsGeometry.attributes.position.count,trimmedTriangles:trimmedGeometry.index.length/3,knotInsertion:true},
+  format:"faoxom-v12-code-modeling-parity-1", nurbs:{curveSamples:curve.adaptiveSample({tolerance:1e-3}).length,surfaceVertices:nurbsGeometry.attributes.position.count,trimmedTriangles:trimmedGeometry.index.length/3,knotInsertion:true,curveSplit:true,surfaceSplitUV:true,continuityDiagnostics:true},
   uv:{charts:unwrapper.report().charts,tangents:unwrapped.attributes.tangent.count}, retopology:retopologizer.report(), sculpt:sculpt.report(),
   multires:multires.report(), geometryNodes:graph.report(), hair:{strands:groom.strands.length,cardVertices:cards.attributes.position.count,tubeVertices:tubes.attributes.position.count}, proceduralAssets:Object.fromEntries(Object.entries(assets).map(([name,geometry])=>[name,geometry.attributes.position.count])), correctness:true
 },null,2));
