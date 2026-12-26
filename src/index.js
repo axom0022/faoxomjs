@@ -110,6 +110,8 @@ export * from "./geometries/index.js";
 
 export * from "./modeling/index.js";
 
+export * from "./core/MicroKernel.js";
+
 export { FaoxomJs, FAOXOM, FXOMJS };
 
 export default FXOMJS;
