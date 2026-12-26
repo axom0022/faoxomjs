@@ -1,0 +1,104 @@
+# FaoxomJS V12 procedural modeling
+
+FaoxomJS 12.0.0 includes a zero-runtime-dependency procedural modeling kernel. Import the complete API from `faoxomjs/modeling` or the package root.
+
+## Topology kernel
+
+`TopologyMesh` is a mutable radial half-edge mesh. It stores explicit vertices, directed half-edges, undirected edges, faces, radial cycles, twins, boundary state, material assignments, corner data, edge creases, and bevel weights. Faces may be triangles, quads, or n-gons.
+
+```js
+import { TopologyMesh } from "faoxomjs/modeling";
+
+const cage = TopologyMesh.fromFaces(positions, quadFaces);
+cage.setEdgeCrease(vertexA, vertexB, 1);
+cage.setEdgeBevelWeight(edgeId, 0.75);
+const report = cage.validate({ closed: true });
+const geometry = cage.toGeometry();
+```
+
+`TopologyMesh.fromGeometry()` imports indexed or non-indexed triangle geometry. Use `weldTolerance` when the source duplicates vertices at UV or normal seams. For subdivision cages where quad flow matters, construct the topology from quad/n-gon faces rather than importing an already-triangulated GPU mesh.
+
+## Non-destructive modifier stack
+
+`ModifierStack` evaluates ordered modifiers without changing its input. It supports enable/disable state, viewport/render policy, preview levels, cached intermediate stages, reordering, invalidation, JSON serialization, custom modifier registration, and geometry or topology output.
+
+Built-in modifiers:
+
+- `CatmullClarkModifier`
+- `BevelModifier`
+- `SolidifyModifier`
+- `MirrorModifier`
+- `ArrayModifier`
+- `DisplaceModifier`
+- `BooleanModifier`
+- `SmoothModifier`
+- `WeldModifier`
+
+```js
+const stack = new ModifierStack([
+  { type: "mirror", options: { axes: ["x"], merge: true } },
+  { type: "bevel", options: { width: 0.02, segments: 3, weighted: true } },
+  { type: "catmullClark", options: { levels: 2, previewLevels: 1 } }
+]);
+const finalGeometry = stack.evaluate(cage, { render: true });
+```
+
+Catmull-Clark handles arbitrary face valence, boundaries, corners, and continuously weighted edge creases. Beveling supports selection callbacks, edge weights, multiple profile segments, custom profile callbacks, material assignment, and corner caps. Solidify creates inner/outer shells and boundary rims. Mirror supports multiple axes, origins, optional plane bisection, seam welding, and winding correction. Array supports translation, rotation, scale, fit-length counts, radial distribution, curve-path distribution with tangent alignment, and optional welding.
+
+## Boolean and implicit modeling
+
+`AdvancedCSG` defaults to a pure-JavaScript signed-distance backend. It provides closed manifold output for union, subtraction, intersection, smooth union, and smooth subtraction. `smoothRadius` or `filletRadius` controls an implicit blend/fillet at the Boolean seam. `resolution` controls extraction quality.
+
+```js
+const cut = AdvancedCSG.subtract(body, cutter, {
+  resolution: 48,
+  filletRadius: 0.015
+});
+```
+
+Set `manifold: false` to select the faster legacy BSP polygon backend when exact source-surface interpolation is more important than closed implicit output. The zero-dependency backend uses marching tetrahedra and topology validation; no native or WASM dependency is required.
+
+`SignedDistanceField` and `SDFMesher` are public for direct implicit modeling. Sphere, rounded box, capsule, mesh conversion, hard/smooth Boolean operations, offset surfaces, and custom sample functions are supported.
+
+## Sweeps, extrusion, lofting, and lathes
+
+- `AdvancedSweepGeometry` supports NURBS, Bezier, Catmull-Rom, and custom curve paths; arbitrary closed profiles; variable radius and X/Y scale; per-path tilt; profile morphing; parallel-transport frames; closed paths; and caps.
+- `AdvancedExtrudeGeometry` adds depth/path extrusion, steps, taper, twist, profile morphing, and caps.
+- `LoftGeometry` morphs resampled cross-sections with per-section position, scale, and rotation.
+- `AdvancedLatheGeometry` supports variable profile radii, angular ranges, and open or closed revolutions.
+
+```js
+const cable = new AdvancedSweepGeometry(path, {
+  profiles: [roundProfile, { t: 1, points: flatProfile }],
+  radius: t => 0.02 + t * 0.01,
+  tilt: t => t * Math.PI,
+  segments: 96
+});
+```
+
+## Procedural surfaces and maps
+
+`ProceduralNoise` includes deterministic value noise, multi-octave FBM, ridged noise, Worley/Voronoi distance fields, and Gabor kernels. `ProceduralDisplacement` displaces along vertex normals and can derive height, normal, roughness, and AO data. It can be used directly or as a modifier.
+
+`GeometryMapBaker` generates normalized mean-curvature, cavity, and local ambient-occlusion attributes from mesh adjacency. `TriplanarMaterial` and the exported GLSL/WGSL chunks provide world-space, normal-weighted triplanar projection.
+
+For render-time high-density displacement, combine these APIs with `MicropolygonDisplacementTessellator` or `WebGPUMicropolygonDicer`.
+
+## Skeleton-generated geometry and pose-space deformation
+
+`SkeletonSkinModifier` constructs a unified implicit surface around a bone hierarchy from joint positions and envelope radii, extracts a closed mesh, and creates normalized four-bone skin indices and weights.
+
+```js
+const geometry = new SkeletonSkinModifier({
+  radius: (bone) => bone.userData.envelopeRadius ?? 0.1,
+  jointScale: 1.15,
+  smoothness: 0.04,
+  resolution: 40
+}).generate(skeleton);
+```
+
+`PoseSpaceDeformer` supplies RBF pose drivers, corrective position deltas, and procedural capsule muscles. Muscle definitions include start/end bones, radius, bulge, falloff, and an activation callback. Pose corrections and muscle deformation can be evaluated together before normal and bound regeneration.
+
+## Performance and determinism
+
+Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.

@@ -87,6 +87,7 @@ import { faoxomembeddeddecoderwasm } from "faoxomjs/decoders";
 import { Vector3, Matrix4 } from "faoxomjs/math";
 import { Scene, PerspectiveCamera, WebGLRenderer, Mesh } from "faoxomjs/core";
 import { BoxGeometry, SphereGeometry } from "faoxomjs/geometry";
+import { TopologyMesh, ModifierStack, AdvancedCSG, AdvancedSweepGeometry } from "faoxomjs/modeling";
 import { PhysicalMaterial, SSSSProfile } from "faoxomjs/materials";
 import { PhysXom, RigidBody, ConvexHullCollider } from "faoxomjs/physics";
 import { EffectComposer, GTAOPass, ScreenSpaceReflectionsPass } from "faoxomjs/postprocessing";
@@ -97,6 +98,10 @@ import { WebXRHandTracker } from "faoxomjs/xr";
 ```
 
 The canonical runtime names are `Geometry` and `BasicMaterial`. The certified browser entry also exports `BufferGeometry` and `MeshBasicMaterial` as compatibility aliases.
+
+### Procedural modeling
+
+The `faoxomjs/modeling` subpath provides radial half-edge topology, cacheable non-destructive modifiers, Catmull-Clark subdivision, weighted bevels and creases, solidify/mirror/array operations, manifold and smooth SDF CSG, variable-profile spline modeling, procedural displacement and triplanar materials, curvature/cavity/AO generation, skeleton-to-mesh skinning, and pose-space muscle deformation. See [`docs/V12-PROCEDURAL-MODELING.md`](docs/V12-PROCEDURAL-MODELING.md).
 
 `WebGLRenderer` exposes its canvas as `renderer.canvas`. When no canvas is supplied, the renderer creates and appends one automatically unless `{ append: false }` is set.
 

@@ -1,0 +1,48 @@
+import { BufferGeometry, Curve } from "./geometry.js";
+import { ShaderMaterial } from "./materials.js";
+import { Vector3 } from "./math.js";
+import { Skeleton, SkinnedMesh } from "./core.js";
+
+export type Point2 = [number, number];
+export type Point3 = [number, number, number];
+export interface TopologyValidation { valid: boolean; manifold: boolean; closed: boolean; errors: string[]; warnings: string[]; vertices: number; edges: number; faces: number; boundaryEdges: number; }
+export class TopologyVertex { id: number; position: Point3; attributes: Record<string, any>; halfEdge: number; deleted: boolean; }
+export class TopologyHalfEdge { id: number; vertex: number; face: number; next: number; prev: number; twin: number; radialNext: number; edge: number; cornerAttributes: Record<string, any>; deleted: boolean; }
+export class TopologyEdge { id: number; vertices: [number, number]; halfEdge: number; halfEdges: number[]; crease: number; bevelWeight: number; attributes: Record<string, any>; deleted: boolean; readonly boundary: boolean; readonly manifold: boolean; }
+export class TopologyFace { id: number; halfEdge: number; materialIndex: number; attributes: Record<string, any>; deleted: boolean; }
+export class TopologyMesh {
+  vertices: TopologyVertex[]; halfEdges: TopologyHalfEdge[]; edges: TopologyEdge[]; faces: TopologyFace[]; userData: Record<string, any>; revision: number;
+  constructor(options?: Record<string, any>); addVertex(position: Point3 | number[], attributes?: Record<string, any>): number; addFace(indices: ArrayLike<number>, options?: Record<string, any>): number;
+  faceHalfEdges(faceId: number): number[]; faceVertices(faceId: number): number[]; vertexHalfEdges(vertexId: number): number[]; vertexEdges(vertexId: number): number[]; vertexFaces(vertexId: number): number[]; adjacentVertices(vertexId: number): number[]; edgeFaces(edgeId: number): number[]; boundaryLoops(): number[][];
+  setEdgeCrease(edgeId: number, value: number): this; setEdgeCrease(a: number, b: number, value: number): this; setEdgeBevelWeight(edgeId: number, value: number): this; rebuild(): this; clone(): TopologyMesh; validate(options?: {allowNonManifold?: boolean; closed?: boolean}): TopologyValidation; toGeometry(options?: Record<string, any>): BufferGeometry; weld(tolerance?: number): TopologyMesh;
+  static fromFaces(positions: ArrayLike<Point3>, faces: ArrayLike<ArrayLike<number>>, options?: Record<string, any>): TopologyMesh; static fromGeometry(input: BufferGeometry | {geometry: BufferGeometry}, options?: {weldTolerance?: number}): TopologyMesh;
+}
+export interface ModifierContext { preview?: boolean; render?: boolean; output?: "geometry" | "topology"; geometryOptions?: Record<string, any>; }
+export class ModelingModifier { type: string; enabled: boolean; name: string; options: Record<string, any>; constructor(type: string, options?: Record<string, any>); evaluate(input: any, context?: ModifierContext): any; toJSON(): any; }
+export class ModifierStack { modifiers: ModelingModifier[]; revision: number; output: string; constructor(modifiers?: Array<ModelingModifier | Record<string, any>>, options?: Record<string, any>); add(modifier: ModelingModifier | Record<string, any>, index?: number): ModelingModifier; remove(index: number): ModelingModifier; move(from: number, to: number): this; invalidate(from?: number): this; evaluate(input: any, context?: ModifierContext): BufferGeometry | TopologyMesh; toJSON(): any; static fromJSON(data: any): ModifierStack; static create(specification: any): ModelingModifier; static register(type: string, modifier: new(options?: any) => ModelingModifier): void; }
+export class CatmullClarkModifier extends ModelingModifier { levels: number; constructor(options?: Record<string, any>); step(mesh: TopologyMesh): TopologyMesh; }
+export class BevelModifier extends ModelingModifier { width: number; segments: number; constructor(options?: Record<string, any>); }
+export class SolidifyModifier extends ModelingModifier { thickness: number; offset: number; constructor(options?: Record<string, any>); }
+export class MirrorModifier extends ModelingModifier { axes: Array<string | number>; constructor(options?: Record<string, any>); }
+export class ArrayModifier extends ModelingModifier { count: number; constructor(options?: Record<string, any>); }
+export class DisplaceModifier extends ModelingModifier {}
+export class BooleanModifier extends ModelingModifier {}
+export class SmoothModifier extends ModelingModifier {}
+export class WeldModifier extends ModelingModifier {}
+export interface SweepOptions { segments?: number; radialSegments?: number; profile?: Point2[]; profiles?: Array<Point2[] | {t: number; points: Point2[]}>; profileVertices?: number; radius?: number | number[] | ((t: number) => number); scaleX?: number | number[] | ((t: number) => number); scaleY?: number | number[] | ((t: number) => number); tilt?: number | number[] | ((t: number) => number); closed?: boolean; caps?: boolean; up?: Point3; }
+export class AdvancedSweepGeometry extends BufferGeometry { constructor(path: Curve<Vector3>, options?: SweepOptions); }
+export class AdvancedExtrudeGeometry extends AdvancedSweepGeometry { constructor(profile: Point2[], options?: SweepOptions & {depth?: number; path?: Curve<Vector3>; taper?: number; twist?: number | ((t: number) => number); steps?: number}); }
+export class LoftGeometry extends BufferGeometry { constructor(sections: Array<{points: Point2[]; position?: Point3; rotation?: number; scale?: number | Point2}>, options?: Record<string, any>); }
+export class AdvancedLatheGeometry extends BufferGeometry { constructor(profile: Array<Point2 | {radius: number; y: number; offset?: number}>, options?: Record<string, any>); }
+export class SignedDistanceField { sample: (x: number, y: number, z: number) => number; bounds: [Point3, Point3]; metadata: Record<string, any>; constructor(sample: (x: number, y: number, z: number) => number, bounds?: [Point3, Point3], metadata?: Record<string, any>); distance(point: Point3): number; union(other: SignedDistanceField): SignedDistanceField; intersect(other: SignedDistanceField): SignedDistanceField; subtract(other: SignedDistanceField): SignedDistanceField; smoothUnion(other: SignedDistanceField, radius?: number): SignedDistanceField; smoothSubtract(other: SignedDistanceField, radius?: number): SignedDistanceField; offset(distance: number): SignedDistanceField; static sphere(center?: Point3, radius?: number): SignedDistanceField; static box(center?: Point3, size?: Point3, rounding?: number): SignedDistanceField; static capsule(a: Point3, b: Point3, radius: number): SignedDistanceField; static fromGeometry(input: BufferGeometry | {geometry: BufferGeometry}): SignedDistanceField; }
+export class SDFMesher { resolution: number | Point3; padding: number; isoLevel: number; constructor(options?: Record<string, any>); mesh(field: SignedDistanceField, options?: Record<string, any>): BufferGeometry; }
+export class AdvancedCSG { static boolean(a: any, b: any, operation?: "union" | "subtract" | "difference" | "intersect", options?: Record<string, any>): BufferGeometry; static union(a: any, b: any, options?: Record<string, any>): BufferGeometry; static subtract(a: any, b: any, options?: Record<string, any>): BufferGeometry; static intersect(a: any, b: any, options?: Record<string, any>): BufferGeometry; static smoothUnion(a: any, b: any, radius?: number, options?: Record<string, any>): BufferGeometry; }
+export class ProceduralNoise { static value3(x: number, y: number, z: number, seed?: number): number; static fbm3(x: number, y: number, z: number, options?: Record<string, any>): number; static worley3(x: number, y: number, z: number, options?: Record<string, any>): number; static voronoi3(x: number, y: number, z: number, options?: Record<string, any>): number; static gabor3(x: number, y: number, z: number, options?: Record<string, any>): number; static ridged3(x: number, y: number, z: number, options?: Record<string, any>): number; }
+export class ProceduralDisplacement { options: Record<string, any>; constructor(options?: Record<string, any>); evaluate(x: number, y: number, z: number, index: number, geometry: BufferGeometry): number; apply(geometry: BufferGeometry, target?: BufferGeometry): BufferGeometry; generateMaps(geometry: BufferGeometry, options?: Record<string, any>): any; }
+export class GeometryMapBaker { constructor(options?: Record<string, any>); bake(input: BufferGeometry | TopologyMesh, options?: Record<string, any>): {topology: TopologyMesh; curvature: Float32Array; cavity: Float32Array; ao: Float32Array; minCurvature: number; maxCurvature: number}; apply(input: BufferGeometry | TopologyMesh, options?: Record<string, any>): BufferGeometry; }
+export class TriplanarMaterial extends ShaderMaterial { constructor(options?: Record<string, any>); }
+export const triplanarGLSL: string; export const triplanarWGSL: string;
+export class PoseSpaceDeformer { poses: any[]; muscles: any[]; constructor(options?: Record<string, any>); capture(mesh: SkinnedMesh): this; addPose(name: string, drivers: any[], deltas: Float32Array | number[], options?: Record<string, any>): this; addMuscle(muscle: Record<string, any>): this; evaluate(skeleton: Skeleton): number[]; apply(mesh: SkinnedMesh, skeleton?: Skeleton, target?: Float32Array): {positions: Float32Array; weights: number[]}; }
+export class SkeletonSkinModifier { constructor(options?: Record<string, any>); generate(skeleton: Skeleton, options?: Record<string, any>): BufferGeometry; }
+export function circleProfile(segments?: number): Point2[];
+export function resampleProfile(profile: Point2[], count: number): Point2[];

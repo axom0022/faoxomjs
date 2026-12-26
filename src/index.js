@@ -30,6 +30,8 @@ import * as math from "./math/index.js";
 
 import * as geometries from "./geometries/index.js";
 
+import * as modeling from "./modeling/index.js";
+
 import { FaoxomJs } from "./core/facade.js";
 
 import "./core/namespace.js";
@@ -38,7 +40,7 @@ var FAOXOM = {};
 
 var zalha = {};
 
-var zalhb = [ animation, audio, camera, core, extras, geometries, helpers, lights, loaders, materials, math, nodes, objects, renderers, scenes, textures ];
+var zalhb = [ animation, audio, camera, core, extras, geometries, helpers, lights, loaders, materials, math, modeling, nodes, objects, renderers, scenes, textures ];
 
 for (var zalhc = 0; zalhc < zalhb.length; zalhc++) {
     var zalhd = zalhb[zalhc];
@@ -105,6 +107,8 @@ export * from "./core/index.js";
 export * from "./math/index.js";
 
 export * from "./geometries/index.js";
+
+export * from "./modeling/index.js";
 
 export { FaoxomJs, FAOXOM, FXOMJS };
 

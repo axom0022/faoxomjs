@@ -12,6 +12,16 @@ FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, 
 - Added permanent certification for steady-state structural reuse, fallback equivalence, camera-cut visibility, LOD continuity, cached preparation, draw-call budgets, and runtime shader-compilation counts.
 - Added a strict completeness audit that distinguishes engine-owned implementation from physical-platform and application-policy boundaries.
 
+### Procedural modeling
+
+- Added a mutable radial half-edge topology kernel with triangle, quad, and n-gon faces, radial cycles, boundary loops, topology validation, edge crease weights, bevel weights, and GPU geometry compilation.
+- Added a cacheable, serializable non-destructive modifier stack with Catmull-Clark subdivision, weighted creases, multi-segment general beveling, solidify, multi-axis mirror/bisect/weld, linear/radial/path arrays, procedural displacement, topology welding, smoothing, and Boolean modifiers.
+- Added zero-dependency manifold SDF Boolean union, subtraction, intersection, smooth blending, seam filleting, mesh-to-SDF conversion, and closed marching-tetrahedra extraction alongside the fast BSP backend.
+- Added variable-radius and variable-tilt profile sweeps, tapered/twisted path extrusion, morphing profile lofts, and advanced lathes.
+- Added deterministic FBM, ridged, Worley/Voronoi, and Gabor surface noise; triplanar material projection; curvature, cavity, and local AO generation; and procedural height, normal, roughness, and AO data.
+- Added skeleton-envelope watertight mesh generation with normalized skin weights plus RBF pose-space correctives and capsule-driven muscle bulging.
+- Added the `faoxomjs/modeling` package subpath, declarations, documentation, and permanent modeling validation.
+
 ### Rendering and worlds
 
 - Added GPU-driven visibility and indirect submission, virtualized geometry, radiance cascades, glossy radiance residency, sparse voxel reflections, temporal cloud weather, spectral transport, layered materials, translucent virtual shadows, and persistent streamed world clipmaps.
@@ -28,8 +38,9 @@ FaoxomJS v12 is a renderer, simulation, world, asset, audio, XR, accessibility, 
 ### Release status
 
 - Repository-owned implementation and local certification gates are complete.
+- The `v12.0.0` source tag identifies this V12 release line.
 - Physical low-, mid-, and high-device FPS, native GPU memory, load-time, draw-call, and XR measurements remain deferred release blockers.
-- Version 12.0.0 is prepared locally but is not tagged, pushed, published, or publicly released.
+- The npm package and hosted deployment are not published by the repository certification process.
 
 ## v11.0.0
 

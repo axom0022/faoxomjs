@@ -4,6 +4,7 @@ export * from "./math.js";
 export * from "./core.js";
 export * from "./geometry.js";
 export * from "./materials.js";
+export * from "./modeling.js";
 export * from "./textures.js";
 export * from "./lighting.js";
 export * from "./physics.js";
