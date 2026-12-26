@@ -2,6 +2,8 @@ import { Geometry } from "../geometries/Geometry.js";
 
 const edgeKey = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`;
 const directedKey = (a, b) => `${a}:${b}`;
+function topologyTriangulateLoop(loop,vertices,tolerance=1e-14){if(loop.length===3)return[loop.slice()];var normal=[0,0,0];for(var index=0;index<loop.length;index++){var a=vertices[loop[index]].position,b=vertices[loop[(index+1)%loop.length]].position;normal[0]+=(a[1]-b[1])*(a[2]+b[2]);normal[1]+=(a[2]-b[2])*(a[0]+b[0]);normal[2]+=(a[0]-b[0])*(a[1]+b[1]);}var absolute=normal.map(Math.abs),axis=absolute.indexOf(Math.max(...absolute)),project=point=>axis===0?[point[1],point[2]]:axis===1?[point[0],point[2]]:[point[0],point[1]],points=new Map(loop.map(id=>[id,project(vertices[id].position)])),area=0;for(var index=0;index<loop.length;index++){var a=points.get(loop[index]),b=points.get(loop[(index+1)%loop.length]);area+=a[0]*b[1]-a[1]*b[0];}var orientation=area>=0?1:-1,remaining=loop.slice(),triangles=[],orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),inside=(point,a,b,c)=>{var x=orientation*orient(a,b,point),y=orientation*orient(b,c,point),z=orientation*orient(c,a,point);return x>=-tolerance&&y>=-tolerance&&z>=-tolerance;},guard=0;while(remaining.length>3&&guard++<loop.length*loop.length){var clipped=false;for(var cursor=0;cursor<remaining.length;cursor++){var previous=remaining[(cursor+remaining.length-1)%remaining.length],current=remaining[cursor],next=remaining[(cursor+1)%remaining.length],a=points.get(previous),b=points.get(current),c=points.get(next);if(orientation*orient(a,b,c)<=tolerance)continue;var occupied=false;for(var candidate of remaining)if(candidate!==previous&&candidate!==current&&candidate!==next&&inside(points.get(candidate),a,b,c)){occupied=true;break;}if(occupied)continue;triangles.push([previous,current,next]);remaining.splice(cursor,1);clipped=true;break;}if(!clipped)break;}if(remaining.length===3)triangles.push(remaining.slice());if(triangles.length!==loop.length-2){triangles=[];for(var index=2;index<loop.length;index++)triangles.push([loop[0],loop[index-1],loop[index]]);}return triangles;}
+
 const copyValue = value => Array.isArray(value) ? value.slice() : value && typeof value === "object" ? { ...value } : value;
 
 class TopologyVertex {
@@ -199,8 +201,8 @@ class TopologyMesh {
         const active = this.vertices.filter(v => !v.deleted), remap = new Map();
         active.forEach((vertex, index) => { remap.set(vertex.id, index); positions.push(...vertex.position); });
         for (const face of this.faces) if (!face.deleted) {
-            const loop = this.faceVertices(face.id).map(id => remap.get(id));
-            for (let i = 2; i < loop.length; i++) { indices.push(loop[0], loop[i - 1], loop[i]); materials.push(face.materialIndex); }
+            const sourceLoop = this.faceVertices(face.id), triangles = topologyTriangulateLoop(sourceLoop, this.vertices);
+            for (const triangle of triangles) { indices.push(...triangle.map(id => remap.get(id))); materials.push(face.materialIndex); }
         }
         geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices);
         const attributeNames = new Set(); active.forEach(v => Object.keys(v.attributes).forEach(name => attributeNames.add(name)));
@@ -218,7 +220,7 @@ class TopologyMesh {
             let start = 0, material = materials[0];
             for (let i = 1; i <= materials.length; i++) if (materials[i] !== material) { geometry.addGroup(start * 3, (i - start) * 3, material); start = i; material = materials[i]; }
         }
-        if (options.normals !== false) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData.topology = this.validate({ allowNonManifold: true }); return geometry;
+        if (options.normals !== false) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData = { ...this.userData, topology: this.validate({ allowNonManifold: true }) }; return geometry;
     }
     static fromFaces(positions, faces, options = {}) {
         const mesh = new TopologyMesh(options); positions.forEach(position => mesh.addVertex(position)); faces.forEach(face => mesh.addFace(face)); return mesh;
