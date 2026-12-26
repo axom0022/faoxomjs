@@ -27,7 +27,7 @@ class TopologyOperatorRegistry {
     constructor(){this.operators=new Map;this.installDefaults();}
     register(name,operator){if(typeof operator!=="function")throw new TypeError("Topology operator must be a function");this.operators.set(String(name),operator);return this;}
     execute(name,document,parameters){var operator=this.operators.get(String(name));if(!operator)throw new Error("Unknown topology operator "+name);return operator(document,parameters||{},this);}
-    installDefaults(){var methods=["splitEdge","collapseEdge","insetFaces","extrudeFaces","triangulate","fillHole","bridgeLoops","flipEdge","dissolveEdge","pokeFace","deleteFaces","duplicateFaces","bisectPlane","extrudeEdges","mergeVertices","separateFaces","ripVertex","loopCut"];for(const method of methods)this.register("mesh."+method,function(document,parameters){return document.edit(method,editor=>editor[method](...(parameters.args||[])));});return this;}
+    installDefaults(){var methods=["splitEdge","collapseEdge","insetFaces","extrudeFaces","triangulate","fillHole","bridgeLoops","flipEdge","dissolveEdge","dissolveFaces","dissolveVertex","pokeFace","deleteFaces","duplicateFaces","bisectPlane","knifePlane","knifeProject","extrudeEdges","mergeVertices","separateFaces","ripVertex","loopCut","shrinkFatten","shear"];for(const method of methods)this.register("mesh."+method,function(document,parameters){return document.edit(method,editor=>editor[method](...(parameters.args||[])));});return this;}
 }
 
 export { StableTopologyDocument, TopologyOperatorRegistry, TopologySelection };

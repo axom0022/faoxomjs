@@ -65,10 +65,11 @@ class TopologyMesh {
         this.revision = 0;
         this._edgeMap = new Map();
         this._directedMap = new Map();
+        this._vertexHalfEdges = [];
     }
     addVertex(position, attributes = {}) {
         const vertex = new TopologyVertex(this.vertices.length, position, attributes);
-        this.vertices.push(vertex); this.revision++; return vertex.id;
+        this.vertices.push(vertex); this._vertexHalfEdges.push([]); this.revision++; return vertex.id;
     }
     addFace(indices, options = {}) {
         const loop = Array.from(indices || [], Number);
@@ -84,6 +85,7 @@ class TopologyMesh {
             halfEdge.prev = start + (i + loop.length - 1) % loop.length;
             halfEdge.cornerAttributes = { ...((options.cornerAttributes || [])[i] || {}) };
             this.halfEdges.push(halfEdge);
+            this._vertexHalfEdges[loop[i]].push(halfEdge.id);
             if (this.vertices[loop[i]].halfEdge < 0) this.vertices[loop[i]].halfEdge = halfEdge.id;
         }
         this._connectFace(start, loop.length); this.revision++; return faceId;
@@ -119,12 +121,16 @@ class TopologyMesh {
     }
     faceVertices(faceId) { return this.faceHalfEdges(faceId).map(id => this.halfEdges[id].vertex); }
     vertexHalfEdges(vertexId) {
-        const result = [];
-        for (const halfEdge of this.halfEdges) if (!halfEdge.deleted && halfEdge.vertex === vertexId) result.push(halfEdge.id);
-        return result;
+        const incidence = this._vertexHalfEdges[vertexId] || [];
+        return incidence.filter(id => !this.halfEdges[id].deleted);
     }
     vertexEdges(vertexId) {
-        const result = new Set(); for (const id of this.vertexHalfEdges(vertexId)) result.add(this.halfEdges[id].edge); return Array.from(result);
+        const result = new Set();
+        for (const id of this.vertexHalfEdges(vertexId)) {
+            const halfEdge = this.halfEdges[id]; result.add(halfEdge.edge);
+            const incoming = this.halfEdges[halfEdge.prev]; if (incoming && !incoming.deleted) result.add(incoming.edge);
+        }
+        return Array.from(result);
     }
     vertexFaces(vertexId) {
         const result = new Set(); for (const id of this.vertexHalfEdges(vertexId)) result.add(this.halfEdges[id].face); return Array.from(result);

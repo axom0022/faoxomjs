@@ -186,7 +186,7 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
@@ -236,7 +236,8 @@
     "validate:architectural-gaps": "node scripts/validate-architectural-gaps.mjs",
     "validate:v12:code-modeling": "node scripts/validate-v12-code-modeling-parity.mjs",
     "validate:v12:booleans": "node scripts/validate-v12-certified-booleans.mjs",
-    "validate:v12:intersections": "node scripts/validate-v12-mesh-intersections.mjs"
+    "validate:v12:intersections": "node scripts/validate-v12-mesh-intersections.mjs",
+    "validate:v12:topology-scale": "node scripts/validate-v12-topology-scale.mjs"
   },
   "publishConfig": {
     "access": "public"
