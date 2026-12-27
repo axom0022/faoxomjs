@@ -947,7 +947,7 @@ export class BrowserPathTracingProvider {
   constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any });
   setSize(width: number, height: number): BrowserPathTracingProvider;
   setScene(scene?: { materials?: any[]; triangles?: any[]; spheres?: any[]; volumes?: any[]; environment?: any; leafSize?: number }): BrowserPathTracingProvider;
-  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number }): BrowserPathTracingProvider;
+  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number; shutterOpen?: number; shutterClose?: number }): BrowserPathTracingProvider;
   reset(): BrowserPathTracingProvider;
   renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
   report(): any;
