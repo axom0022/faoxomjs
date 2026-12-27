@@ -1,5 +1,16 @@
 # Changelog
 
+## v12.6.0
+
+FaoxomJS 12.6 begins the certified production-mesh program with scale-aware diagnostics, deterministic repair, and additional non-destructive modifiers. It is an incremental robustness release and does not claim full Blender parity.
+
+- Added `ProductionMeshAnalyzer` diagnostics for degenerate and duplicate faces, repeated vertices, zero-length and non-manifold edges, inconsistent winding, isolated and bow-tie vertices, boundaries, disconnected components, non-planarity, sliver triangles, scale, and Euler characteristic.
+- Added `ProductionMeshRepair` with deterministic invalid-face removal, vertex- and face-attribute-preserving rebuilds, optional welding and T-junction conformance, winding repair, loose-geometry removal, bounded hole filling, before/after reports, and strict output certification.
+- Added cacheable `RepairModifier`, deterministic `TriangulateModifier`, area- or uniformly-weighted `WeightedNormalModifier`, and topology-certified `DecimateModifier` integration with `ModifierStack`.
+- Preserved authored weighted normals when compiling topology to render geometry.
+- Added permanent production-mesh validation for duplicate and loose removal, winding repair, hole closure, strict certification, triangulation, safe decimation, weighted normals, and modifier-stack composition.
+- Expanded the focused `faoxomjs/modeling` surface from 128 to 134 exports while preserving all 857 existing root exports and constructor identity.
+
 ## v12.5.0
 
 FaoxomJS 12.5 directly accelerates engine hot paths and reduces steady-state garbage without adding replacement APIs.

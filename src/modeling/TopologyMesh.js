@@ -280,7 +280,7 @@ class TopologyMesh {
             let start = 0, material = materials[0];
             for (let i = 1; i <= materials.length; i++) if (materials[i] !== material) { geometry.addGroup(start * 3, (i - start) * 3, material); start = i; material = materials[i]; }
         }
-        if (options.normals !== false) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData = { ...this.userData, topology: this.validate({ allowNonManifold: true }) }; return geometry;
+        if (options.normals !== false && !geometry.attributes.normal) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData = { ...this.userData, topology: this.validate({ allowNonManifold: true }) }; return geometry;
     }
     static fromFaces(positions, faces, options = {}) {
         const mesh = new TopologyMesh(options); positions.forEach(position => mesh.addVertex(position)); faces.forEach(face => mesh.addFace(face)); return mesh;

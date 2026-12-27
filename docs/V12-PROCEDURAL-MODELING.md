@@ -107,6 +107,29 @@ Heat-diffused envelope weights are enabled with `weighting: "heat"`. `DualQuater
 
 `PoseSpaceDeformer` supplies serializable RBF pose drivers, corrective position deltas, and procedural capsule muscles. Muscle definitions include start/end bones, radius, bulge, falloff, and an activation callback. Pose corrections and muscle deformation can be evaluated together before normal and bound regeneration.
 
+## Production-mesh analysis and repair
+
+`ProductionMeshAnalyzer` performs scale-aware preflight checks before destructive modeling or export. Reports cover degenerate and duplicate faces, repeated vertices, zero-length and non-manifold edges, inconsistent winding, isolated and bow-tie vertices, boundary loops, disconnected components, non-planar polygons, sliver triangles, and Euler characteristic.
+
+```js
+import { ProductionMeshAnalyzer, ProductionMeshRepair } from "faoxomjs/modeling";
+
+const preflight = ProductionMeshAnalyzer.analyze(source, { requireClosed: true });
+const { mesh, report } = ProductionMeshRepair.repair(source, {
+  weldTolerance: 1e-7,
+  conformTJunctions: true,
+  fillHoles: true,
+  maximumHoleSides: 128,
+  requireClosed: true,
+  strict: true,
+  report: true
+});
+```
+
+Repair is deterministic and preserves vertex and face attributes while rebuilding. Strict mode throws when the requested production constraints cannot be certified instead of silently returning damaged topology. Hole filling is intentionally bounded by `maximumHoleSides`; complex semantic openings should remain artist- or application-directed.
+
+The modifier stack also accepts `productionRepair`, `triangulate`, `decimate`, and `weightedNormal`. Decimation rejects collapses that introduce non-manifold edges, bow-tie vertices, degenerate faces, or invalid topology. This favors predictable output over reaching the requested face target at any cost.
+
 ## Performance and determinism
 
 `AsyncModifierEvaluator` evaluates modifier stages cooperatively with progress events and `AbortSignal` cancellation. Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.
