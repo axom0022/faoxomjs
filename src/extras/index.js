@@ -99,6 +99,7 @@ export * from "./ParityCertification.js";
 export * from "./ContentCooking.js";
 export * from "./NetworkRPC.js";
 export * from "./ParityHardeningRuntime.js";
+export * from "./DeploymentContracts.js";
 
 export * from "./Decal.js";
 
