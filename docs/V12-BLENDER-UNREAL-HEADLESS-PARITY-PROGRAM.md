@@ -56,4 +56,6 @@ V12.1 provides the released procedural modeling and runtime foundation. The acti
 
 The production test chain includes the V12 modeling, topology, intersection, Boolean, exact-kernel, baking, deformation, simulation, rendering, automation, hardening, fuzzing, and bounded-workspace gates. Physical GPU and XR-headset certification are excluded from the agreed headless scope and must remain explicitly identified as exclusions rather than passes.
 
+The machine-enforced and human-readable unsupported-difference boundary is maintained in `docs/V12-UNSUPPORTED-DIFFERENCES.md` and by `UnsupportedDifferenceRegistry`.
+
 The whole program is **not yet certified as Blender/Unreal parity**. `ParityCertificationMatrix` deliberately blocks program certification while cross-runtime/device-matrix evidence and the full headless parity gate remain pending. Known algorithmic limitations and unsupported differences must be retained in release documentation until replaced by certified implementations; subsystem API coverage or a passing focused fixture is not sufficient by itself to clear the program gate.

@@ -1,0 +1,16 @@
+# V12 unsupported differences register
+
+This register is part of the certification boundary. An entry remains a blocker unless it is explicitly excluded by the agreed headless scope or resolved with permanent test evidence.
+
+| ID | Scope | Status | Current difference | Impact / boundary |
+| --- | --- | --- | --- | --- |
+| `boolean-transformed-fuzz` | Modeling Boolean | Unsupported | Arbitrary seeded transformed-box BSP cases can still produce boundary-edge or degenerate-face failures. | Exact Boolean parity remains incomplete outside certified operand classes. |
+| `uv-angle-solver` | UV parameterization | Partial | Angle refinement is an LSCM-initialized finite-difference optimizer, not a formal complete ABF++ implementation. | Pathological charts can converge differently from Blender. |
+| `retopology-continuous-tracing` | Retopology | Partial | Patch matching uses sampled boundary signatures and geometric welding; arbitrary nonconforming topology is unsupported. | Production flow equivalence is not certified for arbitrary surfaces. |
+| `dyntopo-general-incidence` | Sculpt | Partial | Dynamic-topology splitting requires triangular incident faces and uses deterministic local adaptation. | It is not a production-scale parallel dyntopo engine. |
+| `out-of-core-durable-adapter` | Sculpt storage | Partial | The bundled default is an in-memory asynchronous adapter. | Durable IndexedDB/filesystem persistence must be application supplied. |
+| `voxel-adaptive-octree` | Voxel remeshing | Partial | The implementation uses signed-distance marching tetrahedra. | Adaptive octree dual-contouring equivalence is not claimed. |
+| `physical-gpu` | Device certification | Excluded | Physical/native GPU execution is unavailable in the headless certification environment. | Explicitly excluded from the agreed scope. |
+| `xr-headset` | Device certification | Excluded | Physical XR headset execution is unavailable. | Explicitly excluded from the agreed scope. |
+
+Focused API or fixture coverage does not resolve an entry. Resolution requires a version, permanent evidence, diagnostics, determinism checks, and representative production workloads.
