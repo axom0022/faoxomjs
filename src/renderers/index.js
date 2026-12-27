@@ -268,6 +268,7 @@ export * from "./AutonomousRendering.js";
 export * from "./AdaptiveCinematicPipeline.js";
 
 export * from "./BrowserPathTracingProvider.js";
+export * from "./OfflineRenderSession.js";
 
 export * from "./DirectionalRadianceCache.js";
 

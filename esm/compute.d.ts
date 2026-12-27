@@ -953,6 +953,10 @@ export class BrowserPathTracingProvider {
   report(): any;
 }
 
+export class CryptomatteBuffer { width:number; height:number; layers:number; constructor(width:number,height:number,options?:{layers?:number;maximumEntries?:number}); add(pixel:number,id:string,coverage?:number):this; resolve():{ids:Uint32Array;coverage:Float32Array;manifest:Record<string,string>}; toJSON():any; report():any; static fromJSON(data:any):CryptomatteBuffer; }
+export class OfflineRenderSession { width:number; height:number; tileSize:number; contributions:Map<string,any>; constructor(options?:{width?:number;height?:number;tileSize?:number;maximumSamples?:number;maximumContributions?:number}); jobs(samples:number,options?:{order?:"reverse"}):Array<{sample:number;x:number;y:number;width:number;height:number}>; submit(job:any,channels:Record<string,ArrayLike<number>|{components:number;array:ArrayLike<number>}>):boolean; resolve(name?:string):{array:Float32Array;components:number;count:Uint32Array}; denoise(name:string,adapter:Function,context?:any):Promise<any>; toJSON():any; report():any; static fromJSON(data:any):OfflineRenderSession; }
+export function renderHash(value:any):string;
+
 export class SpectralPathTracingProvider extends BrowserPathTracingProvider {
   minimumWavelength: number; maximumWavelength: number; wavelengthSamples: number; wavelengths: Float32Array;
   constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any; minimumWavelength?: number; maximumWavelength?: number; wavelengthSamples?: number });
