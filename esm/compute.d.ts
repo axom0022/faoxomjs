@@ -944,7 +944,7 @@ export class AdaptiveCinematicPipeline {
 
 export class BrowserPathTracingProvider {
   width: number; height: number; maxBounces: number; samplesPerCall: number;
-  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any });
+  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; maximumDisplacedTriangles?: number; environment?: any });
   setSize(width: number, height: number): BrowserPathTracingProvider;
   setScene(scene?: { materials?: any[]; triangles?: any[]; spheres?: any[]; hair?: Array<{id?:string;points:ArrayLike<number>[];radius?:number;material?:number}>; volumes?: any[]; environment?: any; leafSize?: number }): BrowserPathTracingProvider;
   setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number; shutterOpen?: number; shutterClose?: number }): BrowserPathTracingProvider;
