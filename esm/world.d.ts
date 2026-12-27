@@ -454,3 +454,5 @@ export class BoundedAgentPolicyAdapter {
   constructor(provider: Function, options?: { timeout?: number; maximumCandidates?: number; minimumConfidence?: number }); provider: Function; timeout: number; maximumCandidates: number; minimumConfidence: number; stats: any;
   select(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<any>; chooseGoal(agent: HierarchicalAgent, candidates: any[], context?: any): Promise<{ selected: any; plan: any }>; report(): any;
 }
+export class RPCSchema { constructor(fields?:Record<string,any>); validate(input:any):any; describe():any; }
+export class HeadlessRPCPeer { constructor(options?:any); connect(transport:any):this; register(name:string,options:{schema?:RPCSchema|Record<string,any>;execute:Function;authorize?:Function}):this; call(method:string,params?:any,options?:{timeout?:number}):Promise<any>; receive(packet:any,context?:any):Promise<boolean>; describe():any[]; report():any; dispose():this; }
