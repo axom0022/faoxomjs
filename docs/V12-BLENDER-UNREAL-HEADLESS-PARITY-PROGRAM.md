@@ -54,7 +54,7 @@ The target includes all headless subsystems: content creation, rendering, riggin
 
 V12.1 provides the released procedural modeling and runtime foundation. The active V12 parity branch now carries permanent gates for expanded topology editing, robust predicates and intersection classification, the zero-dependency exact-kernel lane, NURBS, UV, retopology, sculpt and multiresolution, geometry-node fields and zones, material contracts, production baking, deterministic assets, deformation, animation layers, shape keys, constraints, drivers, groom dynamics, authoritative simulation, offline render coordination, reflective automation, deterministic replay, corrupted-state rejection, and serialization migration.
 
-The production test chain includes the V12 modeling, topology, intersection, Boolean, exact-kernel, baking, deformation, simulation, rendering, automation, hardening, fuzzing, and bounded-workspace gates. Physical GPU and XR-headset certification are excluded from the agreed headless scope and must remain explicitly identified as exclusions rather than passes.
+The production test chain includes the V12 modeling, topology, intersection, Boolean, exact-kernel, baking, deformation, simulation, rendering, automation, hardening, fuzzing, isolated Node main-thread/worker/child-process replay, and bounded-workspace gates. Physical GPU and XR-headset certification are excluded from the agreed headless scope and must remain explicitly identified as exclusions rather than passes.
 
 The machine-enforced and human-readable unsupported-difference boundary is maintained in `docs/V12-UNSUPPORTED-DIFFERENCES.md` and by `UnsupportedDifferenceRegistry`.
 

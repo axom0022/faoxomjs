@@ -186,7 +186,7 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:exact-kernel && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:simulation && npm run validate:v12:rendering && npm run validate:v12:realtime-world && npm run validate:v12:automation && npm run validate:v12:cooking && npm run validate:v12:network-rpc && npm run validate:v12:profiling && npm run validate:v12:deployment && npm run validate:v12:hardening-runtime && npm run validate:v12:hardening && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:exact-kernel && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:simulation && npm run validate:v12:rendering && npm run validate:v12:realtime-world && npm run validate:v12:automation && npm run validate:v12:cooking && npm run validate:v12:network-rpc && npm run validate:v12:profiling && npm run validate:v12:deployment && npm run validate:v12:hardening-runtime && npm run validate:v12:cross-context && npm run validate:v12:hardening && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
@@ -201,6 +201,7 @@
     "validate:v12:profiling": "node scripts/validate-v12-headless-profiling.mjs",
     "validate:v12:deployment": "node scripts/validate-v12-deployment-contracts.mjs",
     "validate:v12:hardening-runtime": "node scripts/validate-v12-hardening-runtime.mjs",
+    "validate:v12:cross-context": "node scripts/validate-v12-cross-context.mjs",
     "validate:v12:hardening": "node scripts/validate-v12-parity-hardening.mjs",
     "validate:v12:modeling-fuzz": "node scripts/fuzz-v12-modeling.mjs",
     "benchmark:v12:modeling": "node benchmarks/v12-modeling-production.mjs",
