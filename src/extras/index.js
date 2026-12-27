@@ -95,6 +95,7 @@ export * from "./StateArchive.js";
 
 export * from "./WorkflowRuntime.js";
 export * from "./HeadlessAutomation.js";
+export * from "./ParityCertification.js";
 
 export * from "./Decal.js";
 

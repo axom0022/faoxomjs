@@ -476,3 +476,8 @@ export class AutomationEventBus { on(type:string,listener:(event:any)=>void):()=
 export class AutomationOperatorRegistry { constructor(data:HeadlessDataAPI,options?:any); register(id:string,specification:any):this; call(id:string,properties?:any,options?:any):Promise<any>; undo():boolean; reflect():any[]; report():any; }
 export class AutomationDependencyGraph { nodes:Map<string,any>; add(id:string,dependencies:string[],evaluate:Function):this; order():string[]; invalidate(id:string):number; evaluate(id:string,context?:any):Promise<any>; report():any; }
 export class HeadlessAutomationRuntime { data:HeadlessDataAPI; context:AutomationContext; events:AutomationEventBus; operators:AutomationOperatorRegistry; dependencies:AutomationDependencyGraph; constructor(options?:any); report():any; }
+export class ParityCertificationMatrix { constructor(options?:{program?:string}); define(id:string,options?:any):this; pass(id:string,evidence:any):this; fail(id:string,diagnostics:any):this; exclude(id:string,reason:string):this; certify():any; toJSON():any; report():any; static fromJSON(data:any):ParityCertificationMatrix; }
+export class DeterministicReplayHarness { constructor(options?:{repetitions?:number}); add(id:string,scenario:Function):this; run(context?:any):Promise<any>; report():any; }
+export class SerializationMigrationRegistry { register(format:string,from:number,to:number,migrate:Function):this; migrate(format:string,value:any,targetVersion:number):any; report():any; }
+export function certificationHash(value:any):string;
+export function certificationStable(value:any):string;
