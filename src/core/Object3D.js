@@ -177,31 +177,38 @@ class Object3D {
         return this;
     }
     rotateOnAxis(zadba, zadbb) {
-        this.quaternion.multiply((new Quaternion).setFromAxisAngle(zadba, zadbb));
-        return this;
+        var q = this.quaternion, half = zadbb * .5, s = Math.sin(half), bx = zadba.x * s, by = zadba.y * s, bz = zadba.z * s, bw = Math.cos(half), x = q.x, y = q.y, z = q.z, w = q.w;
+        q.set(x * bw + w * bx + y * bz - z * by, y * bw + w * by + z * bx - x * bz, z * bw + w * bz + x * by - y * bx, w * bw - x * bx - y * by - z * bz); return this;
     }
     rotateX(zadba) {
-        return this.rotateOnAxis(new Vector3(1, 0, 0), zadba);
+        var q = this.quaternion, half = zadba * .5, s = Math.sin(half), c = Math.cos(half), x = q.x, y = q.y, z = q.z, w = q.w;
+        q.set(w * s + x * c, y * c + z * s, z * c - y * s, w * c - x * s); return this;
     }
     rotateY(zadba) {
-        return this.rotateOnAxis(new Vector3(0, 1, 0), zadba);
+        var q = this.quaternion, half = zadba * .5, s = Math.sin(half), c = Math.cos(half), x = q.x, y = q.y, z = q.z, w = q.w;
+        q.set(x * c - z * s, w * s + y * c, z * c + x * s, w * c - y * s); return this;
     }
     rotateZ(zadba) {
-        return this.rotateOnAxis(new Vector3(0, 0, 1), zadba);
+        var q = this.quaternion, half = zadba * .5, s = Math.sin(half), c = Math.cos(half), x = q.x, y = q.y, z = q.z, w = q.w;
+        q.set(x * c + y * s, y * c - x * s, w * s + z * c, w * c - z * s); return this;
     }
     translateOnAxis(zadba, zadbb) {
-        this.position.add(zadba.clone().applyQuaternion(this.quaternion).multiplyScalar(zadbb));
-        this.matrixWorldNeedsUpdate = true;
-        return this;
+        var q = this.quaternion, ax = zadba.x, ay = zadba.y, az = zadba.z, qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+        var ix = qw * ax + qy * az - qz * ay, iy = qw * ay + qz * ax - qx * az, iz = qw * az + qx * ay - qy * ax, iw = -qx * ax - qy * ay - qz * az, p = this.position;
+        p.x += (ix * qw + iw * -qx + iy * -qz - iz * -qy) * zadbb; p.y += (iy * qw + iw * -qy + iz * -qx - ix * -qz) * zadbb; p.z += (iz * qw + iw * -qz + ix * -qy - iy * -qx) * zadbb;
+        this.matrixWorldNeedsUpdate = true; return this;
     }
     translateX(zadba) {
-        return this.translateOnAxis(new Vector3(1, 0, 0), zadba);
+        var q = this.quaternion, x = q.x, y = q.y, z = q.z, w = q.w, p = this.position;
+        p.x += (w * w + x * x - y * y - z * z) * zadba; p.y += 2 * (x * y + w * z) * zadba; p.z += 2 * (x * z - w * y) * zadba; this.matrixWorldNeedsUpdate = true; return this;
     }
     translateY(zadba) {
-        return this.translateOnAxis(new Vector3(0, 1, 0), zadba);
+        var q = this.quaternion, x = q.x, y = q.y, z = q.z, w = q.w, p = this.position;
+        p.x += 2 * (x * y - w * z) * zadba; p.y += (w * w - x * x + y * y - z * z) * zadba; p.z += 2 * (y * z + w * x) * zadba; this.matrixWorldNeedsUpdate = true; return this;
     }
     translateZ(zadba) {
-        return this.translateOnAxis(new Vector3(0, 0, 1), zadba);
+        var q = this.quaternion, x = q.x, y = q.y, z = q.z, w = q.w, p = this.position;
+        p.x += 2 * (x * z + w * y) * zadba; p.y += 2 * (y * z - w * x) * zadba; p.z += (w * w - x * x - y * y + z * z) * zadba; this.matrixWorldNeedsUpdate = true; return this;
     }
     lookAt(zadba, zadbb, zadbc) {
         var zadbd;

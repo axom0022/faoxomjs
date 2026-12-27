@@ -202,7 +202,9 @@ class Vector3 {
         return this;
     }
     applyAxisAngle(zaowa, zaowb) {
-        return this.applyQuaternion((new Quaternion).setFromAxisAngle(zaowa, zaowb));
+        var half = zaowb * .5, s = Math.sin(half), qx = zaowa.x * s, qy = zaowa.y * s, qz = zaowa.z * s, qw = Math.cos(half), x = this.x, y = this.y, z = this.z;
+        var ix = qw*x+qy*z-qz*y, iy = qw*y+qz*x-qx*z, iz = qw*z+qx*y-qy*x, iw = -qx*x-qy*y-qz*z;
+        this.x=ix*qw+iw*-qx+iy*-qz-iz*-qy; this.y=iy*qw+iw*-qy+iz*-qx-ix*-qz; this.z=iz*qw+iw*-qz+ix*-qy-iy*-qx; return this;
     }
     setFromMatrixPosition(zaowa) {
         var zaowb = zaowa.elements;

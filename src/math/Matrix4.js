@@ -4,6 +4,8 @@ import { Vector3 } from "./Vector3.js";
 
 import { faoxomvalue } from "./faoxomvalue.js";
 
+var matrix4decomposescratch = null;
+
 class Matrix4 {
     constructor() {
         this.elements = new Float64Array(16);
@@ -182,23 +184,18 @@ class Matrix4 {
     }
     decompose(zaoga, zaogb, zaogc) {
         var zaogd = this.elements;
-        var zaoge = new Vector3(zaogd[0], zaogd[1], zaogd[2]).length();
-        var zaogf = new Vector3(zaogd[4], zaogd[5], zaogd[6]).length();
-        var zaogg = new Vector3(zaogd[8], zaogd[9], zaogd[10]).length();
+        var zaoge = Math.hypot(zaogd[0], zaogd[1], zaogd[2]);
+        var zaogf = Math.hypot(zaogd[4], zaogd[5], zaogd[6]);
+        var zaogg = Math.hypot(zaogd[8], zaogd[9], zaogd[10]);
         if (this.determinant() < 0) zaoge = -zaoge;
         zaoga.set(zaogd[12], zaogd[13], zaogd[14]);
         zaogc.set(zaoge, zaogf, zaogg);
-        var zaogh = this.clone();
-        var zaogi = zaogh.elements;
-        zaogi[0] /= zaoge;
-        zaogi[1] /= zaoge;
-        zaogi[2] /= zaoge;
-        zaogi[4] /= zaogf;
-        zaogi[5] /= zaogf;
-        zaogi[6] /= zaogf;
-        zaogi[8] /= zaogg;
-        zaogi[9] /= zaogg;
-        zaogi[10] /= zaogg;
+        if (!matrix4decomposescratch) matrix4decomposescratch = new Matrix4;
+        var zaogh = matrix4decomposescratch, zaogi = zaogh.elements; zaogi.set(zaogd);
+        var invx = zaoge ? 1 / zaoge : 0, invy = zaogf ? 1 / zaogf : 0, invz = zaogg ? 1 / zaogg : 0;
+        zaogi[0] *= invx; zaogi[1] *= invx; zaogi[2] *= invx;
+        zaogi[4] *= invy; zaogi[5] *= invy; zaogi[6] *= invy;
+        zaogi[8] *= invz; zaogi[9] *= invz; zaogi[10] *= invz;
         zaogb.setFromRotationMatrix(zaogh);
         return this;
     }
@@ -212,15 +209,13 @@ class Matrix4 {
         return this.set(2 * zaogg, 0, 0, -zaogj, 0, 2 * zaogh, 0, -zaogk, 0, 0, -2 * zaogi, -zaogl, 0, 0, 0, 1);
     }
     lookAt(zaoga, zaogb, zaogc) {
-        var zaogd = (new Vector3).subVectors(zaoga, zaogb).normalize();
-        if (zaogd.lengthSq() === 0) zaogd.z = 1;
-        var zaoge = (new Vector3).crossVectors(zaogc, zaogd).normalize();
-        if (zaoge.lengthSq() === 0) {
-            zaogd.x += 1e-4;
-            zaoge.crossVectors(zaogc, zaogd).normalize();
-        }
-        var zaogf = (new Vector3).crossVectors(zaogd, zaoge);
-        return this.set(zaoge.x, zaogf.x, zaogd.x, zaoga.x, zaoge.y, zaogf.y, zaogd.y, zaoga.y, zaoge.z, zaogf.z, zaogd.z, zaoga.z, 0, 0, 0, 1);
+        var zx = zaoga.x - zaogb.x, zy = zaoga.y - zaogb.y, zz = zaoga.z - zaogb.z, length = Math.hypot(zx, zy, zz);
+        if (!length) { zx = 0; zy = 0; zz = 1; } else { length = 1 / length; zx *= length; zy *= length; zz *= length; }
+        var xx = zaogc.y * zz - zaogc.z * zy, xy = zaogc.z * zx - zaogc.x * zz, xz = zaogc.x * zy - zaogc.y * zx; length = Math.hypot(xx, xy, xz);
+        if (!length) { zx += 1e-4; xx = zaogc.y * zz - zaogc.z * zy; xy = zaogc.z * zx - zaogc.x * zz; xz = zaogc.x * zy - zaogc.y * zx; length = Math.hypot(xx, xy, xz); }
+        if (length) { length = 1 / length; xx *= length; xy *= length; xz *= length; }
+        var yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+        return this.set(xx, yx, zx, zaoga.x, xy, yy, zy, zaoga.y, xz, yz, zz, zaoga.z, 0, 0, 0, 1);
     }
 }
 
@@ -239,7 +234,11 @@ Matrix4.prototype.multiplyScalar = function(zaoga) {
 };
 
 Matrix4.prototype.scale = function(zaoga) {
-    return this.multiply((new Matrix4).makeScale(zaoga.x, zaoga.y, zaoga.z));
+    var e = this.elements, x = zaoga.x, y = zaoga.y, z = zaoga.z;
+    e[0] *= x; e[1] *= x; e[2] *= x; e[3] *= x;
+    e[4] *= y; e[5] *= y; e[6] *= y; e[7] *= y;
+    e[8] *= z; e[9] *= z; e[10] *= z; e[11] *= z;
+    return this;
 };
 
 Matrix4.prototype.setPosition = function(zaoga, zaogb, zaogc) {
@@ -264,7 +263,8 @@ Matrix4.prototype.extractBasis = function(zaoga, zaogb, zaogc) {
 };
 
 Matrix4.prototype.makeRotationAxis = function(zaoga, zaogb) {
-    return this.makeRotationFromQuaternion((new Quaternion).setFromAxisAngle(zaoga, zaogb));
+    var x = zaoga.x, y = zaoga.y, z = zaoga.z, c = Math.cos(zaogb), s = Math.sin(zaogb), t = 1 - c;
+    return this.set(t*x*x+c,t*x*y-s*z,t*x*z+s*y,0,t*x*y+s*z,t*y*y+c,t*y*z-s*x,0,t*x*z-s*y,t*y*z+s*x,t*z*z+c,0,0,0,0,1);
 };
 
 Matrix4.prototype.makeRotationFromEuler = function(zaoga) {

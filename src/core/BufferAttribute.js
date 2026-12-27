@@ -1,5 +1,7 @@
 import { StaticDrawUsage } from "./StaticDrawUsage.js";
 
+var floatHalfBuffer = new ArrayBuffer(4), floatHalfFloatView = new Float32Array(floatHalfBuffer), floatHalfIntView = new Uint32Array(floatHalfBuffer);
+
 class BufferAttribute {
     constructor(zacda, zacdb, zacdc) {
         this.array = zacda || new Float32Array;
@@ -89,9 +91,8 @@ function floatToHalf(value) {
     if (Number.isNaN(value)) return 32256;
     if (value === Infinity) return 31744;
     if (value === -Infinity) return 64512;
-    var floatView = new Float32Array(1), intView = new Uint32Array(floatView.buffer);
-    floatView[0] = value;
-    var bits = intView[0], sign = bits >>> 16 & 32768, exponent = (bits >>> 23 & 255) - 127 + 15, mantissa = bits & 8388607;
+    floatHalfFloatView[0] = value;
+    var bits = floatHalfIntView[0], sign = bits >>> 16 & 32768, exponent = (bits >>> 23 & 255) - 127 + 15, mantissa = bits & 8388607;
     if (exponent <= 0) {
         if (exponent < -10) return sign;
         mantissa = (mantissa | 8388608) >>> 1 - exponent;

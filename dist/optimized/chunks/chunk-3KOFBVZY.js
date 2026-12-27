@@ -1,0 +1,1 @@
+import{a as i}from"./chunk-H2LGTEPB.js";import{a as p}from"./chunk-M3ORR6PM.js";import{a as s}from"./chunk-6WLLGTSQ.js";var r=class extends i{constructor(t,e){super(t,e),this.type="LineSegments"}};r.prototype.isLineSegments=!0;var o=class extends p{constructor(t,e){super(t,e||new s),this.type="Points"}};o.prototype.isPoints=!0;export{r as a,o as b};

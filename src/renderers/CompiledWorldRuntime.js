@@ -28,6 +28,10 @@ class CompiledWorldRuntime {
         this.attached = false;
         this.pending = null;
         this.prepareResult = { visible: 0, rejected: 0, plan: this.plan };
+        this.visibilityObject = { id: 0, version: 0, bounds: null, projectedPixels: 0, levels: null };
+        this.visibilityContext = { cameraToken: null, planes: null, occlusion: null };
+        this.visibilityResult = { visible: true, reason: "visible", confidence: 0, lod: null };
+        this.visibilityOcclusion = function(value) { return this.evidence.evidence(value); }.bind(this);
         this.requiresVisibilityEvaluation = true;
         this.costmodel = options.costModel || new ExecutionCostModel(options.costOptions);
         this.costmodel.register("prepare");
@@ -128,8 +132,9 @@ class CompiledWorldRuntime {
                 continue;
             }
             if (!bounds) { this.plan.setVisibility(record, source.visible !== false, record.lod); visible += record.visible ? 1 : 0; rejected += record.visible ? 0 : 1; continue; }
-            var object = { id: record.id, version: source.version || source._transformVersion || source.matrixWorldVersion || 0, bounds: bounds, projectedPixels: this.projected(record, camera), levels: source.lodLevels || source.levels };
-            var result = this.visibility.test(object, { cameraToken: this.visibility.cameraToken, planes: planes, occlusion: this.evidence ? function(value) { return this.evidence.evidence(value); }.bind(this) : null });
+            var object = this.visibilityObject; object.id = record.id; object.version = source.version || source._transformVersion || source.matrixWorldVersion || 0; object.bounds = bounds; object.projectedPixels = this.projected(record, camera); object.levels = source.lodLevels || source.levels;
+            var visibilityContext = this.visibilityContext; visibilityContext.cameraToken = this.visibility.cameraToken; visibilityContext.planes = planes; visibilityContext.occlusion = this.evidence ? this.visibilityOcclusion : null;
+            var result = this.visibility.testInto(object, visibilityContext, this.visibilityResult, record.lod || (record.lod = {}));
             this.plan.setVisibility(record, result.visible && source.visible !== false, result.lod);
             source.compiledVisibility = record.visible;
             source.compiledLOD = result.lod;

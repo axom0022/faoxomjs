@@ -1,5 +1,19 @@
 # Changelog
 
+## v12.5.0
+
+FaoxomJS 12.5 directly accelerates engine hot paths and reduces steady-state garbage without adding replacement APIs.
+
+- Added allocation-stable compiled-world visibility evaluation: retained query/context/result storage and per-record LOD output replace per-object, per-frame temporary objects and bound closures; an alternating 20,000-object, 15-frame local fixture measured approximately 1.9x higher throughput.
+- Added `ConservativeVisibilitySystem.testInto()` and `selectLodInto()` while preserving the existing allocating methods and their behavior.
+- Reworked matrix decomposition to reuse scratch storage and scalar scale extraction; release validation measured approximately 6–8x over the former allocating algorithm in repeated local fixtures, with a permanent minimum 2x gate.
+- Removed temporary quaternion/vector allocation from object rotation and translation operations, including specialized X/Y/Z paths.
+- Removed temporary vectors from matrix look-at and temporary quaternions from axis rotation.
+- Reduced quaternion mutation callbacks to exactly one per multiply or rotation-matrix conversion and removed allocation from unit-vector conversion.
+- Reused scalar float/half conversion bit storage instead of allocating typed arrays for every value.
+- Added permanent numerical-equivalence, callback-count, stable-storage, Float16, and hot-path performance gates.
+- Rejected a proposed execution-plan cache rewrite after alternating benchmarks found regressions; the released plan implementation remains unchanged.
+
 ## v12.4.1
 
 FaoxomJS 12.4.1 applies the complete-entry optimization directly to `faoxomjs` and removes the redundant `faoxomjs/full` entry.

@@ -1,0 +1,1 @@
+import{e as t}from"./chunk-EET5BNPI.js";import{a as s}from"./chunk-52JUZTOQ.js";var i=class extends t{constructor(e){e=e||{},super(e),this.type="PointsMaterial",this.size=s(e.size,1),this.sizeAttenuation=e.sizeAttenuation!==!1}};export{i as a};

@@ -1,1 +1,0 @@
-import{a as o}from"./chunk-SFYOKSQU.js";import{a as i}from"./chunk-UFDUZM6T.js";var s=class extends o{constructor(t){t=t||{},super(t),this.type="LineMaterial",this.width=i(t.width,.05),this.side="double"}};export{s as a};

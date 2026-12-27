@@ -1,5 +1,3 @@
-import { Vector3 } from "./Vector3.js";
-
 import { faoxomclamp } from "./faoxomclamp.js";
 
 import { faoxomvalue } from "./faoxomvalue.js";
@@ -94,20 +92,13 @@ class Quaternion {
         return this.multiplyQuaternions(zaona, this);
     }
     multiplyQuaternions(zaona, zaonb) {
-        var zaonc = zaona.x;
-        var zaond = zaona.y;
-        var zaone = zaona.z;
-        var zaonf = zaona.w;
-        var zaong = zaonb.x;
-        var zaonh = zaonb.y;
-        var zaoni = zaonb.z;
-        var zaonj = zaonb.w;
-        this.x = zaonc * zaonj + zaonf * zaong + zaond * zaoni - zaone * zaonh;
-        this.y = zaond * zaonj + zaonf * zaonh + zaone * zaong - zaonc * zaoni;
-        this.z = zaone * zaonj + zaonf * zaoni + zaonc * zaonh - zaond * zaong;
-        this.w = zaonf * zaonj - zaonc * zaong - zaond * zaonh - zaone * zaoni;
-        this.onChange(this);
-        return this;
+        var zaonc = zaona.x, zaond = zaona.y, zaone = zaona.z, zaonf = zaona.w;
+        var zaong = zaonb.x, zaonh = zaonb.y, zaoni = zaonb.z, zaonj = zaonb.w;
+        this._x = zaonc * zaonj + zaonf * zaong + zaond * zaoni - zaone * zaonh;
+        this._y = zaond * zaonj + zaonf * zaonh + zaone * zaong - zaonc * zaoni;
+        this._z = zaone * zaonj + zaonf * zaoni + zaonc * zaonh - zaond * zaong;
+        this._w = zaonf * zaonj - zaonc * zaong - zaond * zaonh - zaone * zaoni;
+        this.onChange(this); return this;
     }
     setFromAxisAngle(zaona, zaonb) {
         var zaonc = zaonb * .5;
@@ -115,13 +106,10 @@ class Quaternion {
         return this.set(zaona.x * zaond, zaona.y * zaond, zaona.z * zaond, Math.cos(zaonc));
     }
     setFromUnitVectors(zaona, zaonb) {
-        var zaonc = (new Vector3).crossVectors(zaona, zaonb);
-        var zaond = zaona.dot(zaonb) + 1;
-        if (zaond < 1e-6) {
-            if (Math.abs(zaona.x) > Math.abs(zaona.z)) return this.set(-zaona.y, zaona.x, 0, 0).normalize();
-            return this.set(0, -zaona.z, zaona.y, 0).normalize();
-        }
-        return this.set(zaonc.x, zaonc.y, zaonc.z, zaond).normalize();
+        var x, y, z, w = zaona.x * zaonb.x + zaona.y * zaonb.y + zaona.z * zaonb.z + 1;
+        if (w < 1e-6) { w = 0; if (Math.abs(zaona.x) > Math.abs(zaona.z)) { x = -zaona.y; y = zaona.x; z = 0; } else { x = 0; y = -zaona.z; z = zaona.y; } }
+        else { x = zaona.y * zaonb.z - zaona.z * zaonb.y; y = zaona.z * zaonb.x - zaona.x * zaonb.z; z = zaona.x * zaonb.y - zaona.y * zaonb.x; }
+        var length = Math.sqrt(x*x+y*y+z*z+w*w); if (!length) return this.set(0,0,0,1); length = 1/length; return this.set(x*length,y*length,z*length,w*length);
     }
     setFromEuler(zaona) {
         var zaonb = zaona.x;
@@ -164,35 +152,12 @@ class Quaternion {
     setFromRotationMatrix(zaona) {
         var zaonb = zaona.elements;
         var zaonc = zaonb[0], zaond = zaonb[4], zaone = zaonb[8], zaonf = zaonb[1], zaong = zaonb[5], zaonh = zaonb[9], zaoni = zaonb[2], zaonj = zaonb[6], zaonk = zaonb[10];
-        var zaonl = zaonc + zaong + zaonk;
-        var zaonm;
-        if (zaonl > 0) {
-            zaonm = .5 / Math.sqrt(zaonl + 1);
-            this.w = .25 / zaonm;
-            this.x = (zaonj - zaonh) * zaonm;
-            this.y = (zaone - zaoni) * zaonm;
-            this.z = (zaonf - zaond) * zaonm;
-        } else if (zaonc > zaong && zaonc > zaonk) {
-            zaonm = 2 * Math.sqrt(1 + zaonc - zaong - zaonk);
-            this.w = (zaonj - zaonh) / zaonm;
-            this.x = .25 * zaonm;
-            this.y = (zaond + zaonf) / zaonm;
-            this.z = (zaone + zaoni) / zaonm;
-        } else if (zaong > zaonk) {
-            zaonm = 2 * Math.sqrt(1 + zaong - zaonc - zaonk);
-            this.w = (zaone - zaoni) / zaonm;
-            this.x = (zaond + zaonf) / zaonm;
-            this.y = .25 * zaonm;
-            this.z = (zaonh + zaonj) / zaonm;
-        } else {
-            zaonm = 2 * Math.sqrt(1 + zaonk - zaonc - zaong);
-            this.w = (zaonf - zaond) / zaonm;
-            this.x = (zaone + zaoni) / zaonm;
-            this.y = (zaonh + zaonj) / zaonm;
-            this.z = .25 * zaonm;
-        }
-        this.onChange(this);
-        return this;
+        var zaonl = zaonc + zaong + zaonk, zaonm, x, y, z, w;
+        if (zaonl > 0) { zaonm = .5 / Math.sqrt(zaonl + 1); w = .25 / zaonm; x = (zaonj - zaonh) * zaonm; y = (zaone - zaoni) * zaonm; z = (zaonf - zaond) * zaonm; }
+        else if (zaonc > zaong && zaonc > zaonk) { zaonm = 2 * Math.sqrt(1 + zaonc - zaong - zaonk); w = (zaonj - zaonh) / zaonm; x = .25 * zaonm; y = (zaond + zaonf) / zaonm; z = (zaone + zaoni) / zaonm; }
+        else if (zaong > zaonk) { zaonm = 2 * Math.sqrt(1 + zaong - zaonc - zaonk); w = (zaone - zaoni) / zaonm; x = (zaond + zaonf) / zaonm; y = .25 * zaonm; z = (zaonh + zaonj) / zaonm; }
+        else { zaonm = 2 * Math.sqrt(1 + zaonk - zaonc - zaong); w = (zaonf - zaond) / zaonm; x = (zaone + zaoni) / zaonm; y = (zaonh + zaonj) / zaonm; z = .25 * zaonm; }
+        return this.set(x, y, z, w);
     }
 }
 

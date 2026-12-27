@@ -1,1 +1,0 @@
-import{e as r}from"./chunk-HW3M2JAC.js";import{a as e}from"./chunk-UFDUZM6T.js";var s=class extends r{constructor(t){super(t),this.type="BasicMaterial"}};var i=class extends r{constructor(t){t=t||{},super(t),this.type="LineBasicMaterial",this.linewidth=e(t.linewidth,1)}};export{s as a,i as b};
