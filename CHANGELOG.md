@@ -1,5 +1,18 @@
 # Changelog
 
+## v12.8.0
+
+FaoxomJS 12.8 adds the remaining modeling-workflow layer over the certified mesh, sculpt, UV, retopology, grooming, NURBS, and extension kernels.
+
+- Added `PrecisionModelingSession` with units, grid and incremental snapping, axis and plane constraints, constrained translation/rotation/scaling, vertex snapping, measurements, selection, and undo/redo.
+- Added `UVEditorSession` with UV selection, pins, seam marking, transforms, pixel-grid snapping, unwrap/pack integration, atlas diagnostics, and undo/redo.
+- Added `RetopologyWorkbench` with domain selection, transactional topology operators, BVH surface projection, relaxation, automatic starting topology, and undo/redo.
+- Added `SculptWorkbench` with reusable brush presets, interpolated path strokes, symmetry integration, dynamic-topology and voxel-remesh entry points, and workbench-level undo/redo.
+- Added `HairGroomWorkbench` with strand selection, combing, cutting, exact-length and radius editing, mirroring, deletion, card/tube compatibility, and undo/redo.
+- Added `ModelingInterchangeRegistry` with extensible codecs and certified OBJ, STL, PLY, and topology-JSON round trips.
+- Added permanent workflow certification spanning precision/CAD-style editing, UVs, manual retopology, sculpt interaction, grooming, and interchange.
+- Expanded `faoxomjs/modeling` from 139 to 145 exports while preserving all 857 root exports.
+
 ## v12.7.0
 
 FaoxomJS 12.7 adds the next certified modeling phase: a usable Geometry Nodes workbench and transactional modeling-extension lifecycle.

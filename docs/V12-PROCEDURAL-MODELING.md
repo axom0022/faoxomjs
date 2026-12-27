@@ -170,6 +170,31 @@ host.install({
 });
 ```
 
+## Interactive modeling workflows
+
+FaoxomJS exposes code-first workbench models that applications can connect to their own viewport, pointer, keyboard, and UI layers:
+
+- `PrecisionModelingSession` — units, grid snapping, axis/plane constraints, constrained transforms, vertex snapping, measurements, selection, and undo/redo.
+- `UVEditorSession` — selection, pins, seams, transforms, pixel-grid snapping, unwrapping, packing, overlap/density diagnostics, and undo/redo.
+- `RetopologyWorkbench` — vertex/edge/face selection, topology operators, BVH source-surface projection, relaxation, automatic initial retopology, and undo/redo.
+- `SculptWorkbench` — named brush presets, interpolated path strokes, symmetry, dynamic topology, voxel remeshing, and workbench undo/redo.
+- `HairGroomWorkbench` — strand selection, combing, cutting, length/radius editing, mirroring, deletion, and card/tube output compatibility.
+
+These classes deliberately contain no DOM or framework dependency. They retain deterministic modeling state while the host application chooses its viewport and interaction design.
+
+## Modeling interchange
+
+`ModelingInterchangeRegistry` provides extensible import/export codecs. The core registry includes OBJ, STL, PLY, and topology JSON, with explicit format hints or content detection.
+
+```js
+const interchange = new ModelingInterchangeRegistry();
+const geometry = await interchange.import(source, { format: "obj" });
+const stl = await interchange.export(geometry, "stl");
+interchange.register("studio-format", { import: decode, export: encode });
+```
+
+Interchange operates on geometry rather than requiring a scene wrapper. Topology output can be requested with `{ topology: true }` and an optional weld tolerance.
+
 ## Performance and determinism
 
 `AsyncModifierEvaluator` evaluates modifier stages cooperatively with progress events and `AbortSignal` cancellation. Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.
