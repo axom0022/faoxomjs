@@ -491,7 +491,7 @@ export function cookStable(value:any):string;
 export class CrossRuntimeMatrix { constructor(options?:any); runtime(id:string,options?:any):this; workload(id:string):this; record(workload:string,runtime:string,output:any,metrics?:any):this; certify(workload:string):any; report():any; }
 export class LongRunFuzzCampaign { constructor(options?:any); random():number; run(iterations:number,fixture:Function,options?:any):Promise<any>; checkpoint():any; restore(data:any):this; report():any; }
 export class ResourceLeakSentinel { constructor(options?:any); capture(provider:any):any; verify():any; report():any; }
-export class CrashRecoveryJournal { entries:any[]; constructor(options?:any); append(type:string,payload:any):string; checkpoint(state:any):any; recover(apply:Function,checkpoint?:any):any; report():any; }
+export class CrashRecoveryJournal { entries:any[]; checkpoints:any[]; constructor(options?:{maximumEntries?:number}); append(type:string,payload:any):string; checkpoint(state:any):any; recover(apply:Function,checkpoint?:any):any; verify():any; toJSON():any; report():any; static fromJSON(data:any,options?:{repair?:boolean}):CrashRecoveryJournal; }
 export class DeploymentContract { constructor(options?:any); target(id:string,options?:any):this; artifact(id:string,data:any,options?:any):this; validate():any; compatible(runtime?:any):any; manifest():any; report():any; }
 export class AtomicReleasePlan { constructor(options?:any); stage(id:string,options:{dependencies?:string[];run:Function;rollback?:Function}):this; order():string[]; execute(context?:any,options?:any):Promise<any>; report():any; }
 export function compareVersion(a:string,b:string):number;
