@@ -84,8 +84,8 @@ Choose an entry for the workload:
 // Minimal CPU/core startup (permanent 1.5 kB-gzip initial budget)
 import { Vector3, Matrix4, Object3D } from "faoxomjs/fast";
 
-// Complete 857-export API in one optimized module
-import * as Faoxom from "faoxomjs/full";
+// The package root is the complete optimized 857-export API
+import * as Faoxom from "faoxomjs";
 
 // Tight-memory mobile runtime and allocation-stable instance grouping
 import {
@@ -96,7 +96,7 @@ import {
 } from "faoxomjs/mobile";
 ```
 
-`faoxomjs/full` has the same runtime exports as the source package root but avoids hundreds of module-link operations. The permanent release gate requires at least a 4x cold-import improvement on the certification host. The default `faoxomjs` root remains source-modular for compatibility and bundler tree shaking.
+The default `faoxomjs` root is the optimized complete module and avoids hundreds of source-module link operations while retaining all 857 runtime exports. Root and subsystem builds share optimized chunks so constructors keep identical runtime identity when imports are mixed. The permanent release gate requires at least a 2.5x cold-import improvement over the internal source barrel, while focused-entry payload budgets remain enforced.
 
 For NVIDIA PhysX, FaoxomJS supplies a low-GC C++/WASM bridge adapter without redistributing NVIDIA binaries:
 

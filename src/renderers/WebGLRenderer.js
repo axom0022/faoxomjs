@@ -1,20 +1,20 @@
-import { OrthographicCamera, PerspectiveCamera } from "faoxomjs";
+import { OrthographicCamera, PerspectiveCamera } from "../../esm/index.js";
 
-import { ACESFilmicToneMapping, AdditiveBlending, BackSide, DoubleSide, FrontSide, MultiplyBlending, NormalBlending, ReinhardToneMapping, SRGBColorSpace, SubtractiveBlending, faoxomprepareshadersource, faoxomstate } from "faoxomjs";
+import { ACESFilmicToneMapping, AdditiveBlending, BackSide, DoubleSide, FrontSide, MultiplyBlending, NormalBlending, ReinhardToneMapping, SRGBColorSpace, SubtractiveBlending, faoxomprepareshadersource, faoxomstate } from "../../esm/index.js";
 
-import { faoxomfrustumvisible } from "faoxomjs";
+import { faoxomfrustumvisible } from "../../esm/index.js";
 
-import { Light } from "faoxomjs";
+import { Light } from "../../esm/index.js";
 
-import { LTCLookup } from "faoxomjs";
+import { LTCLookup } from "../../esm/index.js";
 
-import { BlenderFidelityProfile } from "faoxomjs";
+import { BlenderFidelityProfile } from "../../esm/index.js";
 
-import { BasicMaterial, LineBasicMaterial, LineMaterial, Material, PointsMaterial, ShaderMaterial } from "faoxomjs";
+import { BasicMaterial, LineBasicMaterial, LineMaterial, Material, PointsMaterial, ShaderMaterial } from "../../esm/index.js";
 
-import { Color, Matrix3, Matrix4, Vector2, Vector3, Vector4, faoxomclamp, faoxomvalue } from "faoxomjs";
+import { Color, Matrix3, Matrix4, Vector2, Vector3, Vector4, faoxomclamp, faoxomvalue } from "../../esm/index.js";
 
-import { InstancedMesh, LOD, Line, LineLoop, LineSegments, Mesh, Points, Sprite } from "faoxomjs";
+import { InstancedMesh, LOD, Line, LineLoop, LineSegments, Mesh, Points, Sprite } from "../../esm/index.js";
 
 import { OcclusionCuller } from "./OcclusionCuller.js";
 

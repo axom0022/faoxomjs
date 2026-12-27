@@ -1,13 +1,13 @@
 {
   "name": "faoxomjs",
-  "version": "12.4.0",
+  "version": "12.4.1",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
-  "main": "./esm/index.js",
-  "module": "./esm/index.js",
+  "main": "./dist/optimized/index.js",
+  "module": "./dist/optimized/index.js",
   "types": "./esm/index.d.ts",
-  "unpkg": "./esm/index.js",
-  "jsdelivr": "./esm/index.js",
+  "unpkg": "./dist/optimized/index.js",
+  "jsdelivr": "./dist/optimized/index.js",
   "sideEffects": [
     "./src/core/namespace.js",
     "./src/index.js",
@@ -16,8 +16,8 @@
   "exports": {
     ".": {
       "types": "./esm/index.d.ts",
-      "import": "./esm/index.js",
-      "default": "./esm/index.js"
+      "import": "./dist/optimized/index.js",
+      "default": "./dist/optimized/index.js"
     },
     "./namespace": {
       "types": "./esm/namespace.d.ts",
@@ -26,15 +26,18 @@
     },
     "./math": {
       "types": "./esm/math.d.ts",
-      "default": "./esm/math.js"
+      "import": "./dist/optimized/math.js",
+      "default": "./dist/optimized/math.js"
     },
     "./core": {
       "types": "./esm/core.d.ts",
-      "default": "./esm/core.js"
+      "import": "./dist/optimized/core.js",
+      "default": "./dist/optimized/core.js"
     },
     "./decoders": {
       "types": "./esm/decoders.d.ts",
-      "default": "./esm/decoders.js"
+      "import": "./dist/optimized/decoders.js",
+      "default": "./dist/optimized/decoders.js"
     },
     "./browser": {
       "types": "./esm/browser.d.ts",
@@ -48,80 +51,98 @@
     },
     "./performance": {
       "types": "./esm/performance.d.ts",
-      "default": "./esm/performance.js"
+      "import": "./dist/optimized/performance.js",
+      "default": "./dist/optimized/performance.js"
     },
     "./runtime": {
       "types": "./esm/runtime.d.ts",
-      "default": "./esm/runtime.js"
+      "import": "./dist/optimized/runtime.js",
+      "default": "./dist/optimized/runtime.js"
     },
     "./world": {
       "types": "./esm/world.d.ts",
-      "default": "./esm/world.js"
+      "import": "./dist/optimized/world.js",
+      "default": "./dist/optimized/world.js"
     },
     "./geometry": {
       "types": "./esm/geometry.d.ts",
-      "default": "./esm/geometry.js"
+      "import": "./dist/optimized/geometry.js",
+      "default": "./dist/optimized/geometry.js"
     },
     "./materials": {
       "types": "./esm/materials.d.ts",
-      "default": "./esm/materials.js"
+      "import": "./dist/optimized/materials.js",
+      "default": "./dist/optimized/materials.js"
     },
     "./modeling": {
       "types": "./esm/modeling.d.ts",
-      "default": "./esm/modeling.js"
+      "import": "./dist/optimized/modeling.js",
+      "default": "./dist/optimized/modeling.js"
     },
     "./textures": {
       "types": "./esm/textures.d.ts",
-      "default": "./esm/textures.js"
+      "import": "./dist/optimized/textures.js",
+      "default": "./dist/optimized/textures.js"
     },
     "./lighting": {
       "types": "./esm/lighting.d.ts",
-      "default": "./esm/lighting.js"
+      "import": "./dist/optimized/lighting.js",
+      "default": "./dist/optimized/lighting.js"
     },
     "./postprocessing": {
       "types": "./esm/postprocessing.d.ts",
-      "default": "./esm/postprocessing.js"
+      "import": "./dist/optimized/postprocessing.js",
+      "default": "./dist/optimized/postprocessing.js"
     },
     "./physics": {
       "types": "./esm/physics.d.ts",
-      "default": "./esm/physics.js"
+      "import": "./dist/optimized/physics.js",
+      "default": "./dist/optimized/physics.js"
     },
     "./physxom": {
       "types": "./esm/physxom.d.ts",
-      "default": "./esm/physxom.js"
+      "import": "./dist/optimized/physxom.js",
+      "default": "./dist/optimized/physxom.js"
     },
     "./compute": {
       "types": "./esm/compute.d.ts",
-      "default": "./esm/compute.js"
+      "import": "./dist/optimized/compute.js",
+      "default": "./dist/optimized/compute.js"
     },
     "./loaders": {
       "types": "./esm/loaders.d.ts",
-      "default": "./esm/loaders.js"
+      "import": "./dist/optimized/loaders.js",
+      "default": "./dist/optimized/loaders.js"
     },
     "./audio": {
       "types": "./esm/audio.d.ts",
-      "default": "./esm/audio.js"
+      "import": "./dist/optimized/audio.js",
+      "default": "./dist/optimized/audio.js"
     },
     "./animation": {
       "types": "./esm/animation.d.ts",
-      "default": "./esm/animation.js"
+      "import": "./dist/optimized/animation.js",
+      "default": "./dist/optimized/animation.js"
     },
     "./xr": {
       "types": "./esm/xr.d.ts",
-      "default": "./esm/xr.js"
+      "import": "./dist/optimized/xr.js",
+      "default": "./dist/optimized/xr.js"
     },
     "./react": {
       "types": "./esm/react.d.ts",
-      "default": "./esm/react.js"
+      "import": "./dist/optimized/react.js",
+      "default": "./dist/optimized/react.js"
     },
     "./react-fiber": {
       "types": "./esm/react-fiber.d.ts",
-      "import": "./esm/react-fiber.js",
-      "default": "./esm/react-fiber.js"
+      "import": "./dist/optimized/react-fiber.js",
+      "default": "./dist/optimized/react-fiber.js"
     },
     "./controls": {
       "types": "./esm/controls.d.ts",
-      "default": "./esm/controls.js"
+      "import": "./dist/optimized/controls.js",
+      "default": "./dist/optimized/controls.js"
     },
     "./bindings/react": {
       "default": "./bindings/react/index.js"
@@ -140,32 +161,33 @@
     },
     "./kernel": {
       "types": "./esm/kernel.d.ts",
-      "default": "./esm/kernel.js"
+      "import": "./dist/optimized/kernel.js",
+      "default": "./dist/optimized/kernel.js"
     },
     "./rendering": {
       "types": "./esm/rendering.d.ts",
-      "default": "./esm/rendering.js"
+      "import": "./dist/optimized/rendering.js",
+      "default": "./dist/optimized/rendering.js"
     },
     "./renderer": {
       "types": "./esm/renderer.d.ts",
-      "default": "./esm/renderer.js"
+      "import": "./dist/optimized/renderer.js",
+      "default": "./dist/optimized/renderer.js"
     },
     "./gui3d": {
       "types": "./esm/gui3d.d.ts",
-      "default": "./esm/gui3d.js"
+      "import": "./dist/optimized/gui3d.js",
+      "default": "./dist/optimized/gui3d.js"
     },
     "./tooling": {
       "types": "./esm/tooling.d.ts",
-      "default": "./esm/tooling.js"
+      "import": "./dist/optimized/tooling.js",
+      "default": "./dist/optimized/tooling.js"
     },
     "./xr-runtime": {
       "types": "./esm/xr-runtime.d.ts",
-      "default": "./esm/xr-runtime.js"
-    },
-    "./full": {
-      "types": "./esm/index.d.ts",
-      "import": "./dist/faoxom.full.min.js",
-      "default": "./dist/faoxom.full.min.js"
+      "import": "./dist/optimized/xr-runtime.js",
+      "default": "./dist/optimized/xr-runtime.js"
     },
     "./mobile": {
       "types": "./esm/mobile.d.ts",
@@ -177,7 +199,7 @@
     "FaoxomJs.d.ts",
     "dist/faoxom.module.min.js",
     "dist/faoxom.fast.min.js",
-    "dist/faoxom.full.min.js",
+    "dist/optimized",
     "esm",
     "src",
     "bindings",
@@ -284,7 +306,7 @@
     "validate:v12:topology-scale": "node scripts/validate-v12-topology-scale.mjs",
     "validate:v12:exact-kernel": "node scripts/validate-v12-exact-kernel.mjs",
     "validate:v12:public-entries": "node scripts/validate-v12-public-entries.mjs",
-    "build:optimized-entries": "esbuild esm/fast.js --bundle --format=esm --platform=neutral --target=es2020 --minify --external:node:* --outfile=dist/faoxom.fast.min.js && esbuild esm/index.js --bundle --format=esm --platform=neutral --target=es2020 --minify --external:node:* --outfile=dist/faoxom.full.min.js",
+    "build:optimized-entries": "node scripts/build-optimized-entries.mjs",
     "validate:v12:mobile-native": "node scripts/validate-v12-mobile-native.mjs",
     "prepack": "npm run build:optimized-entries"
   },

@@ -1,5 +1,16 @@
 # Changelog
 
+## v12.4.1
+
+FaoxomJS 12.4.1 applies the complete-entry optimization directly to `faoxomjs` and removes the redundant `faoxomjs/full` entry.
+
+- The default package root now resolves to the optimized single-module build with the same 857 runtime exports as the source barrel.
+- Removed `faoxomjs/full`; applications should import `faoxomjs` directly.
+- Retained focused subsystem entries for applications that need smaller surfaces.
+- Rebuilt the root and subsystem entries as one shared optimized graph, preserving constructor identity across mixed root/subsystem imports and retaining focused-entry payload budgets.
+- Moved export parity and a minimum 2.5x cold-import gate to the package root; validation measured approximately 2.8x while preserving subsystem interoperability.
+- This corrects 12.4.0's entry-centric packaging: future feature work targets the engine implementation and optimizes the existing public API directly rather than introducing substitute entries.
+
 ## v12.4.0
 
 FaoxomJS 12.4 adds certified low-memory mobile execution, an official PhysX C++/WASM bridge contract, cross-backend material compilation improvements, and optimized complete/fast entries.

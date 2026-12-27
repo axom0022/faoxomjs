@@ -1,14 +1,14 @@
-import { ACESFilmicToneMapping, AdditiveBlending, DoubleSide, ReinhardToneMapping } from "faoxomjs";
+import { ACESFilmicToneMapping, AdditiveBlending, DoubleSide, ReinhardToneMapping } from "../../esm/index.js";
 
-import { DirectionalLight, Light } from "faoxomjs";
+import { DirectionalLight, Light } from "../../esm/index.js";
 
-import { BasicMaterial, LineBasicMaterial, LineMaterial, PointsMaterial, parallaxOcclusionEnabled, parallaxOcclusionWGSL } from "faoxomjs";
+import { BasicMaterial, LineBasicMaterial, LineMaterial, PointsMaterial, parallaxOcclusionEnabled, parallaxOcclusionWGSL } from "../../esm/index.js";
 
-import { Color, Matrix4, Vector3, faoxomvalue } from "faoxomjs";
+import { Color, Matrix4, Vector3, faoxomvalue } from "../../esm/index.js";
 
-import { InstancedMesh, Line, LineLoop, LineSegments, Mesh, Points } from "faoxomjs";
+import { InstancedMesh, Line, LineLoop, LineSegments, Mesh, Points } from "../../esm/index.js";
 
-import { CubeTexture } from "faoxomjs";
+import { CubeTexture } from "../../esm/index.js";
 
 import { GPUDrivenPipeline } from "./GPUDrivenPipeline.js";
 
