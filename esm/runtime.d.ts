@@ -469,3 +469,10 @@ export class FrameArena {
   reset(): this;
   report(): any;
 }
+
+export class HeadlessDataAPI { types:Map<string,any>; collections:Map<string,Map<string,any>>; constructor(); registerType(name:string,schema?:any):this; create(type:string,name:string,properties?:any):any; get(type:string,name:string):any; set(type:string,name:string,property:string,value:any):any; remove(type:string,name:string):boolean; list(type:string):any[]; snapshot():any; restore(state:any):this; report():any; }
+export class AutomationContext { constructor(values?:any); get(name:string):any; set(name:string,value:any):this; override<T>(values:any,callback:(context:AutomationContext)=>T):T; snapshot():any; restore(values:any):this; }
+export class AutomationEventBus { on(type:string,listener:(event:any)=>void):()=>void; emit(type:string,payload:any):any; }
+export class AutomationOperatorRegistry { constructor(data:HeadlessDataAPI,options?:any); register(id:string,specification:any):this; call(id:string,properties?:any,options?:any):Promise<any>; undo():boolean; reflect():any[]; report():any; }
+export class AutomationDependencyGraph { nodes:Map<string,any>; add(id:string,dependencies:string[],evaluate:Function):this; order():string[]; invalidate(id:string):number; evaluate(id:string,context?:any):Promise<any>; report():any; }
+export class HeadlessAutomationRuntime { data:HeadlessDataAPI; context:AutomationContext; events:AutomationEventBus; operators:AutomationOperatorRegistry; dependencies:AutomationDependencyGraph; constructor(options?:any); report():any; }

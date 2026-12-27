@@ -94,6 +94,7 @@ export * from "./RuntimeTelemetry.js";
 export * from "./StateArchive.js";
 
 export * from "./WorkflowRuntime.js";
+export * from "./HeadlessAutomation.js";
 
 export * from "./Decal.js";
 
