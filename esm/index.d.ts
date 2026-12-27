@@ -26,6 +26,7 @@ export type { PerceptualAccessibilityMode } from "./PerceptualAccessibilityFilte
 export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "./AdaptiveRendererRuntime.js";
 export type { AdaptiveRendererPolicy, AdaptiveRendererQuality } from "./AdaptiveRendererRuntime.js";
 export { WorldSubmissionExecutor } from "./WorldSubmissionExecutor.js";
+export { MobileInstanceBatcher } from "./mobile.js";
 export type { WorldSubmissionExecutorOptions } from "./WorldSubmissionExecutor.js";
 export { StaticMegaBuffer } from "./StaticMegaBuffer.js";
 export type { StaticMegaBufferHandle, StaticMegaBufferRange } from "./StaticMegaBuffer.js";

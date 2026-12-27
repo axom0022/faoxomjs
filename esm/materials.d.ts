@@ -267,11 +267,13 @@ export class NodeMaterial extends ShaderMaterial {
   normalNode: any;
   positionNode: any;
   contract: MaterialGraphContract;
+  shaderCache: Map<string, any>;
   constructor(parameters?: MaterialParameters & {contract?:MaterialGraphContract|Record<string,any>});
   compileShader(options?:string|Record<string,any>):any;
   compileGlsl(options?:Record<string,any>):any;
   compileWgsl(options?:Record<string,any>):any;
-  backendShaders():{glsl:any,wgsl:any};
+  invalidateShaders():this;
+  backendShaders(out?:{glsl?:any,wgsl?:any}):{glsl:any,wgsl:any};
   build(): void;
 }
 
@@ -363,3 +365,10 @@ export class FNMaterial extends Material {
   setEmissive(node: any): FNMaterial;
   buildFragment(engineFrag: string): string;
 }
+
+export function cameraExposureEV100(aperture:number,shutterSeconds:number,iso:number):number;
+export function exposureMultiplier(ev100:number,compensation?:number):number;
+export function acesToneMap(rgb:ArrayLike<number>,exposure?:number,out?:any):any;
+export const PHOTOMETRIC_PBR_GLSL:string;
+export const PHOTOMETRIC_PBR_WGSL:string;
+export class PhotometricCameraSettings { constructor(options?:any); aperture:number; shutterSeconds:number; iso:number; compensation:number; ev100():number; exposure():number; write(out:any,offset?:number):any; }

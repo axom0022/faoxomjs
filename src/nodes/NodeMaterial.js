@@ -28,16 +28,21 @@ class NodeMaterial extends Material {
         this.positionNode = options.positionNode || null;
         this.backend = options.backend || "glsl";
         this.contract = options.contract instanceof MaterialGraphContract ? options.contract : new MaterialGraphContract(options.contract || { strict: false });
+        this.shaderCache = new Map;
     }
     compileShader(options) {
         options = typeof options === "string" ? { backend: options } : options || {};
-        var compiled = compileNodeMaterial(this, options.backend || this.backend, options);
+        var backend = options.backend || this.backend, cacheable = options.cache === true && !options.scope, key = backend + ":" + (options.variant || "default");
+        if (cacheable && this.shaderCache.has(key)) return this.shaderCache.get(key);
+        var compiled = compileNodeMaterial(this, backend, options);
         compiled.contract = this.contract.validate();
+        if (cacheable) this.shaderCache.set(key, compiled);
         return compiled;
     }
-    compileGlsl(options) { return this.compileShader(Object.assign({}, options, { backend: "glsl" })); }
-    compileWgsl(options) { return this.compileShader(Object.assign({}, options, { backend: "wgsl" })); }
-    backendShaders() { return { glsl: this.compileGlsl(), wgsl: this.compileWgsl() }; }
+    invalidateShaders() { this.shaderCache.clear(); return this; }
+    compileGlsl(options) { options = options || {}; options.backend = "glsl"; return this.compileShader(options); }
+    compileWgsl(options) { options = options || {}; options.backend = "wgsl"; return this.compileShader(options); }
+    backendShaders(out) { out = out || {}; out.glsl = this.compileGlsl(); out.wgsl = this.compileWgsl(); return out; }
 }
 
 export { MaterialGraphContract, NodeMaterial };

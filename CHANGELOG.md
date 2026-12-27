@@ -1,5 +1,19 @@
 # Changelog
 
+## v12.4.0
+
+FaoxomJS 12.4 adds certified low-memory mobile execution, an official PhysX C++/WASM bridge contract, cross-backend material compilation improvements, and optimized complete/fast entries.
+
+- Added constrained, balanced, and performance memory profiles; deterministic budget eviction; a typed-array pool; and a resettable mobile frame arena.
+- Added allocation-stable hardware instance grouping for low-end mobile GPUs with bounded batch and instance counts.
+- Added `PhysXWasmBackend`, a bulk-transform, low-JS/WASM-boundary adapter for licensed/injected NVIDIA PhysX WASM builds. FaoxomJS does not redistribute a PhysX binary.
+- Added cached GLSL/WGSL node-material compilation and allocation-reusing dual-backend output.
+- Added photometric EV100 camera exposure, ACES tone mapping, and matching GLSL/WGSL shader functions.
+- Added `faoxomjs/mobile` for mobile memory and batching primitives while keeping `faoxomjs/fast` within its permanent initial-payload budget.
+- Added optimized single-module `faoxomjs/full` and `faoxomjs/fast` runtime entries while preserving the complete API and existing source entry.
+- Removed duplicate legacy build artifacts from the npm tarball allowlist (they remain in the GitHub repository), reducing the packed release despite adding the optimized entries.
+- Added a permanent gate requiring the optimized full entry to remain at least 4x faster than the source barrel with exactly the same exports; release validation measured approximately 5.5x (67.35 ms versus 371.55 ms) and the fast entry at approximately 8.2 ms. These are scoped software measurements, not universal device claims.
+
 ## v12.1.0
 
 FaoxomJS 12.1 adds a code-first production modeling suite for creating high-detail assets without imported source models.

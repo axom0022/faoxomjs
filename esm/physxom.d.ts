@@ -16,6 +16,10 @@ export class PhysXomWasmBackend { constructor(options: { bodyStore: PhysXomBodyS
 export function createPhysXomWasmBackend(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; wasmURL?: string | URL }): Promise<PhysXomWasmBackend>;
 export class PhysXomThreadedWasmBackend { constructor(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; threads?: number }); kind: "wasm-threads"; store: PhysXomBodyStore; workerCount: number; capabilities: Set<string>; init(): Promise<this>; step(dt: number): Promise<{ backend: string; bodies: number; threads: number; memoryBytes: number; zeroCopy: boolean }>; snapshot(): any; dispose(): Promise<this> }
 export function createPhysXomThreadedWasmBackend(options: { bodyStore: PhysXomBodyStore; gravity?: Vector3; wasmBytes?: BufferSource; threads?: number }): Promise<PhysXomThreadedWasmBackend>;
+export const REQUIRED_PHYSX_BRIDGE_METHODS: readonly string[];
+export function resolvePhysXModule(options: { module?: any; factory?: Function; importURL?: string; moduleOptions?: any }): Promise<any>;
+export class PhysXWasmBackend { constructor(options: any); capabilities: Set<string>; init(): Promise<this>; addBody(id: string|number, descriptor?: any): any; removeBody(id: string|number): boolean; step(dt: number, substeps?: number): Float32Array; sync(objects: Map<any,any>|Record<string,any>): this; report(): any; dispose(): this; }
+export function createPhysXWasmBackend(options: any): Promise<PhysXWasmBackend>;
 export class PhysXomAccelerator { constructor(options?: any); bodyStore: PhysXomBodyStore; backend: any; backendName: string | null; init(options?: any): Promise<this>; step(dt: number): any; capabilityReport(): any; dispose(): this }
 /** @deprecated Use PhysXomAccelerator for low-level batch execution. */
 export { PhysXomAccelerator as PhysXomBackendEngine };

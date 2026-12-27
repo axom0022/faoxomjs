@@ -24,6 +24,7 @@ export { DirtyFrameScheduler, installDirtyFrameScheduler } from "../src/renderer
 export { PerceptualAccessibilityFilter, perceptualmatrices } from "../src/renderers/PerceptualAccessibilityFilter.js";
 export { AdaptiveRendererRuntime, installAdaptiveRendererRuntime } from "../src/renderers/AdaptiveRendererRuntime.js";
 export { WorldSubmissionExecutor } from "../src/renderers/WorldSubmissionExecutor.js";
+export { MobileInstanceBatcher } from "../src/renderers/MobileInstanceBatcher.js";
 export { StaticMegaBuffer } from "../src/renderers/StaticMegaBuffer.js";
 export { BufferAttribute } from "./core.js";
 export { MegaGeometry } from "./geometry.js";

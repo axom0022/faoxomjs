@@ -1,6 +1,6 @@
 # FaoxomJS
 
-[![Package Version](https://img.shields.io/badge/version-12.0.0-green.svg)](package.json)
+[![Package Version](https://img.shields.io/badge/version-12.4.0-green.svg)](package.json)
 [![Zero Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](FaoxomJs.js)
 [![jsDelivr](https://data.jsdelivr.com/v1/package/gh/axom0022/faoxomjs/badge)](https://www.jsdelivr.com/package/gh/axom0022/faoxomjs)
 
@@ -77,6 +77,39 @@ Install the latest package from npm:
 ```bash
 npm install faoxomjs
 ```
+
+Choose an entry for the workload:
+
+```js
+// Minimal CPU/core startup (permanent 1.5 kB-gzip initial budget)
+import { Vector3, Matrix4, Object3D } from "faoxomjs/fast";
+
+// Complete 857-export API in one optimized module
+import * as Faoxom from "faoxomjs/full";
+
+// Tight-memory mobile runtime and allocation-stable instance grouping
+import {
+  MobileMemoryBudget,
+  MobileFrameArena,
+  TypedArrayPool,
+  MobileInstanceBatcher
+} from "faoxomjs/mobile";
+```
+
+`faoxomjs/full` has the same runtime exports as the source package root but avoids hundreds of module-link operations. The permanent release gate requires at least a 4x cold-import improvement on the certification host. The default `faoxomjs` root remains source-modular for compatibility and bundler tree shaking.
+
+For NVIDIA PhysX, FaoxomJS supplies a low-GC C++/WASM bridge adapter without redistributing NVIDIA binaries:
+
+```js
+import { createPhysXWasmBackend } from "faoxomjs/physxom";
+
+const physics = await createPhysXWasmBackend({
+  factory: loadYourLicensedPhysXWasm,
+  createBridge: createProjectPhysXBridge
+});
+```
+
+The bridge batches transforms through a retained typed array to reduce JS/WASM crossings. Performance depends on the supplied PhysX build, scene, browser, and hardware; FaoxomJS does not claim an unmeasured universal lead.
 
 ```ts
 // Certified browser runtime and optional decoder payloads

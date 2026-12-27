@@ -1,5 +1,7 @@
 export * from "./SunBeam.js";
 
+export * from "./MobileInstanceBatcher.js";
+
 export * from "./WebGLRenderer.js";
 
 export * from "./ShaderChunk.js";

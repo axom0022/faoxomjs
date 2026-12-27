@@ -1,0 +1,5 @@
+export const MOBILE_MEMORY_PROFILES: Readonly<Record<"constrained"|"balanced"|"performance", Readonly<{cpuBytes:number;gpuBytes:number;transientBytes:number;maxInstancesPerBatch:number}>>>;
+export class TypedArrayPool { constructor(options?:{maxBytes?:number}); acquire<T extends ArrayBufferView>(Type:any,length:number):T; release(array:ArrayBufferView):boolean; trim(targetBytes?:number):number; report():any; }
+export class MobileFrameArena { constructor(bytes?:number); reset():this; alloc<T extends ArrayBufferView>(Type:any,length:number):T|null; report():any; }
+export class MobileMemoryBudget { constructor(options?:{profile?:"constrained"|"balanced"|"performance";limits?:Record<string,number>}); reserve(kind:"cpuBytes"|"gpuBytes"|"transientBytes",bytes:number,options?:any):string|null; touch(id:string):boolean; release(id:string):boolean; setLimit(kind:string,bytes:number):this; report():any; }
+export class MobileInstanceBatcher { constructor(options?:{maxInstances?:number;maxBatches?:number}); begin():this; submit(object:any,color?:any):boolean; flush(createOrUpdate:(group:any,mesh:any)=>any):number; compact():this; report():any; }

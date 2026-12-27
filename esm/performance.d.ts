@@ -8,6 +8,8 @@ export interface AdaptiveQualityLevel {
   anisotropy: number;
 }
 
+export * from "./mobile.js";
+
 export class AdaptiveFrameBudget {
   targetFps: number;
   frameBudgetMs: number;

@@ -6,3 +6,5 @@ export { MegaGeometry } from "../src/extras/MegaGeometry.js";
 export { GPUDrivenPipeline } from "../src/renderers/GPUDrivenPipeline.js";
 export { GPUResidencyManager2 } from "../src/extras/GPUResidencyManager2.js";
 export { CounterfactualRenderer, RuntimeQualityContract } from "../src/extras/RuntimeQualityContract.js";
+export { MobileFrameArena, MobileMemoryBudget, MOBILE_MEMORY_PROFILES, TypedArrayPool } from "../src/extras/MobileMemoryRuntime.js";
+export { MobileInstanceBatcher } from "../src/renderers/MobileInstanceBatcher.js";

@@ -469,3 +469,6 @@ export * from "./RegionSynchronizationSession.js";
 export * from "./IncrementalRollbackStore.js";
 export * from "./ExecutionOptimizationCertification.js";
 export * from "./ProductionWorkerPool.js";
+
+export { PhysXWasmBackend, createPhysXWasmBackend, REQUIRED_PHYSX_BRIDGE_METHODS, resolvePhysXModule } from "./physxom.js";
+export * from "./mobile.js";
