@@ -263,6 +263,10 @@ class TerrainClipmap extends Group {
             zajfa.mesh.position.set(zajfa.center.x, 0, zajfa.center.z);
             this.add(zajfa.mesh);
         }
+        zajfa.vertices = zajfb.position.length / 3;
+        zajfa.triangles = zajfb.index.length / 3;
+        this.stats.vertices = this.leveldata.reduce(function(sum, level) { return sum + (level.vertices || 0); }, 0);
+        this.stats.triangles = this.leveldata.reduce(function(sum, level) { return sum + (level.triangles || 0); }, 0);
         zajfa.dirty = false;
         this.stats.rebuilds++;
         return zajfa.mesh;
