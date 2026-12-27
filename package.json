@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "12.1.0",
+  "version": "12.2.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./esm/index.js",
@@ -186,12 +186,23 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:exact-kernel && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:simulation && npm run validate:v12:rendering && npm run validate:v12:realtime-world && npm run validate:v12:automation && npm run validate:v12:cooking && npm run validate:v12:network-rpc && npm run validate:v12:profiling && npm run validate:v12:deployment && npm run validate:v12:hardening-runtime && npm run validate:v12:cross-context && npm run validate:v12:hardening && npm run validate:v12:modeling-fuzz && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
     "validate:v12:modeling-baking": "node scripts/validate-v12-modeling-baking.mjs",
     "validate:v12:deformation": "node scripts/validate-v12-deformation-production.mjs",
+    "validate:v12:simulation": "node scripts/validate-v12-simulation-authority.mjs",
+    "validate:v12:rendering": "node scripts/validate-v12-rendering-production.mjs",
+    "validate:v12:realtime-world": "node scripts/validate-v12-realtime-world.mjs",
+    "validate:v12:automation": "node scripts/validate-v12-automation-runtime.mjs",
+    "validate:v12:cooking": "node scripts/validate-v12-content-cooking.mjs",
+    "validate:v12:network-rpc": "node scripts/validate-v12-network-rpc.mjs",
+    "validate:v12:profiling": "node scripts/validate-v12-headless-profiling.mjs",
+    "validate:v12:deployment": "node scripts/validate-v12-deployment-contracts.mjs",
+    "validate:v12:hardening-runtime": "node scripts/validate-v12-hardening-runtime.mjs",
+    "validate:v12:cross-context": "node scripts/validate-v12-cross-context.mjs",
+    "validate:v12:hardening": "node scripts/validate-v12-parity-hardening.mjs",
     "validate:v12:modeling-fuzz": "node scripts/fuzz-v12-modeling.mjs",
     "benchmark:v12:modeling": "node benchmarks/v12-modeling-production.mjs",
     "validate:react-fiber": "node scripts/validate-react-fiber.mjs",
@@ -234,7 +245,11 @@
     "benchmark:performance-workspaces": "node benchmarks/v12-performance-workspaces.mjs",
     "benchmark:remaining-performance": "node benchmarks/v12-remaining-performance.mjs",
     "validate:architectural-gaps": "node scripts/validate-architectural-gaps.mjs",
-    "validate:v12:code-modeling": "node scripts/validate-v12-code-modeling-parity.mjs"
+    "validate:v12:code-modeling": "node scripts/validate-v12-code-modeling-parity.mjs",
+    "validate:v12:booleans": "node scripts/validate-v12-certified-booleans.mjs",
+    "validate:v12:intersections": "node scripts/validate-v12-mesh-intersections.mjs",
+    "validate:v12:topology-scale": "node scripts/validate-v12-topology-scale.mjs",
+    "validate:v12:exact-kernel": "node scripts/validate-v12-exact-kernel.mjs"
   },
   "publishConfig": {
     "access": "public"

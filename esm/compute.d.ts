@@ -944,14 +944,20 @@ export class AdaptiveCinematicPipeline {
 
 export class BrowserPathTracingProvider {
   width: number; height: number; maxBounces: number; samplesPerCall: number;
-  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; environment?: any });
+  constructor(options?: { width?: number; height?: number; maxBounces?: number; seed?: number; samplesPerCall?: number; maximumDisplacedTriangles?: number; environment?: any });
   setSize(width: number, height: number): BrowserPathTracingProvider;
-  setScene(scene?: { materials?: any[]; triangles?: any[]; spheres?: any[]; environment?: any; leafSize?: number }): BrowserPathTracingProvider;
-  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number }): BrowserPathTracingProvider;
+  setScene(scene?: { materials?: any[]; triangles?: any[]; spheres?: any[]; hair?: Array<{id?:string;points:ArrayLike<number>[];radius?:number;material?:number}>; volumes?: any[]; environment?: any; leafSize?: number }): BrowserPathTracingProvider;
+  setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number; shutterOpen?: number; shutterClose?: number }): BrowserPathTracingProvider;
   reset(): BrowserPathTracingProvider;
   renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  renderAOVSample(scene:any,camera:any,options?:{sample?:number;width?:number;height?:number}):Promise<Record<string,{array:ArrayBufferView;components:number}>>;
   report(): any;
 }
+
+export class EdgeAwareDenoiser { constructor(options?:any); denoise(input:ArrayLike<number>|{array:ArrayLike<number>},options:{width:number;height:number;components?:number;normal?:ArrayLike<number>|{array:ArrayLike<number>};depth?:ArrayLike<number>|{array:ArrayLike<number>}}):{array:Float32Array;components:number}; report():any; }
+export class CryptomatteBuffer { width:number; height:number; layers:number; constructor(width:number,height:number,options?:{layers?:number;maximumEntries?:number}); add(pixel:number,id:string,coverage?:number):this; resolve():{ids:Uint32Array;coverage:Float32Array;manifest:Record<string,string>}; toJSON():any; report():any; static fromJSON(data:any):CryptomatteBuffer; }
+export class OfflineRenderSession { width:number; height:number; tileSize:number; contributions:Map<string,any>; constructor(options?:{width?:number;height?:number;tileSize?:number;maximumSamples?:number;maximumContributions?:number}); jobs(samples:number,options?:{order?:"reverse"}):Array<{sample:number;x:number;y:number;width:number;height:number}>; submit(job:any,channels:Record<string,ArrayLike<number>|{components:number;array:ArrayLike<number>}>):boolean; resolve(name?:string):{array:Float32Array;components:number;count:Uint32Array}; denoise(name:string,adapter:Function,context?:any):Promise<any>; toJSON():any; report():any; static fromJSON(data:any):OfflineRenderSession; }
+export function renderHash(value:any):string;
 
 export class SpectralPathTracingProvider extends BrowserPathTracingProvider {
   minimumWavelength: number; maximumWavelength: number; wavelengthSamples: number; wavelengths: Float32Array;
@@ -1554,3 +1560,5 @@ export * from "./IncrementalRollbackStore.js";
 export * from "./ExecutionOptimizationCertification.js";
 export * from "./ProductionWorkerPool.js";
 export * from "./ParallelRadixSorter.js";
+export class RenderingFallbackPolicy { constructor(options?:any); define(id:string,options?:any):this; eligible(profile?:any):any[]; select(profile?:any,options?:any):any; adapt(metrics?:any,profile?:any):any; plan():any; toJSON():any; report():any; static fromJSON(data:any):RenderingFallbackPolicy; }
+export function createStandardRenderingFallbackPolicy(options?:any):RenderingFallbackPolicy;

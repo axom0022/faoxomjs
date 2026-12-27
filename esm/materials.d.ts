@@ -257,6 +257,8 @@ export class ShaderNode {
   normalize(): ShaderNode;
 }
 
+export class MaterialGraphContract { surface:Record<string,any>; volume:Record<string,any>; hair:Record<string,any>; aovs:Record<string,any>; spectral:Record<string,any>|null; colorManagement:Record<string,string>; metadata:Record<string,any>; constructor(options?:Record<string,any>); validate():{valid:boolean,errors:string[],warnings:string[],surfaceOutputs:string[],volumeOutputs:string[],hairOutputs:string[],aovs:string[],spectralSamples:number,colorManagement:Record<string,string>}; toJSON():Record<string,any>; static fromJSON(data:Record<string,any>):MaterialGraphContract; }
+
 export class NodeMaterial extends ShaderMaterial {
   isNodeMaterial: boolean;
   colorNode: any;
@@ -264,7 +266,12 @@ export class NodeMaterial extends ShaderMaterial {
   metalnessNode: any;
   normalNode: any;
   positionNode: any;
-  constructor();
+  contract: MaterialGraphContract;
+  constructor(parameters?: MaterialParameters & {contract?:MaterialGraphContract|Record<string,any>});
+  compileShader(options?:string|Record<string,any>):any;
+  compileGlsl(options?:Record<string,any>):any;
+  compileWgsl(options?:Record<string,any>):any;
+  backendShaders():{glsl:any,wgsl:any};
   build(): void;
 }
 

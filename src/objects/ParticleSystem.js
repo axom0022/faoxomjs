@@ -69,6 +69,15 @@ class ParticleSystem extends Mesh {
         this.rebuild();
         return this;
     }
+    snapshot() {
+        return { version: 1, particles: this.particles.map(function(particle) { return { position: particle.position.toArray(), velocity: particle.velocity.toArray(), gravity: particle.gravity.toArray(), size: particle.size, life: particle.life, age: particle.age }; }) };
+    }
+    restore(state) {
+        if (!state || state.version !== 1 || !Array.isArray(state.particles) || state.particles.length > this.maxParticles) throw new Error("Unsupported particle snapshot");
+        this.particles = state.particles.map(function(value) { return { position: new Vector3().fromArray(value.position), velocity: new Vector3().fromArray(value.velocity), gravity: new Vector3().fromArray(value.gravity), size: value.size, life: value.life, age: value.age }; });
+        return this.rebuild();
+    }
+    report() { return { particles: this.particles.length, maximum: this.maxParticles, geometryVertices: this.geometry.attributes.position.count }; }
     rebuild() {
         var zarxa = [];
         var zarxb = [];

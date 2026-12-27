@@ -316,6 +316,9 @@ export class ParticleSystem extends Mesh {
   constructor(options?: any);
   spawn(options?: any): any;
   update(delta: number, camera?: Camera): this;
+  snapshot(): any;
+  restore(state: any): this;
+  report(): any;
   rebuild(): this;
 }
 

@@ -2,6 +2,68 @@ import { Geometry } from "../geometries/Geometry.js";
 
 const edgeKey = (a, b) => a < b ? `${a}:${b}` : `${b}:${a}`;
 const directedKey = (a, b) => `${a}:${b}`;
+function topologyTriangulateLoop(loop, vertices, tolerance = 1e-14) {
+    if (loop.length === 3) return [ loop.slice() ];
+    const normal = [ 0, 0, 0 ];
+    for (let index = 0; index < loop.length; index++) {
+        const a = vertices[loop[index]].position, b = vertices[loop[(index + 1) % loop.length]].position;
+        normal[0] += (a[1] - b[1]) * (a[2] + b[2]); normal[1] += (a[2] - b[2]) * (a[0] + b[0]); normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    const absolute = normal.map(Math.abs), axis = absolute.indexOf(Math.max(...absolute));
+    const project = point => axis === 0 ? [ point[1], point[2] ] : axis === 1 ? [ point[0], point[2] ] : [ point[0], point[1] ];
+    const points = new Map(loop.map(id => [ id, project(vertices[id].position) ]));
+    const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const coordinates = Array.from(points.values()), extent = Math.max(...[0,1].map(component => Math.max(...coordinates.map(point => point[component])) - Math.min(...coordinates.map(point => point[component]))), 1);
+    const areaTolerance = Math.max(tolerance, Number.EPSILON * extent * extent * 32);
+    const simplified = loop.slice(), removed = [];
+    let changed = true;
+    while (changed && simplified.length > 3) {
+        changed = false;
+        for (let index = 0; index < simplified.length; index++) {
+            const previous = simplified[(index + simplified.length - 1) % simplified.length], current = simplified[index], next = simplified[(index + 1) % simplified.length];
+            const a = points.get(previous), b = points.get(current), c = points.get(next), determinant = orient(a, b, c);
+            const dot = (b[0] - a[0]) * (b[0] - c[0]) + (b[1] - a[1]) * (b[1] - c[1]);
+            if (Math.abs(determinant) <= areaTolerance && dot <= areaTolerance) { removed.push(current); simplified.splice(index, 1); changed = true; break; }
+        }
+    }
+    let area = 0;
+    for (let index = 0; index < simplified.length; index++) { const a = points.get(simplified[index]), b = points.get(simplified[(index + 1) % simplified.length]); area += a[0] * b[1] - a[1] * b[0]; }
+    const orientation = area >= 0 ? 1 : -1, remaining = simplified.slice(), triangles = [];
+    const inside = (point, a, b, c) => { const x = orientation * orient(a, b, point), y = orientation * orient(b, c, point), z = orientation * orient(c, a, point); return x >= -areaTolerance && y >= -areaTolerance && z >= -areaTolerance; };
+    let guard = 0;
+    while (remaining.length > 3 && guard++ < simplified.length * simplified.length) {
+        let clipped = false;
+        for (let cursor = 0; cursor < remaining.length; cursor++) {
+            const previous = remaining[(cursor + remaining.length - 1) % remaining.length], current = remaining[cursor], next = remaining[(cursor + 1) % remaining.length];
+            const a = points.get(previous), b = points.get(current), c = points.get(next);
+            if (orientation * orient(a, b, c) <= areaTolerance) continue;
+            let occupied = false;
+            for (const candidate of remaining) if (candidate !== previous && candidate !== current && candidate !== next && inside(points.get(candidate), a, b, c)) { occupied = true; break; }
+            if (occupied) continue;
+            triangles.push([ previous, current, next ]); remaining.splice(cursor, 1); clipped = true; break;
+        }
+        if (!clipped) break;
+    }
+    if (remaining.length === 3 && Math.abs(orient(points.get(remaining[0]), points.get(remaining[1]), points.get(remaining[2]))) > areaTolerance) triangles.push(remaining.slice());
+    if (triangles.length !== simplified.length - 2) { triangles.length = 0; for (let index = 2; index < simplified.length; index++) triangles.push([ simplified[0], simplified[index - 1], simplified[index] ]); }
+    // Reinsert collinear boundary vertices by splitting the containing triangle edge.
+    for (const id of loop) {
+        if (!removed.includes(id)) continue;
+        const point = points.get(id); let inserted = false;
+        for (let triangleIndex = 0; triangleIndex < triangles.length && !inserted; triangleIndex++) {
+            const triangle = triangles[triangleIndex];
+            for (let edge = 0; edge < 3; edge++) {
+                const start = triangle[edge], end = triangle[(edge + 1) % 3], opposite = triangle[(edge + 2) % 3], a = points.get(start), b = points.get(end);
+                const lengthSquared = (b[0]-a[0])**2 + (b[1]-a[1])**2, t = lengthSquared ? ((point[0]-a[0])*(b[0]-a[0]) + (point[1]-a[1])*(b[1]-a[1])) / lengthSquared : -1;
+                if (t > areaTolerance && t < 1 - areaTolerance && Math.abs(orient(a, b, point)) <= areaTolerance) {
+                    triangles.splice(triangleIndex, 1, [ start, id, opposite ], [ id, end, opposite ]); inserted = true; break;
+                }
+            }
+        }
+    }
+    return triangles;
+}
+
 const copyValue = value => Array.isArray(value) ? value.slice() : value && typeof value === "object" ? { ...value } : value;
 
 class TopologyVertex {
@@ -65,10 +127,11 @@ class TopologyMesh {
         this.revision = 0;
         this._edgeMap = new Map();
         this._directedMap = new Map();
+        this._vertexHalfEdges = [];
     }
     addVertex(position, attributes = {}) {
         const vertex = new TopologyVertex(this.vertices.length, position, attributes);
-        this.vertices.push(vertex); this.revision++; return vertex.id;
+        this.vertices.push(vertex); this._vertexHalfEdges.push([]); this.revision++; return vertex.id;
     }
     addFace(indices, options = {}) {
         const loop = Array.from(indices || [], Number);
@@ -84,6 +147,7 @@ class TopologyMesh {
             halfEdge.prev = start + (i + loop.length - 1) % loop.length;
             halfEdge.cornerAttributes = { ...((options.cornerAttributes || [])[i] || {}) };
             this.halfEdges.push(halfEdge);
+            this._vertexHalfEdges[loop[i]].push(halfEdge.id);
             if (this.vertices[loop[i]].halfEdge < 0) this.vertices[loop[i]].halfEdge = halfEdge.id;
         }
         this._connectFace(start, loop.length); this.revision++; return faceId;
@@ -119,12 +183,16 @@ class TopologyMesh {
     }
     faceVertices(faceId) { return this.faceHalfEdges(faceId).map(id => this.halfEdges[id].vertex); }
     vertexHalfEdges(vertexId) {
-        const result = [];
-        for (const halfEdge of this.halfEdges) if (!halfEdge.deleted && halfEdge.vertex === vertexId) result.push(halfEdge.id);
-        return result;
+        const incidence = this._vertexHalfEdges[vertexId] || [];
+        return incidence.filter(id => !this.halfEdges[id].deleted);
     }
     vertexEdges(vertexId) {
-        const result = new Set(); for (const id of this.vertexHalfEdges(vertexId)) result.add(this.halfEdges[id].edge); return Array.from(result);
+        const result = new Set();
+        for (const id of this.vertexHalfEdges(vertexId)) {
+            const halfEdge = this.halfEdges[id]; result.add(halfEdge.edge);
+            const incoming = this.halfEdges[halfEdge.prev]; if (incoming && !incoming.deleted) result.add(incoming.edge);
+        }
+        return Array.from(result);
     }
     vertexFaces(vertexId) {
         const result = new Set(); for (const id of this.vertexHalfEdges(vertexId)) result.add(this.halfEdges[id].face); return Array.from(result);
@@ -193,10 +261,10 @@ class TopologyMesh {
         const active = this.vertices.filter(v => !v.deleted), remap = new Map();
         active.forEach((vertex, index) => { remap.set(vertex.id, index); positions.push(...vertex.position); });
         for (const face of this.faces) if (!face.deleted) {
-            const loop = this.faceVertices(face.id).map(id => remap.get(id));
-            for (let i = 2; i < loop.length; i++) { indices.push(loop[0], loop[i - 1], loop[i]); materials.push(face.materialIndex); }
+            const sourceLoop = this.faceVertices(face.id), triangles = topologyTriangulateLoop(sourceLoop, this.vertices);
+            for (const triangle of triangles) { indices.push(...triangle.map(id => remap.get(id))); materials.push(face.materialIndex); }
         }
-        geometry.setAttribute("position", new Float32Array(positions), 3).setIndex(indices);
+        geometry.setAttribute("position", options.float64Positions ? new Float64Array(positions) : new Float32Array(positions), 3).setIndex(indices);
         const attributeNames = new Set(); active.forEach(v => Object.keys(v.attributes).forEach(name => attributeNames.add(name)));
         for (const name of attributeNames) {
             if (name.startsWith("$morph:")) continue;
@@ -212,7 +280,7 @@ class TopologyMesh {
             let start = 0, material = materials[0];
             for (let i = 1; i <= materials.length; i++) if (materials[i] !== material) { geometry.addGroup(start * 3, (i - start) * 3, material); start = i; material = materials[i]; }
         }
-        if (options.normals !== false) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData.topology = this.validate({ allowNonManifold: true }); return geometry;
+        if (options.normals !== false) geometry.computeVertexNormals(); geometry.computeBounds(); geometry.userData = { ...this.userData, topology: this.validate({ allowNonManifold: true }) }; return geometry;
     }
     static fromFaces(positions, faces, options = {}) {
         const mesh = new TopologyMesh(options); positions.forEach(position => mesh.addVertex(position)); faces.forEach(face => mesh.addFace(face)); return mesh;
@@ -235,12 +303,9 @@ class TopologyMesh {
         if (options.weldTolerance > 0) return mesh.weld(options.weldTolerance); return mesh;
     }
     weld(tolerance = 1e-6) {
-        const scale = 1 / Math.max(Number.EPSILON, tolerance), map = new Map(), remap = new Map(), output = new TopologyMesh({ userData: this.userData });
-        for (const vertex of this.vertices) if (!vertex.deleted) {
-            const key = vertex.position.map(x => Math.round(x * scale)).join(":" ); let id = map.get(key);
-            if (id === undefined) { id = output.addVertex(vertex.position, vertex.attributes); map.set(key, id); } remap.set(vertex.id, id);
-        }
-        for (const face of this.faces) if (!face.deleted) { const loop = this.faceVertices(face.id).map(id => remap.get(id)); if (new Set(loop).size >= 3) output.addFace(loop, { materialIndex: face.materialIndex, attributes: face.attributes }); }
+        tolerance=Math.max(Number.EPSILON,Number(tolerance));const scale=1/tolerance,cells=new Map,remap=new Map,output=new TopologyMesh({userData:this.userData}),limit=tolerance*tolerance;
+        for(const vertex of this.vertices)if(!vertex.deleted){const base=vertex.position.map(value=>Math.floor(value*scale)),candidates=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const id of cells.get([base[0]+x,base[1]+y,base[2]+z].join(":"))||[]){const point=output.vertices[id].position,distance=(point[0]-vertex.position[0])**2+(point[1]-vertex.position[1])**2+(point[2]-vertex.position[2])**2;if(distance<=limit)candidates.push({id,distance});}candidates.sort((a,b)=>a.distance-b.distance||a.id-b.id);let id=candidates[0]?.id;if(id===undefined){id=output.addVertex(vertex.position,vertex.attributes);const key=base.join(":");if(!cells.has(key))cells.set(key,[]);cells.get(key).push(id);}remap.set(vertex.id,id);}
+        for(const face of this.faces)if(!face.deleted){const loop=this.faceVertices(face.id).map(id=>remap.get(id)),clean=[];for(const id of loop)if(clean.at(-1)!==id)clean.push(id);if(clean.length>1&&clean[0]===clean.at(-1))clean.pop();if(new Set(clean).size===clean.length&&clean.length>=3)output.addFace(clean,{materialIndex:face.materialIndex,attributes:face.attributes});}
         return output;
     }
 }

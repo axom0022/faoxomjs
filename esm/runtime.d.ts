@@ -469,3 +469,31 @@ export class FrameArena {
   reset(): this;
   report(): any;
 }
+
+export class HeadlessDataAPI { types:Map<string,any>; collections:Map<string,Map<string,any>>; constructor(); registerType(name:string,schema?:any):this; create(type:string,name:string,properties?:any):any; get(type:string,name:string):any; set(type:string,name:string,property:string,value:any):any; remove(type:string,name:string):boolean; list(type:string):any[]; snapshot():any; restore(state:any):this; report():any; }
+export class AutomationContext { constructor(values?:any); get(name:string):any; set(name:string,value:any):this; override<T>(values:any,callback:(context:AutomationContext)=>T):T; snapshot():any; restore(values:any):this; }
+export class AutomationEventBus { on(type:string,listener:(event:any)=>void):()=>void; emit(type:string,payload:any):any; }
+export class AutomationOperatorRegistry { constructor(data:HeadlessDataAPI,options?:any); register(id:string,specification:any):this; call(id:string,properties?:any,options?:any):Promise<any>; undo():boolean; reflect():any[]; report():any; }
+export class AutomationDependencyGraph { nodes:Map<string,any>; add(id:string,dependencies:string[],evaluate:Function):this; order():string[]; invalidate(id:string):number; evaluate(id:string,context?:any):Promise<any>; report():any; }
+export class HeadlessAutomationRuntime { data:HeadlessDataAPI; context:AutomationContext; events:AutomationEventBus; operators:AutomationOperatorRegistry; dependencies:AutomationDependencyGraph; constructor(options?:any); report():any; }
+export class ParityCertificationMatrix { constructor(options?:{program?:string}); define(id:string,options?:any):this; pass(id:string,evidence:any):this; fail(id:string,diagnostics:any):this; exclude(id:string,reason:string):this; certify():any; toJSON():any; report():any; static fromJSON(data:any):ParityCertificationMatrix; }
+export class DeterministicReplayHarness { constructor(options?:{repetitions?:number}); add(id:string,scenario:Function):this; run(context?:any):Promise<any>; report():any; }
+export class SerializationMigrationRegistry { register(format:string,from:number,to:number,migrate:Function):this; migrate(format:string,value:any,targetVersion:number):any; report():any; }
+export function certificationHash(value:any):string;
+export function certificationStable(value:any):string;
+export class RuntimeAssetRegistry { assets:Map<string,any>; constructor(options?:any); register(id:string,payload:any,options?:any):this; descriptor(id:string):any; dependencyOrder(ids?:string[]):string[]; scan():any; manifest():any; report():any; }
+export class ShaderPermutationCooker { constructor(options?:{maximumPermutations?:number}); cook(id:string,source:string,defines?:Record<string,any[]>):any[]; manifest():any; report():any; }
+export class CookedPackage { constructor(entries?:any[],options?:any); add(id:string,bytes:any,options?:any):this; read(id:string):Uint8Array; readRange(id:string,offset:number,length:number):Uint8Array; manifest():any; report():any; }
+export class SceneCooker { registry:RuntimeAssetRegistry; shaderCooker:ShaderPermutationCooker; constructor(options?:any); processor(type:string,handler:Function):this; cook(ids?:string[],options?:any):Promise<CookedPackage>; report():any; }
+export class PackageStreamer { constructor(source:CookedPackage,options?:any); load(id:string,options?:{signal?:AbortSignal}):Promise<Uint8Array>; evict():boolean; invalidate(id:string):boolean; report():any; }
+export function cookHash(value:any):string;
+export function cookStable(value:any):string;
+export class CrossRuntimeMatrix { constructor(options?:any); runtime(id:string,options?:any):this; workload(id:string):this; record(workload:string,runtime:string,output:any,metrics?:any):this; certify(workload:string):any; report():any; }
+export class LongRunFuzzCampaign { constructor(options?:any); random():number; run(iterations:number,fixture:Function,options?:any):Promise<any>; checkpoint():any; restore(data:any):this; report():any; }
+export class ResourceLeakSentinel { constructor(options?:any); capture(provider:any):any; verify():any; report():any; }
+export class CrashRecoveryJournal { entries:any[]; checkpoints:any[]; constructor(options?:{maximumEntries?:number}); append(type:string,payload:any):string; checkpoint(state:any):any; recover(apply:Function,checkpoint?:any):any; verify():any; toJSON():any; report():any; static fromJSON(data:any,options?:{repair?:boolean}):CrashRecoveryJournal; }
+export class DeploymentContract { constructor(options?:any); target(id:string,options?:any):this; artifact(id:string,data:any,options?:any):this; validate():any; compatible(runtime?:any):any; manifest():any; report():any; }
+export class AtomicReleasePlan { constructor(options?:any); stage(id:string,options:{dependencies?:string[];run:Function;rollback?:Function}):this; order():string[]; execute(context?:any,options?:any):Promise<any>; report():any; }
+export function compareVersion(a:string,b:string):number;
+export class HeadlessProfiler { constructor(options?:any); budget(name:string,milliseconds:number):this; begin(name:string,attributes?:any):number; end(id:number,status?:string,attributes?:any):any; measure<T>(name:string,callback:()=>T,attributes?:any):T; event(name:string,attributes?:any):this; increment(name:string,value?:number):this; gauge(name:string,value:number):this; summary():any; merge(report:any,options?:any):this; export():any; chromeTrace():any; report():any; }
+export class UnsupportedDifferenceRegistry { constructor(options?:any); register(id:string,options:any):this; resolve(id:string,version:string,evidence:any):this; reopen(id:string,behavior?:string,impact?:string):this; blockers():any[]; toJSON():any; report():any; static fromJSON(data:any):UnsupportedDifferenceRegistry; }
