@@ -96,6 +96,7 @@ export * from "./StateArchive.js";
 export * from "./WorkflowRuntime.js";
 export * from "./HeadlessAutomation.js";
 export * from "./ParityCertification.js";
+export * from "./EngineTooling.js";
 export * from "./ContentCooking.js";
 export * from "./NetworkRPC.js";
 export * from "./ParityHardeningRuntime.js";
@@ -115,6 +116,7 @@ export * from "./ReflectionProbe.js";
 export * from "./WebXRInputVisualizer.js";
 
 export * from "./WebXRManager.js";
+export * from "./XRRuntime.js";
 
 export * from "./AtmosphericSky.js";
 

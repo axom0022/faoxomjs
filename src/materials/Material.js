@@ -1,6 +1,11 @@
-import { BackSide, DoubleSide, FrontSide, NormalBlending, faoxomidnext } from "../core/index.js";
-
-import { Color, Vector2, faoxomvalue } from "../math/index.js";
+import { BackSide } from "../core/BackSide.js";
+import { DoubleSide } from "../core/DoubleSide.js";
+import { FrontSide } from "../core/FrontSide.js";
+import { NormalBlending } from "../core/NormalBlending.js";
+import { faoxomidnext } from "../core/faoxomidnext.js";
+import { Color } from "../math/Color.js";
+import { Vector2 } from "../math/Vector2.js";
+import { faoxomvalue } from "../math/faoxomvalue.js";
 
 class Material {
     constructor(zanqa) {

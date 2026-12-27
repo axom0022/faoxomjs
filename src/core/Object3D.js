@@ -1,5 +1,8 @@
-import { Box3, Euler, Matrix4, Quaternion, Vector3 } from "../math/index.js";
-
+import { Box3 } from "../math/Box3.js";
+import { Euler } from "../math/Euler.js";
+import { Matrix4 } from "../math/Matrix4.js";
+import { Quaternion } from "../math/Quaternion.js";
+import { Vector3 } from "../math/Vector3.js";
 import { RenderLayers } from "./RenderLayers.js";
 
 import { faoxomidnext } from "./faoxomidnext.js";

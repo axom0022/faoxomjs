@@ -1,4 +1,5 @@
-import { Color, faoxomvalue } from "../math/index.js";
+import { Color } from "../math/Color.js";
+import { faoxomvalue } from "../math/faoxomvalue.js";
 
 import { Material } from "./Material.js";
 

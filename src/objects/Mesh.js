@@ -1,10 +1,10 @@
-import { FrontSide, Object3D } from "../core/index.js";
-
-import { Geometry } from "../geometries/index.js";
-
-import { StandardMaterial } from "../materials/index.js";
-
-import { Ray, Vector2, Vector3 } from "../math/index.js";
+import { FrontSide } from "../core/FrontSide.js";
+import { Object3D } from "../core/Object3D.js";
+import { Geometry } from "../geometries/Geometry.js";
+import { StandardMaterial } from "../materials/StandardMaterial.js";
+import { Ray } from "../math/Ray.js";
+import { Vector2 } from "../math/Vector2.js";
+import { Vector3 } from "../math/Vector3.js";
 
 class Mesh extends Object3D {
     constructor(zarua, zarub) {

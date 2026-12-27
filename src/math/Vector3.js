@@ -122,7 +122,7 @@ class Vector3 {
         return this.x * this.x + this.y * this.y + this.z * this.z;
     }
     length() {
-        return Math.sqrt(this.lengthSq());
+        return Math.sqrt(this.x * this.x + this.y * this.y + this.z * this.z);
     }
     normalize() {
         var zaowa = this.x, zaowb = this.y, zaowc = this.z;
@@ -161,6 +161,12 @@ class Vector3 {
         var zaowc = this.x;
         var zaowd = this.y;
         var zaowe = this.z;
+        if (zaowb[3] === 0 && zaowb[7] === 0 && zaowb[11] === 0 && zaowb[15] === 1) {
+            this.x = zaowb[0] * zaowc + zaowb[4] * zaowd + zaowb[8] * zaowe + zaowb[12];
+            this.y = zaowb[1] * zaowc + zaowb[5] * zaowd + zaowb[9] * zaowe + zaowb[13];
+            this.z = zaowb[2] * zaowc + zaowb[6] * zaowd + zaowb[10] * zaowe + zaowb[14];
+            return this;
+        }
         var zaowf = zaowb[3] * zaowc + zaowb[7] * zaowd + zaowb[11] * zaowe + zaowb[15];
         zaowf = zaowf || 1;
         this.x = (zaowb[0] * zaowc + zaowb[4] * zaowd + zaowb[8] * zaowe + zaowb[12]) / zaowf;

@@ -1,6 +1,10 @@
-import { BufferAttribute, faoxomarray, faoxomidnext } from "../core/index.js";
-
-import { Box3, Matrix4, Sphere, Vector3 } from "../math/index.js";
+import { BufferAttribute } from "../core/BufferAttribute.js";
+import { faoxomarray } from "../core/faoxomarray.js";
+import { faoxomidnext } from "../core/faoxomidnext.js";
+import { Box3 } from "../math/Box3.js";
+import { Matrix4 } from "../math/Matrix4.js";
+import { Sphere } from "../math/Sphere.js";
+import { Vector3 } from "../math/Vector3.js";
 
 class Geometry {
     constructor() {

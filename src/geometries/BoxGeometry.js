@@ -1,73 +1,70 @@
-import { faoxomvalue } from "../math/index.js";
-
+import { BufferAttribute } from "../core/BufferAttribute.js";
+import { Box3 } from "../math/Box3.js";
+import { Sphere } from "../math/Sphere.js";
+import { Vector3 } from "../math/Vector3.js";
+import { faoxomvalue } from "../math/faoxomvalue.js";
 import { Geometry } from "./Geometry.js";
 
-import { faoxomgeometry } from "./faoxomgeometry.js";
-
 class BoxGeometry extends Geometry {
-    constructor(zajza, zajzb, zajzc, zajzd, zajze, zajzf) {
+    constructor(width, height, depth, widthSegments, heightSegments, depthSegments) {
         super();
-        zajza = faoxomvalue(zajza, 1);
-        zajzb = faoxomvalue(zajzb, 1);
-        zajzc = faoxomvalue(zajzc, 1);
-        zajzd = Math.max(1, Math.floor(faoxomvalue(zajzd, 1)));
-        zajze = Math.max(1, Math.floor(faoxomvalue(zajze, 1)));
-        zajzf = Math.max(1, Math.floor(faoxomvalue(zajzf, 1)));
-        var zajzg = [], zajzh = [], zajzi = [], zajzj = [];
-        var zajzk = function(zajza, zajzb, zajzc, zajzd, zajze, zajzf, zajzk, zajzl, zajzm, zajzn) {
-            var zajzo = zajzf / zajzm;
-            var zajzp = zajzk / zajzn;
-            var zajzq = zajzf / 2;
-            var zajzr = zajzk / 2;
-            var zajzs = zajzl / 2;
-            var zajzt = zajzm + 1;
-            var zajzu = zajzn + 1;
-            var zajzv = zajzg.length / 3;
-            for (var zajzw = 0; zajzw < zajzu; zajzw++) {
-                var zajzx = zajzw * zajzp - zajzr;
-                for (var zajzy = 0; zajzy < zajzt; zajzy++) {
-                    var zajzz = zajzy * zajzo - zajzq;
-                    var zajzaa = [ 0, 0, 0 ];
-                    zajzaa[zajza] = zajzz * zajzd;
-                    zajzaa[zajzb] = zajzx * zajze;
-                    zajzaa[zajzc] = zajzs;
-                    zajzg.push(zajzaa[0], zajzaa[1], zajzaa[2]);
-                    var zajzab = [ 0, 0, 0 ];
-                    zajzab[zajzc] = zajzl > 0 ? 1 : -1;
-                    zajzh.push(zajzab[0], zajzab[1], zajzab[2]);
-                    zajzi.push(zajzy / zajzm, 1 - zajzw / zajzn);
+        width = faoxomvalue(width, 1);
+        height = faoxomvalue(height, 1);
+        depth = faoxomvalue(depth, 1);
+        widthSegments = Math.max(1, Math.floor(faoxomvalue(widthSegments, 1)));
+        heightSegments = Math.max(1, Math.floor(faoxomvalue(heightSegments, 1)));
+        depthSegments = Math.max(1, Math.floor(faoxomvalue(depthSegments, 1)));
+        var vertexCount = 2 * ((depthSegments + 1) * (heightSegments + 1) + (widthSegments + 1) * (depthSegments + 1) + (widthSegments + 1) * (heightSegments + 1));
+        var indexCount = 12 * (depthSegments * heightSegments + widthSegments * depthSegments + widthSegments * heightSegments);
+        var positions = new Float32Array(vertexCount * 3);
+        var normals = new Float32Array(vertexCount * 3);
+        var uvs = new Float32Array(vertexCount * 2);
+        var indices = vertexCount > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
+        var vertexOffset = 0, positionOffset = 0, uvOffset = 0, indexOffset = 0, groups = [];
+        function buildPlane(u, v, w, uDirection, vDirection, planeWidth, planeHeight, planeDepth, gridX, gridY) {
+            var segmentWidth = planeWidth / gridX, segmentHeight = planeHeight / gridY, widthHalf = planeWidth / 2, heightHalf = planeHeight / 2, depthHalf = planeDepth / 2, row = gridX + 1, baseVertex = vertexOffset;
+            for (var iy = 0; iy <= gridY; iy++) {
+                var y = iy * segmentHeight - heightHalf;
+                for (var ix = 0; ix <= gridX; ix++) {
+                    var x = ix * segmentWidth - widthHalf;
+                    var px = 0, py = 0, pz = 0;
+                    if (u === 0) px = x * uDirection; else if (u === 1) py = x * uDirection; else pz = x * uDirection;
+                    if (v === 0) px = y * vDirection; else if (v === 1) py = y * vDirection; else pz = y * vDirection;
+                    if (w === 0) px = depthHalf; else if (w === 1) py = depthHalf; else pz = depthHalf;
+                    positions[positionOffset] = px; positions[positionOffset + 1] = py; positions[positionOffset + 2] = pz;
+                    normals[positionOffset] = w === 0 ? (planeDepth > 0 ? 1 : -1) : 0;
+                    normals[positionOffset + 1] = w === 1 ? (planeDepth > 0 ? 1 : -1) : 0;
+                    normals[positionOffset + 2] = w === 2 ? (planeDepth > 0 ? 1 : -1) : 0;
+                    positionOffset += 3;
+                    uvs[uvOffset++] = ix / gridX;
+                    uvs[uvOffset++] = 1 - iy / gridY;
+                    vertexOffset++;
                 }
             }
-            for (var zajzac = 0; zajzac < zajzn; zajzac++) {
-                for (var zajzad = 0; zajzad < zajzm; zajzad++) {
-                    var zajzae = zajzv + zajzad + zajzt * zajzac;
-                    var zajzaf = zajzv + zajzad + zajzt * (zajzac + 1);
-                    var zajzag = zajzv + (zajzad + 1) + zajzt * (zajzac + 1);
-                    var zajzah = zajzv + (zajzad + 1) + zajzt * zajzac;
-                    zajzj.push(zajzae, zajzaf, zajzah);
-                    zajzj.push(zajzaf, zajzag, zajzah);
-                }
+            var groupStart = indexOffset;
+            for (var iy = 0; iy < gridY; iy++) for (var ix = 0; ix < gridX; ix++) {
+                var a = baseVertex + ix + row * iy, b = baseVertex + ix + row * (iy + 1), c = baseVertex + ix + 1 + row * (iy + 1), d = baseVertex + ix + 1 + row * iy;
+                indices[indexOffset++] = a; indices[indexOffset++] = b; indices[indexOffset++] = d;
+                indices[indexOffset++] = b; indices[indexOffset++] = c; indices[indexOffset++] = d;
             }
-        };
-        zajzk(2, 1, 0, -1, -1, zajzc, zajzb, zajza, zajzf, zajze);
-        zajzk(2, 1, 0, 1, -1, zajzc, zajzb, -zajza, zajzf, zajze);
-        zajzk(0, 2, 1, 1, 1, zajza, zajzc, zajzb, zajzd, zajzf);
-        zajzk(0, 2, 1, 1, -1, zajza, zajzc, -zajzb, zajzd, zajzf);
-        zajzk(0, 1, 2, 1, -1, zajza, zajzb, zajzc, zajzd, zajze);
-        zajzk(0, 1, 2, -1, -1, zajza, zajzb, -zajzc, zajzd, zajze);
-        var zajzl = faoxomgeometry(zajzg, zajzh, zajzi, zajzj);
-        this.attributes = zajzl.attributes;
-        this.index = zajzl.index;
-        this.parameters = {
-            width: zajza,
-            height: zajzb,
-            depth: zajzc,
-            widthSegments: zajzd,
-            heightSegments: zajze,
-            depthSegments: zajzf
-        };
-        this.computeBoundingBox();
-        this.computeBoundingSphere();
+            groups.push({ start: groupStart, count: indexOffset - groupStart, materialIndex: groups.length });
+        }
+        buildPlane(2, 1, 0, -1, -1, depth, height, width, depthSegments, heightSegments);
+        buildPlane(2, 1, 0, 1, -1, depth, height, -width, depthSegments, heightSegments);
+        buildPlane(0, 2, 1, 1, 1, width, depth, height, widthSegments, depthSegments);
+        buildPlane(0, 2, 1, 1, -1, width, depth, -height, widthSegments, depthSegments);
+        buildPlane(0, 1, 2, 1, -1, width, height, depth, widthSegments, heightSegments);
+        buildPlane(0, 1, 2, -1, -1, width, height, -depth, widthSegments, heightSegments);
+        this.type = "BoxGeometry";
+        this.attributes.position = new BufferAttribute(positions, 3);
+        this.attributes.normal = new BufferAttribute(normals, 3);
+        this.attributes.uv = new BufferAttribute(uvs, 2);
+        this.index = indices;
+        this.groups = groups;
+        this.parameters = { width, height, depth, widthSegments, heightSegments, depthSegments };
+        var halfWidth = Math.abs(width) / 2, halfHeight = Math.abs(height) / 2, halfDepth = Math.abs(depth) / 2;
+        this.boundingBox = new Box3(new Vector3(-halfWidth, -halfHeight, -halfDepth), new Vector3(halfWidth, halfHeight, halfDepth));
+        this.boundingSphere = new Sphere(new Vector3, Math.hypot(halfWidth, halfHeight, halfDepth));
     }
 }
 

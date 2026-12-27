@@ -1,6 +1,6 @@
-import { Object3D } from "../core/index.js";
-
-import { Matrix4, Vector3 } from "../math/index.js";
+import { Object3D } from "../core/Object3D.js";
+import { Matrix4 } from "../math/Matrix4.js";
+import { Vector3 } from "../math/Vector3.js";
 
 class Camera extends Object3D {
     constructor() {
