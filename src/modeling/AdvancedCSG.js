@@ -69,6 +69,32 @@ function polygonizeTetra(points, values, vertex, indices) {
     else { const [ a, b ] = insideIds, [ c, d ] = outsideIds, ac = vertex(points[a], points[c], values[a], values[c]), ad = vertex(points[a], points[d], values[a], values[d]), bc = vertex(points[b], points[c], values[b], values[c]), bd = vertex(points[b], points[d], values[b], values[d]); indices.push(ac, ad, bc, ad, bd, bc); }
 }
 
+
+const dualCubeEdges = [ [0,1], [1,2], [2,3], [3,0], [4,5], [5,6], [6,7], [7,4], [0,4], [1,5], [2,6], [3,7] ];
+class DualContourMesher {
+    constructor(options = {}) { this.resolution = options.resolution || 32; this.padding = options.padding ?? .05; this.isoLevel = options.isoLevel || 0; this.lastReport = null; }
+    mesh(field, options = {}) {
+        const resolution = options.resolution || this.resolution, dimensions = Array.isArray(resolution) ? resolution.map(Number) : [ resolution, resolution, resolution ], bounds = options.bounds || field.bounds;
+        if (dimensions.length !== 3 || dimensions.some(value => !Number.isInteger(value) || value < 2)) throw new RangeError("Dual contour resolution requires three integers of at least two");
+        const extent = bounds[1].map((value, axis) => value - bounds[0][axis]), padding = options.padding ?? this.padding, min = bounds[0].map((value, axis) => value - extent[axis] * padding), max = bounds[1].map((value, axis) => value + extent[axis] * padding), step = max.map((value, axis) => (value - min[axis]) / dimensions[axis]), nx = dimensions[0], ny = dimensions[1], nz = dimensions[2], sampleCount = (nx + 1) * (ny + 1) * (nz + 1), samples = new Float64Array(sampleCount), positions = [], indices = [], cells = new Int32Array(nx * ny * nz).fill(-1), sampleIndex = (x,y,z) => x + (nx + 1) * (y + (ny + 1) * z), cellIndex = (x,y,z) => x + nx * (y + ny * z), point = (x,y,z) => [ min[0] + x * step[0], min[1] + y * step[1], min[2] + z * step[2] ];
+        for (let z=0;z<=nz;z++) for (let y=0;y<=ny;y++) for (let x=0;x<=nx;x++) { const p=point(x,y,z); samples[sampleIndex(x,y,z)] = field.sample(...p) - this.isoLevel; }
+        let activeCells=0, intersections=0;
+        for (let z=0;z<nz;z++) for (let y=0;y<ny;y++) for (let x=0;x<nx;x++) {
+            const points=cubeCorners.map(c=>point(x+c[0],y+c[1],z+c[2])), values=cubeCorners.map(c=>samples[sampleIndex(x+c[0],y+c[1],z+c[2])]);
+            if(values.every(value=>value>=0)||values.every(value=>value<0))continue;
+            const sum=[0,0,0];let count=0;
+            for(const edge of dualCubeEdges){const a=edge[0],b=edge[1],va=values[a],vb=values[b];if((va<0)===(vb<0))continue;const t=clamp(va/(va-vb),0,1),p=mixPoint(points[a],points[b],t);sum[0]+=p[0];sum[1]+=p[1];sum[2]+=p[2];count++;}
+            if(!count)continue;const id=positions.length/3;positions.push(sum[0]/count,sum[1]/count,sum[2]/count);cells[cellIndex(x,y,z)]=id;activeCells++;intersections+=count;
+        }
+        const emit=(ids,reverse)=>{if(ids.some(id=>id<0)||new Set(ids).size!==4)return;const q=reverse?ids.slice().reverse():ids;indices.push(q[0],q[1],q[2],q[0],q[2],q[3]);};
+        for(let z=1;z<nz;z++)for(let y=1;y<ny;y++)for(let x=0;x<nx;x++){const a=samples[sampleIndex(x,y,z)],b=samples[sampleIndex(x+1,y,z)];if((a<0)===(b<0))continue;emit([cells[cellIndex(x,y-1,z-1)],cells[cellIndex(x,y,z-1)],cells[cellIndex(x,y,z)],cells[cellIndex(x,y-1,z)]],a<0);}
+        for(let z=1;z<nz;z++)for(let y=0;y<ny;y++)for(let x=1;x<nx;x++){const a=samples[sampleIndex(x,y,z)],b=samples[sampleIndex(x,y+1,z)];if((a<0)===(b<0))continue;emit([cells[cellIndex(x-1,y,z-1)],cells[cellIndex(x-1,y,z)],cells[cellIndex(x,y,z)],cells[cellIndex(x,y,z-1)]],a>=0);}
+        for(let z=0;z<nz;z++)for(let y=1;y<ny;y++)for(let x=1;x<nx;x++){const a=samples[sampleIndex(x,y,z)],b=samples[sampleIndex(x,y,z+1)];if((a<0)===(b<0))continue;emit([cells[cellIndex(x-1,y-1,z)],cells[cellIndex(x,y-1,z)],cells[cellIndex(x,y,z)],cells[cellIndex(x-1,y,z)]],a<0);}
+        const geometry=new Geometry;geometry.setAttribute("position",new Float32Array(positions),3);geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBounds();this.lastReport={method:"uniform-dual-contouring",dimensions:dimensions.slice(),samples:sampleCount,cells:nx*ny*nz,activeCells:activeCells,edgeIntersections:intersections,vertices:positions.length/3,faces:indices.length/3};geometry.userData.dualContour={...this.lastReport};return geometry;
+    }
+    report(){return this.lastReport&&{...this.lastReport,dimensions:this.lastReport.dimensions.slice()};}
+}
+
 class AdvancedCSG {
     static boolean(a, b, operation = "union", options = {}) {
         const method = operation === "difference" ? "subtract" : operation;
@@ -94,4 +120,4 @@ class AdvancedCSG {
     static smoothUnion(a, b, radius = .1, options = {}) { return AdvancedCSG.union(a, b, { ...options, smoothRadius: radius }); }
 }
 
-export { AdvancedCSG, SignedDistanceField, SDFMesher, pointTriangleDistance };
+export { AdvancedCSG, DualContourMesher, SignedDistanceField, SDFMesher, pointTriangleDistance };
