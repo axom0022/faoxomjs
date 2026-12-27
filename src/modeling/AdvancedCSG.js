@@ -96,6 +96,13 @@ class DualContourMesher {
     report(){return this.lastReport&&{...this.lastReport,dimensions:this.lastReport.dimensions.slice()};}
 }
 
+
+class DualContourTransitionStitcher {
+    constructor(){this.lastReport=null;}
+    stitch(coarse,fine,options){options=options||{};coarse=Array.from(coarse||[],function(point){return Array.from(point,Number);});fine=Array.from(fine||[],function(point){return Array.from(point,Number);});var closed=options.closed!==false,coarseSegments=closed?coarse.length:coarse.length-1;if(coarseSegments<1||fine.length!==(closed?coarse.length*2:coarse.length*2-1))throw new RangeError("Dual contour transition requires a deterministic 2:1 boundary ratio");if(coarse.concat(fine).some(function(point){return point.length!==3||point.some(function(value){return!Number.isFinite(value);});}))throw new TypeError("Dual contour transition points must be finite 3D coordinates");var positions=coarse.concat(fine).map(function(point){return point.slice();}),fineOffset=coarse.length,faces=[];for(var segment=0;segment<coarseSegments;segment++){var c0=segment,c1=closed?(segment+1)%coarse.length:segment+1,f0=fineOffset+segment*2,f1=fineOffset+segment*2+1,f2=fineOffset+(closed?(segment*2+2)%fine.length:segment*2+2);faces.push([c0,f0,f1],[c0,f1,c1],[c1,f1,f2]);}var mesh=TopologyMesh.fromFaces(positions,faces),validation=mesh.validate({allowNonManifold:false}),boundaryEdges=mesh.edges.filter(function(edge){return edge.boundary;}).length;if(!validation.valid)throw new Error("Dual contour transition produced invalid topology: "+validation.errors.join("; "));this.lastReport={method:"dual-contour-2:1-transition",closed:closed,coarseVertices:coarse.length,fineVertices:fine.length,vertices:mesh.vertices.length,faces:mesh.faces.length,boundaryEdges:boundaryEdges,nonManifoldEdges:mesh.edges.filter(function(edge){return edge.halfEdges.length>2;}).length,ratio:2};mesh.userData.dualContourTransition=Object.assign({},this.lastReport);return mesh;}
+    report(){return this.lastReport&&Object.assign({},this.lastReport);}
+}
+
 class AdvancedCSG {
     static boolean(a, b, operation = "union", options = {}) {
         const method = operation === "difference" ? "subtract" : operation;
@@ -121,4 +128,4 @@ class AdvancedCSG {
     static smoothUnion(a, b, radius = .1, options = {}) { return AdvancedCSG.union(a, b, { ...options, smoothRadius: radius }); }
 }
 
-export { AdvancedCSG, DualContourMesher, SignedDistanceField, SDFMesher, pointTriangleDistance };
+export { AdvancedCSG, DualContourMesher, DualContourTransitionStitcher, SignedDistanceField, SDFMesher, pointTriangleDistance };
