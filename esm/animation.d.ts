@@ -1,3 +1,6 @@
+export class ShapeKeySet { geometry:any; base:Float32Array; keys:Map<string,any>; weights:Map<string,number>; constructor(input:any,options?:Record<string,any>); add(name:string,positions:ArrayLike<number>|{array:ArrayLike<number>},options?:Record<string,any>):this; setWeight(name:string,weight:number):this; apply(target?:any):any; toJSON():any; report():any; static fromJSON(input:any,data:any):ShapeKeySet; }
+export class AnimationLayerStack { length:number; layers:any[]; constructor(length:number,options?:Record<string,any>); add(id:string,pose:ArrayLike<number>|((time:number,layer:any)=>ArrayLike<number>),options?:Record<string,any>):this; setWeight(id:string,weight:number):this; evaluate(base:ArrayLike<number>,time?:number,target?:Float32Array):Float32Array; toJSON():any; report():any; static fromJSON(data:any):AnimationLayerStack; }
+
 export interface NeuralMotionLayer {
   inputSize?: number;
   outputSize: number;
