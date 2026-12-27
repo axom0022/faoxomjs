@@ -303,12 +303,9 @@ class TopologyMesh {
         if (options.weldTolerance > 0) return mesh.weld(options.weldTolerance); return mesh;
     }
     weld(tolerance = 1e-6) {
-        const scale = 1 / Math.max(Number.EPSILON, tolerance), map = new Map(), remap = new Map(), output = new TopologyMesh({ userData: this.userData });
-        for (const vertex of this.vertices) if (!vertex.deleted) {
-            const key = vertex.position.map(x => Math.round(x * scale)).join(":" ); let id = map.get(key);
-            if (id === undefined) { id = output.addVertex(vertex.position, vertex.attributes); map.set(key, id); } remap.set(vertex.id, id);
-        }
-        for (const face of this.faces) if (!face.deleted) { const loop = this.faceVertices(face.id).map(id => remap.get(id)); if (new Set(loop).size === loop.length && loop.length >= 3) output.addFace(loop, { materialIndex: face.materialIndex, attributes: face.attributes }); }
+        tolerance=Math.max(Number.EPSILON,Number(tolerance));const scale=1/tolerance,cells=new Map,remap=new Map,output=new TopologyMesh({userData:this.userData}),limit=tolerance*tolerance;
+        for(const vertex of this.vertices)if(!vertex.deleted){const base=vertex.position.map(value=>Math.floor(value*scale)),candidates=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const id of cells.get([base[0]+x,base[1]+y,base[2]+z].join(":"))||[]){const point=output.vertices[id].position,distance=(point[0]-vertex.position[0])**2+(point[1]-vertex.position[1])**2+(point[2]-vertex.position[2])**2;if(distance<=limit)candidates.push({id,distance});}candidates.sort((a,b)=>a.distance-b.distance||a.id-b.id);let id=candidates[0]?.id;if(id===undefined){id=output.addVertex(vertex.position,vertex.attributes);const key=base.join(":");if(!cells.has(key))cells.set(key,[]);cells.get(key).push(id);}remap.set(vertex.id,id);}
+        for(const face of this.faces)if(!face.deleted){const loop=this.faceVertices(face.id).map(id=>remap.get(id)),clean=[];for(const id of loop)if(clean.at(-1)!==id)clean.push(id);if(clean.length>1&&clean[0]===clean.at(-1))clean.pop();if(new Set(clean).size===clean.length&&clean.length>=3)output.addFace(clean,{materialIndex:face.materialIndex,attributes:face.attributes});}
         return output;
     }
 }
