@@ -50,7 +50,7 @@ const cubeTopology = TopologyMesh.fromFaces(
 const multires = new MultiresolutionSculpt(cubeTopology).subdivide(2);
 assert.equal(multires.report().levels,3);
 assert.ok(multires.topology().vertices.length > cubeTopology.vertices.length);
-multires.applyDetail(0,[.01,.02,0]); assert.ok(multires.geometry().attributes.normal);
+multires.applyDetail(0,[.01,.02,0]); assert.ok(multires.geometry().attributes.normal);const multiresGrid=multires.displacementGrid(),serializedMultires=multires.toJSON(),restoredMultires=MultiresolutionSculpt.fromJSON(JSON.parse(JSON.stringify(serializedMultires)));assert.equal(multiresGrid.length,multires.topology().vertices.length*3);assert.deepEqual(Array.from(multiresGrid.slice(0,3)),Array.from(new Float32Array([.01,.02,0])));assert.deepEqual(restoredMultires.toJSON(),serializedMultires);assert.deepEqual(Array.from(restoredMultires.geometry().attributes.position.array),Array.from(multires.geometry().attributes.position.array));assert.deepEqual(restoredMultires.report(),multires.report());assert.equal(multires.report().displacementGrids,2);assert.equal(multires.report().detailSamples,124);assert.equal(multires.report().persistent,true);assert.throws(()=>multires.displacementGrid(0),/Invalid multiresolution displacement level/);assert.throws(()=>multires.applyDetail(0,[NaN,0,0]),/must be finite/);assert.throws(()=>MultiresolutionSculpt.fromJSON({}),/Invalid multiresolution sculpt data/);
 
 const graph = new GeometryNodeGraph;
 graph.addNode("source","value",{value:cubeTopology}).addNode("subdivision","subdivide",{levels:2}).addNode("result","output");
