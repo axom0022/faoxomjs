@@ -481,3 +481,10 @@ export class DeterministicReplayHarness { constructor(options?:{repetitions?:num
 export class SerializationMigrationRegistry { register(format:string,from:number,to:number,migrate:Function):this; migrate(format:string,value:any,targetVersion:number):any; report():any; }
 export function certificationHash(value:any):string;
 export function certificationStable(value:any):string;
+export class RuntimeAssetRegistry { assets:Map<string,any>; constructor(options?:any); register(id:string,payload:any,options?:any):this; descriptor(id:string):any; dependencyOrder(ids?:string[]):string[]; scan():any; manifest():any; report():any; }
+export class ShaderPermutationCooker { constructor(options?:{maximumPermutations?:number}); cook(id:string,source:string,defines?:Record<string,any[]>):any[]; manifest():any; report():any; }
+export class CookedPackage { constructor(entries?:any[],options?:any); add(id:string,bytes:any,options?:any):this; read(id:string):Uint8Array; readRange(id:string,offset:number,length:number):Uint8Array; manifest():any; report():any; }
+export class SceneCooker { registry:RuntimeAssetRegistry; shaderCooker:ShaderPermutationCooker; constructor(options?:any); processor(type:string,handler:Function):this; cook(ids?:string[],options?:any):Promise<CookedPackage>; report():any; }
+export class PackageStreamer { constructor(source:CookedPackage,options?:any); load(id:string,options?:{signal?:AbortSignal}):Promise<Uint8Array>; evict():boolean; invalidate(id:string):boolean; report():any; }
+export function cookHash(value:any):string;
+export function cookStable(value:any):string;
