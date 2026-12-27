@@ -488,3 +488,7 @@ export class SceneCooker { registry:RuntimeAssetRegistry; shaderCooker:ShaderPer
 export class PackageStreamer { constructor(source:CookedPackage,options?:any); load(id:string,options?:{signal?:AbortSignal}):Promise<Uint8Array>; evict():boolean; invalidate(id:string):boolean; report():any; }
 export function cookHash(value:any):string;
 export function cookStable(value:any):string;
+export class CrossRuntimeMatrix { constructor(options?:any); runtime(id:string,options?:any):this; workload(id:string):this; record(workload:string,runtime:string,output:any,metrics?:any):this; certify(workload:string):any; report():any; }
+export class LongRunFuzzCampaign { constructor(options?:any); random():number; run(iterations:number,fixture:Function,options?:any):Promise<any>; checkpoint():any; restore(data:any):this; report():any; }
+export class ResourceLeakSentinel { constructor(options?:any); capture(provider:any):any; verify():any; report():any; }
+export class CrashRecoveryJournal { entries:any[]; constructor(options?:any); append(type:string,payload:any):string; checkpoint(state:any):any; recover(apply:Function,checkpoint?:any):any; report():any; }
