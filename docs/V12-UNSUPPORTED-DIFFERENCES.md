@@ -4,7 +4,7 @@ This register is part of the certification boundary. An entry remains a blocker 
 
 | ID | Scope | Status | Current difference | Impact / boundary |
 | --- | --- | --- | --- | --- |
-| `boolean-transformed-fuzz` | Modeling Boolean | Unsupported | Arbitrary seeded transformed-box BSP cases can still produce boundary-edge or degenerate-face failures. | Exact Boolean parity remains incomplete outside certified operand classes. |
+| `boolean-transformed-fuzz` | Modeling Boolean | Unsupported | Adaptive bounded BSP weld retries certify an expanded transformed-box corpus, but arbitrary seeded transforms can still produce boundary-edge or non-manifold failures. | Exact Boolean parity remains incomplete outside certified operand classes. |
 | `uv-angle-solver` | UV parameterization | Partial | Angle refinement is an LSCM-initialized analytic-gradient constrained optimizer, not a formal complete ABF++ angle-system implementation. | Pathological charts can converge differently from Blender. |
 | `retopology-continuous-tracing` | Retopology | Partial | Patch matching uses sampled boundary signatures and geometric welding; arbitrary nonconforming topology is unsupported. | Production flow equivalence is not certified for arbitrary surfaces. |
 | `dyntopo-general-incidence` | Sculpt | Partial | Dynamic-topology splitting handles triangular and polygonal incident faces with deterministic synchronous and cooperatively yielding cancellable execution, but adaptation remains serial and local. | Production-scale parallel dyntopo throughput and arbitrary pathological incidence are not yet certified. |
