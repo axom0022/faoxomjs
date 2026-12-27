@@ -5,10 +5,10 @@ import { faoxomclamp } from "./faoxomclamp.js";
 import { faoxomvalue } from "./faoxomvalue.js";
 
 class Vector3 {
-    constructor(zaowa, zaowb, zaowc) {
-        this.x = faoxomvalue(zaowa, 0);
-        this.y = faoxomvalue(zaowb, 0);
-        this.z = faoxomvalue(zaowc, 0);
+    constructor(zaowa = 0, zaowb = 0, zaowc = 0) {
+        this.x = zaowa;
+        this.y = zaowb;
+        this.z = zaowc;
     }
     set(zaowa, zaowb, zaowc) {
         this.x = zaowa;
@@ -274,12 +274,12 @@ Vector3.prototype.projectOnVector = function(zaowa) {
 };
 
 Vector3.prototype.projectOnPlane = function(zaowa) {
-    var zaowb = this.clone().projectOnVector(zaowa);
+    var zaowb = vector3Scratch().copy(this).projectOnVector(zaowa);
     return this.sub(zaowb);
 };
 
 Vector3.prototype.reflect = function(zaowa) {
-    return this.sub(zaowa.clone().multiplyScalar(2 * this.dot(zaowa)));
+    return this.sub(vector3Scratch().copy(zaowa).multiplyScalar(2 * this.dot(zaowa)));
 };
 
 Vector3.prototype.manhattanDistanceTo = function(zaowa) {
@@ -291,7 +291,7 @@ Vector3.prototype.angleTo = function(zaowa) {
 };
 
 Vector3.prototype.setFromEuler = function(zaowa) {
-    return this.copy(new Vector3(0, 0, -1).applyQuaternion((new Quaternion).setFromEuler(zaowa)));
+    return this.copy(vector3Scratch().set(0, 0, -1).applyQuaternion((new Quaternion).setFromEuler(zaowa)));
 };
 
 Vector3.prototype.applyNormalMatrix = function(zaowa) {
@@ -309,5 +309,15 @@ Vector3.prototype.applyMatrix3 = function(zaowa) {
 Vector3.prototype.setFromBufferAttribute = function(zaowa, zaowb) {
     return this.set(zaowa.getX ? zaowa.getX(zaowb) : zaowa.array[zaowb * zaowa.itemSize], zaowa.getY ? zaowa.getY(zaowb) : zaowa.array[zaowb * zaowa.itemSize + 1], zaowa.getZ ? zaowa.getZ(zaowb) : zaowa.array[zaowb * zaowa.itemSize + 2]);
 };
+
+// A small rotating pool removes transient allocations from projection/reflection
+// helpers and primes the stable Vector3 object shape used by hot application loops.
+const vector3ScratchPool = Array.from({ length: 16 }, function() { return new Vector3; });
+let vector3ScratchCursor = 0;
+function vector3Scratch() {
+    var value = vector3ScratchPool[vector3ScratchCursor];
+    vector3ScratchCursor = (vector3ScratchCursor + 1) & 15;
+    return value;
+}
 
 export { Vector3 };
