@@ -15,10 +15,6 @@ export * from "./react.js";
 export * from "./controls.js";
 export * from "./runtime.js";
 export * from "./world.js";
-export * from "./renderer.js";
-export * from "./gui3d.js";
-export * from "./tooling.js";
-export * from "./xr-runtime.js";
 
 export { WebGLRenderer } from "../src/renderers/WebGLRenderer.js";
 export { WebGPURenderer } from "../src/renderers/WebGPURenderer.js";

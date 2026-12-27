@@ -19,11 +19,6 @@ for (const [entry, names] of Object.entries(publicEntries)) {
     for (const name of names) assert.ok(name in module, `${entry} must export ${name}`);
 }
 
-const root = await import("faoxomjs");
-for (const name of ["FaoxomRenderer", "GUI3DManager", "EngineToolbox", "FaoxomXRRuntime"]) {
-    assert.ok(name in root, `root must expose ${name}`);
-}
-
 const cases = [
     [1, 1, 1, 1, 1, 1],
     [1, 2, 3, 2, 3, 4],
