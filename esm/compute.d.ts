@@ -950,6 +950,7 @@ export class BrowserPathTracingProvider {
   setCamera(camera?: { position?: any; target?: any; up?: any; fov?: number; aperture?: number; focusDistance?: number; shutterOpen?: number; shutterClose?: number }): BrowserPathTracingProvider;
   reset(): BrowserPathTracingProvider;
   renderSample(scene: any, camera: any, options?: { sample?: number; width?: number; height?: number }): Promise<Float32Array>;
+  renderAOVSample(scene:any,camera:any,options?:{sample?:number;width?:number;height?:number}):Promise<Record<string,{array:ArrayBufferView;components:number}>>;
   report(): any;
 }
 
