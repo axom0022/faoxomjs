@@ -1,3 +1,5 @@
+import { TwoBoneIKSolver } from "./TwoBoneIKSolver.js";
+
 class ShapeKeySet {
     constructor(input,options={}){const geometry=input.geometry||input;if(!geometry||!geometry.attributes||!geometry.attributes.position)throw new TypeError("Shape keys require position geometry");this.geometry=geometry;this.base=new Float32Array(geometry.attributes.position.array);this.keys=new Map;this.weights=new Map;this.maximumKeys=Math.max(1,Number(options.maximumKeys||256)|0);this.stats={applications:0,verticesDeformed:0};}
     add(name,positions,options={}){name=String(name);if(!name||this.keys.has(name))throw new Error("Invalid or duplicate shape key "+name);if(this.keys.size>=this.maximumKeys)throw new RangeError("Shape key limit exceeded");const values=positions&&positions.array||positions;if(!values||values.length!==this.base.length)throw new RangeError("Shape key position length mismatch");const delta=new Float32Array(this.base.length);for(let index=0;index<delta.length;index++){const value=Number(values[index]);if(!Number.isFinite(value))throw new RangeError("Shape key positions must be finite");delta[index]=options.relative===false?value-this.base[index]:value;}this.keys.set(name,{name,delta,minimum:Number(options.minimum===undefined?0:options.minimum),maximum:Number(options.maximum===undefined?1:options.maximum),metadata:Object.assign({},options.metadata)});this.weights.set(name,0);return this;}
@@ -70,4 +72,33 @@ class AnimationDopeSheet {
     report(){return{curves:this.curves.size,keys:this.keyCount(),markers:this.markers.length,maximumKeys:this.maximumKeys,stats:{...this.stats}};}
 }
 
-export { AnimationDopeSheet, AnimationDriverGraph, AnimationFCurve, AnimationLayerStack, ShapeKeySet, TransformConstraintStack };
+class EditableRig {
+    constructor(root){if(!root||typeof root.traverse!=="function")throw new TypeError("EditableRig requires an Object3D hierarchy");this.root=root;this.mode="OBJECT";this.bones=[];this.byName=new Map;this.stats={adds:0,removes:0,reparents:0,renames:0,restApplications:0};this.refresh();this.rest=this.capture();}
+    refresh(){this.bones=[];this.byName.clear();this.root.traverse(object=>{if(object&&(object.isBone||object.type==="Bone")){if(!object.name||this.byName.has(object.name))throw new Error("Editable rig bones require unique names");this.bones.push(object);this.byName.set(object.name,object);}});return this;}
+    setMode(mode){mode=String(mode).toUpperCase();if(!["OBJECT","EDIT","POSE"].includes(mode))throw new Error("Rig mode must be OBJECT, EDIT, or POSE");this.mode=mode;return this;}
+    requireMode(mode){if(this.mode!==mode)throw new Error(`Rig operation requires ${mode} mode`);}
+    bone(name){const bone=this.byName.get(String(name));if(!bone)throw new Error(`Unknown rig bone ${name}`);return bone;}
+    add(bone,parent){this.requireMode("EDIT");if(!bone||!(bone.isBone||bone.type==="Bone")||!bone.name||this.byName.has(bone.name))throw new Error("Invalid or duplicate edit bone");(parent?this.bone(parent):this.root).add(bone);this.stats.adds++;return this.refresh();}
+    remove(name,options={}){this.requireMode("EDIT");const bone=this.bone(name),parent=bone.parent;if(!parent)throw new Error("Cannot remove an unparented bone");if(options.preserveChildren!==false)for(const child of bone.children.slice())parent.add(child);parent.remove(bone);this.stats.removes++;return this.refresh();}
+    reparent(name,parentName){this.requireMode("EDIT");const bone=this.bone(name),parent=parentName?this.bone(parentName):this.root;for(let value=parent;value;value=value.parent)if(value===bone)throw new Error("Rig parenting cycle");parent.add(bone);this.stats.reparents++;return this.refresh();}
+    rename(name,next){this.requireMode("EDIT");next=String(next);const bone=this.bone(name);if(!next||this.byName.has(next))throw new Error("Invalid or duplicate bone name");bone.name=next;this.stats.renames++;return this.refresh();}
+    capture(){return this.bones.map(bone=>({name:bone.name,parent:bone.parent&&(bone.parent.isBone||bone.parent.type==="Bone")?bone.parent.name:null,position:bone.position.toArray(),quaternion:bone.quaternion.toArray(),scale:bone.scale.toArray()}));}
+    apply(records=this.rest,weight=1){weight=clamp(Number(weight),0,1);for(const record of records){const bone=this.byName.get(record.name);if(!bone)continue;bone.position.lerp({x:record.position[0],y:record.position[1],z:record.position[2]},weight);const quaternion=bone.quaternion.clone().fromArray(record.quaternion);bone.quaternion.slerp(quaternion,weight);bone.scale.lerp({x:record.scale[0],y:record.scale[1],z:record.scale[2]},weight);}this.root.updateMatrixWorld(true);this.stats.restApplications++;return this;}
+    setRestPose(){this.requireMode("EDIT");this.rest=this.capture();return this;}
+    toJSON(){return{format:"faoxom-editable-rig-1",mode:this.mode,bones:this.capture(),rest:this.rest.map(value=>({...value,position:value.position.slice(),quaternion:value.quaternion.slice(),scale:value.scale.slice()}))};}
+    static fromJSON(root,data){if(!data||data.format!=="faoxom-editable-rig-1")throw new Error("Unsupported editable rig data");const result=new EditableRig(root);result.rest=data.rest;result.apply(data.bones);result.mode=data.mode;return result;}
+    report(){return{mode:this.mode,bones:this.bones.length,roots:this.bones.filter(bone=>!bone.parent||!(bone.parent.isBone||bone.parent.type==="Bone")).map(bone=>bone.name),stats:{...this.stats}};}
+}
+
+class IKFKChain {
+    constructor(root,middle,end,target,options={}){if(!root||!middle||!end)throw new TypeError("IKFKChain requires three bones");this.root=root;this.middle=middle;this.end=end;this.solver=new TwoBoneIKSolver(root,middle,end,target,options);this.mode="FK";this.blend=0;this.fk=this.capture();this.ik=this.capture();this.stats={solves:0,switches:0,applications:0};}
+    capture(){return[this.root.quaternion.toArray(),this.middle.quaternion.toArray(),this.end.quaternion.toArray()];}
+    setFK(rotations){if(!rotations||rotations.length!==3)throw new RangeError("FK pose requires three rotations");this.fk=rotations.map(value=>Array.from(value));if(this.mode==="FK")this.apply(0);return this;}
+    solve(target,pole){this.solver.solve(target,pole);this.ik=this.capture();this.stats.solves++;this.apply(this.blend);return this;}
+    switch(mode,blend=mode==="IK"?1:0){mode=String(mode).toUpperCase();if(mode!=="IK"&&mode!=="FK")throw new Error("IK/FK mode must be IK or FK");this.mode=mode;this.blend=clamp(Number(blend),0,1);this.stats.switches++;return this.apply(this.blend);}
+    apply(blend=this.blend){this.blend=clamp(Number(blend),0,1);const bones=[this.root,this.middle,this.end];for(let index=0;index<3;index++){const fk=bones[index].quaternion.clone().fromArray(this.fk[index]),ik=bones[index].quaternion.clone().fromArray(this.ik[index]);bones[index].quaternion.copy(fk).slerp(ik,this.blend);}this.root.updateMatrixWorld(true);this.stats.applications++;return this;}
+    toJSON(){return{format:"faoxom-ik-fk-chain-1",bones:[this.root.name,this.middle.name,this.end.name],mode:this.mode,blend:this.blend,fk:this.fk.map(value=>value.slice()),ik:this.ik.map(value=>value.slice()),target:this.solver.target.toArray(),pole:this.solver.pole&&this.solver.pole.toArray()};}
+    report(){return{bones:[this.root.name,this.middle.name,this.end.name],mode:this.mode,blend:this.blend,stats:{...this.stats}};}
+}
+
+export { AnimationDopeSheet, AnimationDriverGraph, AnimationFCurve, AnimationLayerStack, EditableRig, IKFKChain, ShapeKeySet, TransformConstraintStack };
