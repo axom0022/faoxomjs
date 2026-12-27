@@ -22,3 +22,4 @@ export * from "./TopologyWorkflow.js";
 export * from "./MeshIntersections.js";
 export * from "./IntersectionCurves.js";
 export * from "./ProductionMeshCore.js";
+export * from "./GeometryNodeWorkbench.js";

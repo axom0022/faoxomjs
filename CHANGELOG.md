@@ -1,5 +1,17 @@
 # Changelog
 
+## v12.7.0
+
+FaoxomJS 12.7 adds the next certified modeling phase: a usable Geometry Nodes workbench and transactional modeling-extension lifecycle.
+
+- Added `GeometryNodeExecutionPlan` compilation with deterministic topological order, stale-plan rejection, cycle detection, duplicate-input detection, socket compatibility checks, unknown-type diagnostics, and unreachable-node warnings.
+- Added `GeometryNodeDefinitionRegistry` with searchable categories, typed socket metadata, tags, descriptions, extension ownership, and replace/unregister lifecycle.
+- Added `GeometryNodeEditorModel` with transactional node/link editing, positions, selection, duplication, bounded undo/redo, validated connection rollback, and deterministic serialization.
+- Added production node evaluators for vector math, comparisons, switches, range mapping, certified mesh repair, triangulation, and topology-safe decimation.
+- Added `ModelingExtensionHost` with dependency-checked atomic installation, clean uninstallation, activation hooks, node and modifier contributions, import/export codecs, custom validators, conflict detection, and rollback on failed installation.
+- Added modifier registry discovery and reversible registration APIs.
+- Expanded `faoxomjs/modeling` from 134 to 139 exports and added permanent workbench and extension certification while preserving all 857 root exports and existing runtime behavior.
+
 ## v12.6.0
 
 FaoxomJS 12.6 begins the certified production-mesh program with scale-aware diagnostics, deterministic repair, and additional non-destructive modifiers. It is an incremental robustness release and does not claim full Blender parity.

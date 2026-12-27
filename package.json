@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "12.6.0",
+  "version": "12.7.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./dist/optimized/index.js",
@@ -240,7 +240,7 @@
   "scripts": {
     "build:browser": "esbuild src/browser.js --bundle --format=esm --platform=browser --target=es2020 --minify --external:node:* --outfile=dist/faoxom.module.min.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:exact-kernel && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:simulation && npm run validate:v12:rendering && npm run validate:v12:realtime-world && npm run validate:v12:automation && npm run validate:v12:cooking && npm run validate:v12:network-rpc && npm run validate:v12:profiling && npm run validate:v12:deployment && npm run validate:v12:hardening-runtime && npm run validate:v12:cross-context && npm run validate:v12:hardening && npm run validate:v12:performance-tooling-xr && npm run validate:v12:public-entries && npm run validate:v12:mobile-native && npm run validate:v12:runtime-hotpaths && npm run validate:v12:modeling-fuzz && npm run validate:v12:production-mesh-core && npm run validate:performance-workspaces && npm run validate:react-fiber",
+    "test": "npm run typecheck && npm run validate:renderer:exports && npm run validate:renderer:advanced && npm run validate:v12 && npm run validate:v12:modeling && npm run validate:v12:code-modeling && npm run validate:v12:topology && npm run validate:v12:topology-scale && npm run validate:v12:intersections && npm run validate:v12:booleans && npm run validate:v12:exact-kernel && npm run validate:v12:modeling-baking && npm run validate:v12:deformation && npm run validate:v12:simulation && npm run validate:v12:rendering && npm run validate:v12:realtime-world && npm run validate:v12:automation && npm run validate:v12:cooking && npm run validate:v12:network-rpc && npm run validate:v12:profiling && npm run validate:v12:deployment && npm run validate:v12:hardening-runtime && npm run validate:v12:cross-context && npm run validate:v12:hardening && npm run validate:v12:performance-tooling-xr && npm run validate:v12:public-entries && npm run validate:v12:mobile-native && npm run validate:v12:runtime-hotpaths && npm run validate:v12:modeling-fuzz && npm run validate:v12:production-mesh-core && npm run validate:v12:geometry-node-workbench && npm run validate:performance-workspaces && npm run validate:react-fiber",
     "validate:v12": "node scripts/validate-v12-foundations.mjs",
     "validate:v12:modeling": "node scripts/validate-v12-modeling.mjs",
     "validate:v12:topology": "node scripts/validate-v12-topology-editing.mjs",
@@ -310,7 +310,8 @@
     "validate:v12:mobile-native": "node scripts/validate-v12-mobile-native.mjs",
     "prepack": "npm run build:optimized-entries",
     "validate:v12:runtime-hotpaths": "node scripts/validate-v12-runtime-hotpaths.mjs",
-    "validate:v12:production-mesh-core": "node scripts/validate-v12-production-mesh-core.mjs"
+    "validate:v12:production-mesh-core": "node scripts/validate-v12-production-mesh-core.mjs",
+    "validate:v12:geometry-node-workbench": "node scripts/validate-v12-geometry-node-workbench.mjs"
   },
   "publishConfig": {
     "access": "public"

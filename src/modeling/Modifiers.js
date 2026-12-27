@@ -232,7 +232,10 @@ class ModifierStack {
     toJSON() { return { type: "ModifierStack", version: 1, output: this.output, modifiers: this.modifiers.map(modifier => modifier.toJSON()) }; }
     static fromJSON(data) { return new ModifierStack((data.modifiers || []).map(ModifierStack.create), { output: data.output }); }
     static create(specification) { if (specification instanceof ModelingModifier) return specification; const Type = modifierTypes[specification.type]; if (!Type) throw new Error(`Unknown modeling modifier ${specification.type}`); const modifier = new Type(specification.options || specification); if (specification.enabled === false) modifier.enabled = false; if (specification.name) modifier.name = specification.name; return modifier; }
-    static register(type, ModifierType) { modifierTypes[type] = ModifierType; }
+    static register(type, ModifierType) { if (typeof ModifierType !== "function") throw new TypeError("Modifier type must be a constructor"); modifierTypes[String(type)] = ModifierType; return this; }
+    static unregister(type) { type = String(type); if (!(type in modifierTypes)) return false; delete modifierTypes[type]; return true; }
+    static resolve(type) { return modifierTypes[String(type)] || null; }
+    static registeredTypes() { return Object.keys(modifierTypes).sort(); }
 }
 
 export { ModelingModifier, ModifierStack, CatmullClarkModifier, BevelModifier, SolidifyModifier, MirrorModifier, ArrayModifier, mergeTopology, vertexNormals };

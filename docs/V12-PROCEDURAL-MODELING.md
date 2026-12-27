@@ -130,6 +130,46 @@ Repair is deterministic and preserves vertex and face attributes while rebuildin
 
 The modifier stack also accepts `productionRepair`, `triangulate`, `decimate`, and `weightedNormal`. Decimation rejects collapses that introduce non-manifold edges, bow-tie vertices, degenerate faces, or invalid topology. This favors predictable output over reaching the requested face target at any cost.
 
+## Geometry Nodes workbench and extensions
+
+`GeometryNodeExecutionPlan` compiles a graph before evaluation. Compilation produces deterministic execution order and diagnostics for cycles, stale plans, duplicate input links, incompatible socket types, unknown node types, and unreachable nodes.
+
+```js
+import {
+  GeometryNodeGraph,
+  GeometryNodeExecutionPlan,
+  GeometryNodeEditorModel
+} from "faoxomjs/modeling";
+
+const graph = new GeometryNodeGraph();
+graph.addNode("source", "input", { name: "geometry" });
+graph.addNode("repair", "repairGeometry", { fillHoles: true });
+graph.addNode("decimate", "decimateGeometry", { ratio: 0.5 });
+graph.connect("source", "repair", "geometry");
+graph.connect("repair", "decimate", "geometry");
+graph.setOutput("decimate");
+
+const plan = new GeometryNodeExecutionPlan(graph).assertValid();
+const result = await plan.evaluate({ inputs: { geometry } });
+const editor = new GeometryNodeEditorModel(graph);
+```
+
+`GeometryNodeEditorModel` provides serializable node positions and selection plus transactional add, remove, connect, disconnect, duplicate, undo, and redo operations. Invalid edits roll back rather than leaving a partially corrupted graph.
+
+`ModelingExtensionHost` installs dependency-declared modeling extensions atomically. Extensions may contribute node evaluators and definitions, modifiers, import/export codecs, and validators. Failed installation rolls back all contributions; uninstallation is blocked while another installed extension depends on it.
+
+```js
+const host = new ModelingExtensionHost();
+host.install({
+  manifest: { id: "studio.mesh-tools", version: "1.0.0" },
+  contributes: {
+    nodes: [{ type: "studioNode", evaluate, definition }],
+    modifiers: [{ type: "studioModifier", Modifier }],
+    codecs: [{ format: "studio-mesh", encode, decode }]
+  }
+});
+```
+
 ## Performance and determinism
 
 `AsyncModifierEvaluator` evaluates modifier stages cooperatively with progress events and `AbortSignal` cancellation. Topology and implicit operations are CPU authoring operations and should normally run when content changes, not once per rendered frame. Keep low preview subdivision/SDF resolution while editing and evaluate final levels for export or final rendering. Noise sampling and topology output are deterministic for identical inputs and seeds.
