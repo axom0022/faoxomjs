@@ -257,6 +257,7 @@ export class ClothSimulation {
   constructor(width?: number, height?: number, segmentsX?: number, segmentsY?: number);
   step(dt: number, iterations?: number): void;
   pin(x: number, y: number): void;
+  snapshot(): any; restore(state:any):this; report():any;
 }
 
 export class SoftBodySimulation {
@@ -265,6 +266,7 @@ export class SoftBodySimulation {
   tetrahedra: Array<[number, number, number, number]>;
   constructor(geometry: BufferGeometry);
   step(dt: number, iterations?: number): void;
+  snapshot(): any; restore(state:any):this; report():any;
 }
 
 export class SPHFluidSimulation {
@@ -282,6 +284,7 @@ export class SPHFluidSimulation {
   constructor(maxParticles?: number, options?: { h?: number; restDensity?: number; gasConstant?: number; viscosity?: number; gravity?: Vector3 });
   addParticle(x: number, y: number, z: number): void;
   step(dt: number): void;
+  snapshot(): any; restore(state:any):this; report():any;
 }
 
 export class ContactPointState {

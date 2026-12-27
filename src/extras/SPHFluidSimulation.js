@@ -2,7 +2,11 @@ import { Vector3 } from "../math/index.js";
 
 class SPHFluidSimulation {
     constructor(zaiva) {
-        this.maxParticles = zaiva || 512;
+        var options=typeof zaiva==="object"&&zaiva?zaiva:{};
+        this.maxParticles = Math.max(1,Math.min(4096,Number(options.maxParticles===undefined?zaiva:options.maxParticles)||512));
+        this.seed=(Number(options.seed)||1)>>>0;
+        this.randomState=this.seed||1;
+        this.stats={steps:0,neighborTests:0};
         this.particles = [];
         this.h = .4;
         this.h2 = this.h * this.h;
@@ -12,12 +16,13 @@ class SPHFluidSimulation {
         this.gravity = new Vector3(0, -9.81, 0);
         this._initParticles();
     }
+    _random() { this.randomState=(Math.imul(this.randomState,1664525)+1013904223)>>>0;return this.randomState/4294967296; }
     _initParticles() {
         this.particles = [];
         for (var zaiva = 0; zaiva < this.maxParticles; zaiva++) {
-            var zaivb = (Math.random() - .5) * 1.5;
-            var zaivc = Math.random() * 2 + .5;
-            var zaivd = (Math.random() - .5) * 1.5;
+            var zaivb = (this._random() - .5) * 1.5;
+            var zaivc = this._random() * 2 + .5;
+            var zaivd = (this._random() - .5) * 1.5;
             this.particles.push({
                 pos: new Vector3(zaivb, zaivc, zaivd),
                 vel: new Vector3,
@@ -35,6 +40,7 @@ class SPHFluidSimulation {
             var zaive = this.particles[zaivd];
             zaive.density = 0;
             for (var zaivf = 0; zaivf < this.particles.length; zaivf++) {
+                this.stats.neighborTests++;
                 var zaivg = this.particles[zaivf];
                 var zaivh = zaive.pos.distanceToSquared(zaivg.pos);
                 if (zaivh < this.h2) zaive.density += zaivb * Math.pow(this.h2 - zaivh, 3);
@@ -64,7 +70,11 @@ class SPHFluidSimulation {
                 zaivj.vel.y *= -.5;
             }
         }
+        this.stats.steps++;
     }
+    snapshot() { return {version:1,randomState:this.randomState,particles:this.particles.map(function(particle){return{pos:particle.pos.toArray(),vel:particle.vel.toArray(),force:particle.force.toArray(),density:particle.density,pressure:particle.pressure};})}; }
+    restore(state) { if(!state||state.version!==1||state.particles.length!==this.particles.length)throw new Error("Unsupported SPH fluid snapshot");this.randomState=state.randomState>>>0;for(var index=0;index<this.particles.length;index++){var particle=this.particles[index],value=state.particles[index];particle.pos.fromArray(value.pos);particle.vel.fromArray(value.vel);particle.force.fromArray(value.force);particle.density=value.density;particle.pressure=value.pressure;}return this; }
+    report() { return {particles:this.particles.length,smoothingRadius:this.h,seed:this.seed,stats:Object.assign({},this.stats)}; }
 }
 
 export { SPHFluidSimulation };
