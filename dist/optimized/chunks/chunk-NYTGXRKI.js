@@ -1,0 +1,1 @@
+import{a as o}from"./chunk-6VVTP2FS.js";import{e as s}from"./chunk-EET5BNPI.js";import{a as i}from"./chunk-52JUZTOQ.js";var e=class extends s{constructor(t){t=t||{},super(t),this.type="LineBasicMaterial",this.linewidth=i(t.linewidth,1)}};var r=class extends o{constructor(t,m){super(t,m||new e),this.type="Line"}};r.prototype.isLine=!0;export{e as a,r as b};

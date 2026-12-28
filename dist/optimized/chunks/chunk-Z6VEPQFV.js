@@ -1,0 +1,1 @@
+import{b as i}from"./chunk-4ANH5C3L.js";var n=class o extends i{constructor(){super(),this.type="Node"}clone(s){var e=new o;if(e.name=this.name,e.position.copy(this.position),e.quaternion.copy(this.quaternion),e.scale.copy(this.scale),s!==!1)for(var t=0;t<this.children.length;t++)e.add(this.children[t].clone(!0));return e}};export{n as a};

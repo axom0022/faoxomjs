@@ -1,0 +1,1 @@
+import{b as s}from"./chunk-4ANH5C3L.js";import{e as o}from"./chunk-RXVQ7SA2.js";import{a as t}from"./chunk-52JUZTOQ.js";var e=class extends s{constructor(r,i){super(),this.type="Light",this.color=new o(t(r,16777215)),this.intensity=t(i,1),this.castShadow=!1}};export{e as a};

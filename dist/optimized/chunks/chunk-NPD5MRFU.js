@@ -1,0 +1,1 @@
+function o(r,n,a){var f=Math.max(4,a+3&-4),e=r.createBuffer({size:f,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),u=r.createCommandEncoder();return u.copyBufferToBuffer(n,0,e,0,f),r.queue.submit([u.finish()]),e.mapAsync(GPUMapMode.READ).then(function(){var t=e.getMappedRange().slice(0,a);return e.unmap(),e.destroy(),t})}export{o as a};

@@ -1,5 +1,23 @@
 # Changelog
 
+## v13.0.0
+
+FaoxomJS 13 adopts FaoxomJS Renderer 15 as its canonical renderer implementation while preserving FaoxomJS as the complete engine.
+
+### Architecture
+
+- Added the certified `faoxomjs-renderer 15.0.1` release as the engine's exact renderer dependency.
+- The engine root, `/rendering`, and `/renderer` entries now re-export canonical renderer constructors from `faoxomjs-renderer`.
+- Preserved constructor identity for WebGLRenderer, scene primitives, cameras, objects, materials, textures, and renderer math across both packages.
+- Added permanent synchronization and drift validation for all 196 renderer implementation bodies.
+- Renderer implementation changes now originate in the Renderer repository and are synchronized into FaoxomJS with host-specific import adapters preserved.
+
+### Compatibility
+
+- Physics, modeling, animation, audio, runtime, world, tooling, and other engine systems remain owned by FaoxomJS.
+- Existing renderer implementation sources remain mirrored for engine-internal and standalone browser builds, but are certified against the canonical Renderer source.
+- Requires the exact certified `faoxomjs-renderer 15.0.1` release.
+
 ## v12.8.0
 
 FaoxomJS 12.8 adds the remaining modeling-workflow layer over the certified mesh, sculpt, UV, retopology, grooming, NURBS, and extension kernels.

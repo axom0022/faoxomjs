@@ -16,7 +16,20 @@ export * from "./react.js";
 export * from "./controls.js";
 export * from "./runtime.js";
 export * from "./world.js";
-export { DynamicResolutionScaler, ExecutionCostModel, HardwareTierProfiler, WebGLRenderer, WebGPURenderer, WebGLRenderTarget } from "./renderer-compat.js";
+export { DynamicResolutionScaler, ExecutionCostModel, HardwareTierProfiler } from "./renderer-compat.js";
+export {
+  FaoxomRenderer, RendererPluginRegistry, defineRendererPlugin,
+  WebGLRenderer, WebGLRenderTarget, ShaderChunk, resolveShaderIncludes,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BasicMaterial, Bone,
+  BoxGeometry, Camera, Color, CubeTexture, DepthTexture, DirectionalLight,
+  DoubleSide, FrontSide, Group, InstancedMesh, Light, Line, LineBasicMaterial,
+  LineLoop, LineMaterial, LineSegments, LOD, Material, Matrix3, Matrix4, Mesh,
+  MultiplyBlending, NormalBlending, Object3D, OrthographicCamera,
+  PerspectiveCamera, Points, PointsMaterial, Quaternion, Raycaster,
+  ReinhardToneMapping, Scene, ShaderMaterial, Sprite, SRGBColorSpace,
+  SubtractiveBlending, Texture, Vector2, Vector3, Vector4
+} from "faoxomjs-renderer";
+export { WebGPURenderer } from "faoxomjs-renderer/webgpu";
 export { SafeGPUResourceRegistry } from "./SafeGPUResourceRegistry.js";
 export type { SafeGPUResourceHandle, SafeGPUResourceRegistryOptions } from "./SafeGPUResourceRegistry.js";
 export { DirtyFrameScheduler, installDirtyFrameScheduler } from "./DirtyFrameScheduler.js";

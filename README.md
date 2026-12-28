@@ -1,13 +1,15 @@
 # FaoxomJS
 
-[![Package Version](https://img.shields.io/badge/version-12.4.0-green.svg)](package.json)
-[![Zero Dependencies](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](FaoxomJs.js)
+[![Package Version](https://img.shields.io/badge/version-13.0.0-green.svg)](package.json)
+[![Canonical Renderer](https://img.shields.io/badge/renderer-faoxomjs--renderer%2015-blue.svg)](https://github.com/axom0022/faoxomjs-renderer)
 [![jsDelivr](https://data.jsdelivr.com/v1/package/gh/axom0022/faoxomjs/badge)](https://www.jsdelivr.com/package/gh/axom0022/faoxomjs)
 
 > Zero-dependency, high-performance, 3D for WebGL2 and WebGPU.
 
 
-FaoxomJS provides a complete, modern 3D graphics and physics runtime
+FaoxomJS provides a complete, modern 3D graphics and physics runtime.
+
+FaoxomJS is the engine; [`faoxomjs-renderer`](https://github.com/axom0022/faoxomjs-renderer) is its canonical renderer. Renderer implementation updates originate in the Renderer repository, are certified independently, and are then consumed exactly by the engine. FaoxomJS adds modeling, physics, animation, audio, world runtime, tooling, and application systems around that renderer.
 
 ---
 

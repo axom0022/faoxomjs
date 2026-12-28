@@ -1,1 +1,0 @@
-import{a as e}from"./chunk-37Q3WZRA.js";import{b as t}from"./chunk-6HKWXNZG.js";var r=class extends e{constructor(){super(),this.type="Group"}};var s=class extends t{constructor(){super(),this.type="Bone"}};export{r as a,s as b};
