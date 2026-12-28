@@ -11,9 +11,9 @@ const hostImports = source => (source.match(importPattern) || []).map(value => v
 let updated = 0;
 for (const name of names) {
   const canonical = await readFile(resolve(rendererDir, name), "utf8");
-  const current = await readFile(resolve(engineDir, name), "utf8");
-  if (body(canonical) === body(current)) continue;
-  const imports = hostImports(current);
+  const current = await readFile(resolve(engineDir, name), "utf8").catch(error => error?.code === "ENOENT" ? "" : Promise.reject(error));
+  if (current && body(canonical) === body(current)) continue;
+  const imports = hostImports(current || canonical);
   await writeFile(resolve(engineDir, name), (imports ? imports + "\n" : "") + body(canonical));
   updated++;
 }

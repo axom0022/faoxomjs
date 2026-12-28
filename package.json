@@ -1,6 +1,6 @@
 {
   "name": "faoxomjs",
-  "version": "13.0.0",
+  "version": "13.1.0",
   "description": "Zero-dependency, high-performance, single-file and modular 3D engine for WebGL2 and WebGPU",
   "type": "module",
   "main": "./dist/optimized/index.js",
@@ -347,6 +347,6 @@
     "faoxom": "bin/faoxom.mjs"
   },
   "dependencies": {
-    "faoxomjs-renderer": "15.0.1"
+    "faoxomjs-renderer": "15.1.0"
   }
 }

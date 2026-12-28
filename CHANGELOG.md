@@ -1,5 +1,12 @@
 # Changelog
 
+## v13.1.0
+
+- Updated the exact canonical renderer dependency to `faoxomjs-renderer 15.1.0`.
+- Synchronized and certified all 197 canonical renderer implementation bodies, including the Renderer-owned `BlenderFidelityProfile` source.
+- Preserved FaoxomJS as the complete engine and expanded cross-package identity certification from seven representative exports to all 52 focused Renderer-root exports while consuming Renderer 15.1's substantially smaller and faster root.
+- Improved the synchronization gate so newly added canonical Renderer files are adopted without weakening exact body verification or host-specific import preservation.
+
 ## v13.0.0
 
 FaoxomJS 13 adopts FaoxomJS Renderer 15 as its canonical renderer implementation while preserving FaoxomJS as the complete engine.

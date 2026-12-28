@@ -1,6 +1,6 @@
 # FaoxomJS
 
-[![Package Version](https://img.shields.io/badge/version-13.0.0-green.svg)](package.json)
+[![Package Version](https://img.shields.io/badge/version-13.1.0-green.svg)](package.json)
 [![Canonical Renderer](https://img.shields.io/badge/renderer-faoxomjs--renderer%2015-blue.svg)](https://github.com/axom0022/faoxomjs-renderer)
 [![jsDelivr](https://data.jsdelivr.com/v1/package/gh/axom0022/faoxomjs/badge)](https://www.jsdelivr.com/package/gh/axom0022/faoxomjs)
 
