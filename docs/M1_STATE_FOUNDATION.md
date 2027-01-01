@@ -132,4 +132,10 @@ Object keys and unordered collections are sorted deterministically. Cycles, func
 
 `npm run validate:m1:memory` covers page isolation, physical-page sharing, stale handles, dense compaction, hierarchical invalidation, Morton queries, 10,000 linked causal mutations, selective replay, budget rejection, and quality degradation/recovery.
 
-This subsystem remains a release candidate until browser-backed storage/device execution and extended endurance gates are completed.
+## Endurance and browser-backed certification
+
+`npm run validate:m1:endurance` executes two independent 240,000-tick deterministic runs, 5,000 copy-on-write branch cycles, 200,000 handle create/remove cycles, and 480,000 bounded trace events. The gate requires matching state fingerprints, complete branch-page reclamation, no live handles, less than 16 MiB retained heap after explicit garbage collection, and completion within 30 seconds.
+
+`npm run certify:m1:browser-storage` runs in a real local headless Chromium instance rather than a mocked storage API. It writes 64 generations independently through IndexedDB and OPFS, verifies the latest payload, corrupts it, rejects the corruption, recovers generation 62, and confirms that an incomplete temporary write cannot alter the published generation.
+
+`npm run certify:m1` aggregates all state, memory, endurance, IndexedDB, and OPFS gates. M1 is implementation-complete for its declared local environment. It remains a release candidate until packed-consumer and release certification are performed with the next FaoxomJS release; physical-device and additional-browser results are not claimed.
