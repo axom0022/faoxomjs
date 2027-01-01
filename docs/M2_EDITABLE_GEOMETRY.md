@@ -36,7 +36,7 @@ The rebuild-based topology editor now carries face-loop data through description
 
 Exact surviving edge attributes are restored after description rebuilds. Splitting or extruding an edge inherits its edge attributes on generated continuation edges. Flip moves the old diagonal data to the replacement diagonal. Dissolve supports deterministic `first`, `last`, `average`, and conflict-rejecting policies. Welding preserves face-loop attributes and independently resolves point, edge, and corner conflicts.
 
-`AttributeTransfer` supplies nearest-surface transfer between `AttributeDomainMesh` instances. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum transfer distance and schema-conflict handling are explicit.
+`AttributeTransfer` supports nearest-surface, directional/bidirectional raycast, nearest-vertex, and topology-identity correspondence. `AttributeTransferMap` caches and serializes reusable mappings with source/target revision checks and distance statistics. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum distance, raycast fallback, schema conflict, blend weight, and `keep`/`default`/`error` miss policies are explicit.
 
 ## Versioned editable-mesh interchange
 
@@ -72,6 +72,7 @@ npm run validate:m2:scale
 npm run validate:m2:topology
 npm run validate:m2:interchange
 npm run validate:m2:streaming
+npm run validate:m2:production
 ```
 
 The current validator covers:
@@ -83,7 +84,9 @@ The current validator covers:
 - material/face preservation through triangulation;
 - corner preservation through extrusion, fill, bridge, flip, dissolve, and loop cut;
 - point/edge/corner conflict handling during weld;
-- nearest-surface transfer across all five domains;
+- nearest-surface, raycast, nearest-vertex, and topology-identity transfer across all five domains;
+- reusable mapping, blending, fallback, and explicit miss policies;
+- a composed triangulation-to-quads, transfer, edit/undo/redo, binary/stream interchange, and production-analysis workload;
 - topology-editor undo/redo;
 - deterministic serialization and reconstruction;
 - expanded render geometry and material groups;
@@ -96,4 +99,4 @@ This gate is included in `npm test`. It supplements rather than replaces the exi
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for advanced transfer modes and the final generated-topology paths; broader adversarial topology generation; additional composed production workloads; and final M2 capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work is final M2 certification: aggregate the permanent gates, audit every roadmap deliverable and operator policy, record any explicit exclusions, and only then promote capability maturity.

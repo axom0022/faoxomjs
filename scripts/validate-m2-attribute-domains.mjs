@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
-import { AttributeDomainMesh, AttributeTransfer, TopologyEditor, TopologyMesh } from "../src/modeling/index.js";
+import { AttributeDomainMesh, AttributeTransfer, AttributeTransferMap, TopologyEditor, TopologyMesh } from "../src/modeling/index.js";
 
 const mesh = new TopologyMesh({ userData: { fixture: "m2-attribute-domains" } });
 [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,0,0],[2,1,0]].forEach((position, id) => mesh.addVertex(position, { weight: id / 5, color: [ id / 5, 0.25, 1 - id / 5 ] }));
@@ -77,6 +77,11 @@ assert.equal(weldedDomain.validate().valid,true); assert.equal(weldedMesh.vertic
 
 const targetMesh=domain.mesh.clone(); for(const vertex of targetMesh.vertices) vertex.position[2]+=.05; const target=new AttributeDomainMesh(targetMesh), transfer=new AttributeTransfer(domain,{maximumDistance:.2}), transferred=transfer.transfer(target);
 assert.equal(transferred.validate().valid,true); assert.equal(transferred.definitions.size,domain.definitions.size); assert.deepEqual(transferred.get("corner","uv",transferred.mesh.faceHalfEdges(0)[0]),[0,0]); assert.equal(transferred.get("face","materialSlot",0),3); assert.equal(transferred.get("edge","crease",sharedEdge.id),.8); assert.equal(transferred.get("instance","visibility",0),false); assert.equal(transfer.report().rejected,0);
+const reusableMap=AttributeTransferMap.fromJSON(transfer.lastMap.toJSON()),reused=transfer.transfer(target,{map:reusableMap,domains:["point","corner"]});assert.equal(reused.get("point","weight",5),1);assert.deepEqual(reused.get("corner","uv",reused.mesh.faceHalfEdges(1)[0]),[1,0]);const topologyTransferred=new AttributeTransfer(domain,{method:"topology"}).transfer(target);assert.deepEqual(topologyTransferred.get("corner","uv",topologyTransferred.mesh.faceHalfEdges(1)[0]),[0,0]);
+const blendTarget=new AttributeDomainMesh(targetMesh.clone(),{definitions:[...domain.definitions.values()].filter(definition=>definition.domain==="point")});for(const vertex of blendTarget.mesh.vertices)blendTarget.set("point","weight",vertex.id,0);const blended=new AttributeTransfer(domain,{maximumDistance:.2}).transfer(blendTarget,{domains:["point"],attributes:["weight"],blend:.25});assert.equal(blended.get("point","weight",5),.25);
+const raycast=new AttributeTransfer(domain,{method:"raycast",direction:[0,0,-1],maximumDistance:.2}),raycastOutput=raycast.transfer(target,{domains:["point","corner"]});assert.equal(raycastOutput.validate().valid,true);assert.equal(raycast.report().map.misses,0);
+const nearestVertex=new AttributeTransfer(domain,{method:"nearestVertex",maximumDistance:.2}).transfer(target,{domains:["point"],attributes:["weight"]});assert.ok(Math.abs(nearestVertex.get("point","weight",2)-.4)<1e-6);
+const farMesh=domain.mesh.clone();for(const vertex of farMesh.vertices)vertex.position[2]+=10;const farTarget=new AttributeDomainMesh(farMesh,{definitions:[...domain.definitions.values()].filter(definition=>definition.domain==="point")}),farTransfer=new AttributeTransfer(domain,{maximumDistance:.01});assert.throws(()=>farTransfer.transfer(farTarget,{domains:["point"],missPolicy:"error"}),/missed/);const defaulted=farTransfer.transfer(farTarget,{domains:["point"],missPolicy:"default"});assert.equal(defaulted.get("point","weight",5),0);assert.ok(farTransfer.report().defaults>0);
 
 const editor = new TopologyEditor(domain.mesh), topologyFingerprint = value => JSON.stringify({ vertices: value.vertices.map(vertex => [vertex.position, vertex.attributes]), faces: value.faces.filter(face => !face.deleted).map(face => [value.faceVertices(face.id), face.materialIndex, face.attributes, value.faceHalfEdges(face.id).map(id => value.halfEdges[id].cornerAttributes)]) });
 editor.splitEdge(boundaryEdge.id, 0.5); const editedFingerprint = topologyFingerprint(editor.result());
@@ -103,4 +108,4 @@ for (let iteration = 0; iteration < 128; iteration++) {
 }
 const elapsedMs = performance.now() - started;
 assert.ok(elapsedMs < 5000, `attribute-domain fuzz exceeded local gate: ${elapsedMs.toFixed(1)}ms`);
-console.log(JSON.stringify({ milestone: "M2", validator: "attribute-domains", definitions: domain.definitions.size, seamPreserved: true, splitInterpolation: true, generatedTopologyPolicies: ["fill","bridge","flip","dissolve","weld"], nearestSurfaceDataTransfer: true, undoRedo: true, deterministicSerialization: true, fuzzCases, elapsedMs: +elapsedMs.toFixed(2) }, null, 2));
+console.log(JSON.stringify({ milestone: "M2", validator: "attribute-domains", definitions: domain.definitions.size, seamPreserved: true, splitInterpolation: true, generatedTopologyPolicies: ["fill","bridge","flip","dissolve","weld"], nearestSurfaceDataTransfer: true, advancedTransferPolicies: ["topology","raycast","nearest-vertex","reusable-map","blend","miss-policy"], undoRedo: true, deterministicSerialization: true, fuzzCases, elapsedMs: +elapsedMs.toFixed(2) }, null, 2));
