@@ -16,6 +16,7 @@ export * from "./ProceduralSurface.js";
 export * from "./DeformationModeling.js";
 export * from "./AdvancedDeformation.js";
 export * from "./AdvancedModifiers.js";
+export * from "./ProductionModifierGraph.js";
 export * from "./AsyncModeling.js";
 export * from "./NURBSModeling.js";
 export * from "./UVRetopology.js";

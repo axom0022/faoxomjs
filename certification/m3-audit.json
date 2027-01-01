@@ -1,0 +1,160 @@
+{
+  "format": "faoxom-m3-audit-1",
+  "milestone": "M3",
+  "status": "certified",
+  "claims": "Local CPU/headless certification. OpenSubdiv is an adapter boundary with a certified internal Catmull-Clark fallback, not a third-party compatibility certification.",
+  "deliverables": [
+    {
+      "id": "immutable-dag-compiled-incremental-evaluator",
+      "status": "implemented",
+      "scope": [
+        "immutable graph revisions",
+        "cycle/dependency validation",
+        "compiled topological plan",
+        "dependency cache keys",
+        "partial invalidation",
+        "bounded cache",
+        "provenance",
+        "diagnostics"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "scripts/validate-m3-production-modifiers.mjs"
+      ]
+    },
+    {
+      "id": "core-surface-topology-modifiers",
+      "status": "implemented",
+      "scope": [
+        "bevel",
+        "exact/fast booleans",
+        "subdivision",
+        "array",
+        "mirror",
+        "solidify",
+        "weld",
+        "triangulate",
+        "decimate",
+        "weighted normals"
+      ],
+      "evidence": [
+        "src/modeling/Modifiers.js",
+        "src/modeling/AdvancedModifiers.js",
+        "src/modeling/ProductionMeshCore.js",
+        "scripts/validate-v12-modeling.mjs",
+        "scripts/validate-v12-production-mesh-core.mjs",
+        "scripts/validate-v12-exact-kernel.mjs"
+      ]
+    },
+    {
+      "id": "deformation-modifiers",
+      "status": "implemented",
+      "scope": [
+        "shrinkwrap",
+        "lattice deform",
+        "curve deform",
+        "surface deform",
+        "mesh deform",
+        "skin"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "src/modeling/DeformationModeling.js",
+        "scripts/validate-m3-production-modifiers.mjs",
+        "scripts/validate-v12-deformation-production.mjs"
+      ]
+    },
+    {
+      "id": "generative-conversion-modifiers",
+      "status": "implemented",
+      "scope": [
+        "screw",
+        "voxel remesh",
+        "data transfer",
+        "UV transform",
+        "SDF conversion"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "src/modeling/Sculpting.js",
+        "src/modeling/AttributeTransfer.js",
+        "scripts/validate-m3-production-modifiers.mjs"
+      ]
+    },
+    {
+      "id": "editable-cages-apply-bake",
+      "status": "implemented",
+      "scope": [
+        "editable cage revisions",
+        "reset",
+        "apply",
+        "bake",
+        "deterministic cage interchange"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "scripts/validate-m3-production-modifiers.mjs"
+      ]
+    },
+    {
+      "id": "cache-provenance-diagnostics",
+      "status": "implemented",
+      "scope": [
+        "content/revision cache keys",
+        "dependency invalidation",
+        "per-node provenance",
+        "failure diagnostics",
+        "apply/bake reports"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "scripts/validate-m3-production-modifiers.mjs"
+      ]
+    },
+    {
+      "id": "compatibility-serialization",
+      "status": "implemented",
+      "scope": [
+        "arbitrary pair-stack matrix",
+        "deterministic DAG serialization",
+        "modifier-stack serialization"
+      ],
+      "evidence": [
+        "scripts/validate-m3-production-modifiers.mjs",
+        "src/modeling/Modifiers.js"
+      ]
+    },
+    {
+      "id": "opensubdiv-boundary-fallback",
+      "status": "implemented",
+      "scope": [
+        "external adapter registration",
+        "explicit backend report",
+        "internal Catmull-Clark fallback"
+      ],
+      "evidence": [
+        "src/modeling/ProductionModifierGraph.js",
+        "scripts/validate-m3-production-modifiers.mjs"
+      ]
+    }
+  ],
+  "exitGates": [
+    {
+      "id": "adversarial-stack-topology-attributes",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m3-production-modifiers.mjs",
+        "scripts/fuzz-v12-modeling.mjs",
+        "scripts/validate-v12-production-mesh-core.mjs"
+      ]
+    },
+    {
+      "id": "dependency-cache-invalidation",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m3-production-modifiers.mjs",
+        "src/modeling/ProductionModifierGraph.js"
+      ]
+    }
+  ]
+}

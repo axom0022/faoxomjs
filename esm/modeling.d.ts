@@ -52,6 +52,21 @@ export class DisplaceModifier extends ModelingModifier {}
 export class BooleanModifier extends ModelingModifier {}
 export class SmoothModifier extends ModelingModifier {}
 export class WeldModifier extends ModelingModifier {}
+export class ShrinkwrapModifier extends ModelingModifier { target:any; constructor(options?:Record<string,any>); evaluate(input:any):TopologyMesh; }
+export class SurfaceDeformModifier extends ModelingModifier { surface:any; bind:any[]|null; constructor(options?:Record<string,any>); bindTo(input:any):this; evaluate(input:any):TopologyMesh; }
+export class LatticeDeformModifier extends ModelingModifier { dimensions:Point3; controlPoints:Point3[]; bounds:[Point3,Point3]|null; constructor(options?:Record<string,any>); evaluate(input:any):TopologyMesh; }
+export class CurveDeformModifier extends ModelingModifier { curve:any; constructor(options?:Record<string,any>); evaluate(input:any):TopologyMesh; }
+export class MeshDeformModifier extends ModelingModifier { cage:any; deformedCage:any; bindings:any[]|null; constructor(options?:Record<string,any>); bindTo(input:any):this; evaluate(input:any):TopologyMesh; }
+export class ScrewModifier extends ModelingModifier { steps:number; constructor(options?:Record<string,any>); evaluate(input:any):TopologyMesh; }
+export class RemeshModifier extends ModelingModifier { evaluate(input:any):TopologyMesh; }
+export class SDFConversionModifier extends ModelingModifier { evaluate(input:any):TopologyMesh; }
+export class DataTransferModifier extends ModelingModifier { source:AttributeDomainMesh; constructor(options?:Record<string,any>); evaluate(input:AttributeDomainMesh):AttributeDomainMesh; }
+export class UVTransformModifier extends ModelingModifier { evaluate(input:any):BufferGeometry; }
+export class EditableModifierCage { base:TopologyMesh; current:TopologyMesh; revision:number; constructor(mesh:any); move(vertices:Iterable<number>,delta:Point3):this; reset():this; apply(modifier:ModelingModifier,input:any):any; bake():TopologyMesh; toJSON():any; static fromJSON(data:any):EditableModifierCage; }
+export class OpenSubdivBoundary { static adapters:Map<string,any>; static register(id:string,adapter:{evaluate:Function}):typeof OpenSubdivBoundary; static evaluate(input:any,options?:Record<string,any>):TopologyMesh; static report():{adapters:string[];fallback:string}; }
+export interface ModifierDAGNode { id:string; modifier:Record<string,any>; inputs?:string[]; }
+export class ModifierDAG { readonly format:"faoxom-modifier-dag-1"; readonly nodes:readonly ModifierDAGNode[]; readonly outputs:readonly string[]; constructor(nodes?:ModifierDAGNode[],outputs?:string[]); validate():true; withNode(node:ModifierDAGNode):ModifierDAG; withoutNode(id:string):ModifierDAG; withOutputs(outputs:string[]):ModifierDAG; toJSON():any; static fromJSON(data:any):ModifierDAG; }
+export class CompiledModifierEvaluator { graph:ModifierDAG; cache:Map<string,any>; stats:Record<string,number>; constructor(graph:ModifierDAG,options?:{maximumCacheEntries?:number}); evaluate(input:any,context?:ModifierContext):any; invalidate(ids?:Iterable<string>):this; apply(input:any,context?:ModifierContext):any; bake(input:any,context?:ModifierContext):{result:any;report:Record<string,any>}; report():Record<string,any>|null; }
 export interface SweepOptions { segments?: number; radialSegments?: number; profile?: Point2[]; profiles?: Array<Point2[] | {t: number; points: Point2[]}>; profileVertices?: number; radius?: number | number[] | ((t: number) => number); scaleX?: number | number[] | ((t: number) => number); scaleY?: number | number[] | ((t: number) => number); tilt?: number | number[] | ((t: number) => number); closed?: boolean; caps?: boolean; up?: Point3; }
 export class AdvancedSweepGeometry extends BufferGeometry { constructor(path: Curve<Vector3>, options?: SweepOptions); }
 export class AdvancedExtrudeGeometry extends AdvancedSweepGeometry { constructor(profile: Point2[], options?: SweepOptions & {depth?: number; path?: Curve<Vector3>; taper?: number; twist?: number | ((t: number) => number); steps?: number}); }
