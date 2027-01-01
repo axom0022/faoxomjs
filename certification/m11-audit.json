@@ -1,0 +1,18 @@
+{
+  "format":"faoxom-m11-audit-1","milestone":"M11","status":"certified-local-headless",
+  "claims":"Local CPU/headless production certification with bounded analytical and integration fixtures; physical-device results are unavailable and excluded.",
+  "deliverables":[
+    {"id":"rigid-bodies-articulations","status":"implemented","evidence":["src/extras/PhysXom.js","src/extras/UnifiedMultiphysicsWorld.js","scripts/validate-physxom-unified.mjs","scripts/validate-physxom-advanced.mjs"]},
+    {"id":"xpbd-vbd-tgs-islands-coloring","status":"implemented","evidence":["src/extras/ProductionMultiphysics.js","scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"ipc-barriers-continuous-collision","status":"implemented","evidence":["src/extras/ProductionMultiphysics.js","scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"mpm-fem-fracture-fluids-coupling","status":"implemented","evidence":["src/extras/ProductionMultiphysics.js","src/extras/ReducedFEMFracture.js","src/extras/FLIPFluidSimulation.js","src/extras/SPHFluidSimulation.js","src/extras/UnifiedMultiphysicsWorld.js","scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"differentiable-dynamics-policy","status":"implemented","evidence":["src/extras/ProductionMultiphysics.js","scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"shared-cpu-gpu-layout-bridge","status":"implemented","evidence":["src/extras/ProductionMultiphysics.js","../renderer/src/renderers/ProductionMultiphysicsGPUBridge.js","../renderer/scripts/validate-m11-physics-bridge.mjs"]}
+  ],
+  "exitGates":[
+    {"id":"deterministic-state-and-gradient-fixtures","status":"implemented","evidence":["scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"bounded-convergence-and-failure-diagnostics","status":"implemented","evidence":["scripts/validate-m11-production-multiphysics.mjs"]},
+    {"id":"scale-and-renderer-layout-workloads","status":"implemented","evidence":["scripts/validate-m11-production-multiphysics.mjs","../renderer/scripts/validate-m11-physics-bridge.mjs"]},
+    {"id":"physical-device-execution","status":"excluded-unavailable","reason":"No physical GPU is exposed by the local CPU/headless certification environment.","evidence":["../renderer/scripts/validate-m11-physics-bridge.mjs"]}
+  ]
+}

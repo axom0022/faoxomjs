@@ -472,3 +472,9 @@ export * from "./ProductionWorkerPool.js";
 
 export { PhysXWasmBackend, createPhysXWasmBackend, REQUIRED_PHYSX_BRIDGE_METHODS, resolvePhysXModule } from "./physxom.js";
 export * from "./mobile.js";
+export class ConstraintGraphSolver { constructor(options?:any); addParticle(position:number[],options?:any):number; addDistance(a:number,b:number,options?:any):number; compile():this; step(delta:number):any; snapshot():any; restore(data:any):this; report():any }
+export class IPCBarrierSolver { constructor(options?:any); timeOfImpact(a:any,b:any,delta:number):number; solve(bodies:any[],delta:number):any; report():any }
+export class SparseMPMSolver { constructor(options?:any); addParticle(position:number[],options?:any):number; step(delta:number,context?:any):any; applyImpulse(position:number[],impulse:number[],radius:number):number; snapshot():any; restore(data:any):this; report():any }
+export class CoupledFluidDynamics { constructor(options?:any); addParticle(position:number[],velocity?:number[]):this; sampleVelocity(position:number[]):number[]; step(delta:number,bodies?:any[]):any; snapshot():any; restore(data:any):this; report():any }
+export class DifferentiableDynamicsPolicy { constructor(options?:any); gradient(simulate:(parameters:any,context:any)=>number,parameters:any,names?:string[],context?:any):any; report():any }
+export class SharedPhysicsLayout { constructor(options?:any); setBodies(values:any[]):this; setContacts(values:any[]):this; setStress(values:number[][]):this; pack():any; report():any }

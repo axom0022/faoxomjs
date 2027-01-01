@@ -1,0 +1,8 @@
+class ProductionMultiphysicsGPUBridge {
+  constructor(options={}){this.maximumBytes=Math.max(1024,Number(options.maximumBytes||256*1024*1024));this.frames=[];this.maximumFrames=Math.max(1,Number(options.maximumFrames||3)|0);this.stats={uploads:0,uploadedBytes:0,readbacks:0,rejected:0};}
+  upload(layout){if(!layout||layout.format!=="faoxom-shared-physics-layout-1")throw new Error("Invalid shared physics layout");const arrays=[layout.transforms,layout.velocities,layout.contacts,layout.stress],bytes=arrays.reduce((sum,value)=>sum+value.byteLength,0);if(bytes>this.maximumBytes){this.stats.rejected++;throw new RangeError("Physics GPU upload exceeds byte budget");}const frame={format:"faoxom-physics-gpu-frame-1",counts:{...layout.counts},bindings:{...layout.bindings},transforms:new Float32Array(layout.transforms),velocities:new Float32Array(layout.velocities),contacts:new Float32Array(layout.contacts),stress:new Float32Array(layout.stress),bytes};this.frames.push(frame);while(this.frames.length>this.maximumFrames)this.frames.shift();this.stats.uploads++;this.stats.uploadedBytes+=bytes;return frame;}
+  readback(index=this.frames.length-1){const frame=this.frames[index];if(!frame)return null;this.stats.readbacks++;return{format:frame.format,counts:{...frame.counts},bindings:{...frame.bindings},transforms:new Float32Array(frame.transforms),velocities:new Float32Array(frame.velocities),contacts:new Float32Array(frame.contacts),stress:new Float32Array(frame.stress),bytes:frame.bytes};}
+  report(){return{residentFrames:this.frames.length,maximumFrames:this.maximumFrames,maximumBytes:this.maximumBytes,latestBytes:this.frames.at(-1)?.bytes||0,stats:{...this.stats}};}
+  clear(){this.frames=[];return this;}
+}
+export { ProductionMultiphysicsGPUBridge };
