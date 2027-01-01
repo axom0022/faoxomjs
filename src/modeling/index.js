@@ -12,6 +12,7 @@ export * from "./SplineModeling.js";
 export * from "./AdvancedCSG.js";
 export * from "./SpatialGeometry.js";
 export * from "./TextureBaking.js";
+export * from "./ProductionTexturingColor.js";
 export * from "./ProceduralSurface.js";
 export * from "./DeformationModeling.js";
 export * from "./AdvancedDeformation.js";

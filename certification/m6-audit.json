@@ -1,0 +1,148 @@
+{
+  "format": "faoxom-m6-audit-1",
+  "milestone": "M6",
+  "status": "certified",
+  "claims": "Local CPU/headless certification. OCIO is an adapter boundary. EXR-oriented output preserves float channels and metadata but is not claimed as a full OpenEXR codec.",
+  "deliverables": [
+    {
+      "id": "production-uv",
+      "status": "implemented",
+      "scope": [
+        "seam-aware unwrap",
+        "live editing",
+        "pins",
+        "distortion",
+        "texel density",
+        "stacking",
+        "alignment",
+        "UDIM",
+        "deterministic packing",
+        "LSCM",
+        "angle based",
+        "ABF++"
+      ],
+      "evidence": [
+        "src/modeling/UVRetopology.js",
+        "src/modeling/ModelingWorkflows.js",
+        "scripts/validate-m6-production-texturing.mjs",
+        "scripts/validate-v12-code-modeling-parity.mjs",
+        "scripts/validate-v12-modeling-workflows.mjs"
+      ]
+    },
+    {
+      "id": "layered-painting",
+      "status": "implemented",
+      "scope": [
+        "texture",
+        "vertex",
+        "weight",
+        "mask",
+        "projection",
+        "PBR channels",
+        "UDIM tiles",
+        "layers",
+        "blend modes",
+        "undo/redo",
+        "deterministic interchange"
+      ],
+      "evidence": [
+        "src/modeling/ProductionTexturingColor.js",
+        "scripts/validate-m6-production-texturing.mjs"
+      ]
+    },
+    {
+      "id": "production-baking",
+      "status": "implemented",
+      "scope": [
+        "cage/raycast selected-to-active",
+        "normal",
+        "AO",
+        "curvature",
+        "height",
+        "thickness",
+        "ID",
+        "position",
+        "material",
+        "PBR channels",
+        "padding",
+        "UDIM",
+        "miss diagnostics",
+        "overlap diagnostics",
+        "reference comparison"
+      ],
+      "evidence": [
+        "src/modeling/TextureBaking.js",
+        "src/modeling/ProductionTexturingColor.js",
+        "scripts/validate-m6-production-texturing.mjs",
+        "scripts/validate-v12-modeling-baking.mjs"
+      ]
+    },
+    {
+      "id": "procedural-textures",
+      "status": "implemented",
+      "scope": [
+        "deterministic 2D noise",
+        "deterministic 3D noise",
+        "checker",
+        "math",
+        "mix",
+        "clamp",
+        "bounded graph compilation",
+        "cycle diagnostics"
+      ],
+      "evidence": [
+        "src/modeling/ProductionTexturingColor.js",
+        "src/modeling/ProceduralSurface.js",
+        "scripts/validate-m6-production-texturing.mjs"
+      ]
+    },
+    {
+      "id": "color-management",
+      "status": "implemented",
+      "scope": [
+        "OCIO adapter",
+        "linear sRGB workflow",
+        "sRGB transfer",
+        "Display P3",
+        "ACEScg",
+        "HDR/wide gamut validation",
+        "EXR-oriented float surfaces"
+      ],
+      "evidence": [
+        "src/modeling/ProductionTexturingColor.js",
+        "scripts/validate-m6-production-texturing.mjs"
+      ]
+    }
+  ],
+  "exitGates": [
+    {
+      "id": "uv-painted-roundtrip-loss",
+      "status": "implemented",
+      "scope": [
+        "three-asset UV corpus",
+        "two UDIM tiles",
+        "zero UV serialization loss",
+        "14,336 paint samples",
+        "zero paint RMS/maximum loss"
+      ],
+      "evidence": [
+        "scripts/validate-m6-production-texturing.mjs"
+      ]
+    },
+    {
+      "id": "baker-reference-diagnostics",
+      "status": "implemented",
+      "scope": [
+        "14,400 reference samples",
+        "zero deterministic reference error",
+        "explicit ray misses",
+        "explicit UV overlap count",
+        "coverage diagnostics"
+      ],
+      "evidence": [
+        "scripts/validate-m6-production-texturing.mjs",
+        "src/modeling/ProductionTexturingColor.js"
+      ]
+    }
+  ]
+}
