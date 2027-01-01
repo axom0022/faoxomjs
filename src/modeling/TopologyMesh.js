@@ -64,7 +64,12 @@ function topologyTriangulateLoop(loop, vertices, tolerance = 1e-14) {
     return triangles;
 }
 
-const copyValue = value => Array.isArray(value) ? value.slice() : value && typeof value === "object" ? { ...value } : value;
+const copyValue = value => Array.isArray(value) ? value.slice() : ArrayBuffer.isView(value) ? Array.from(value) : value && typeof value === "object" ? { ...value } : value;
+function mergeTopologyAttributes(records, policy = "average") {
+    const sources = records.filter(Boolean), result = {}, names = new Set(sources.flatMap(record => Object.keys(record)));
+    for (const name of names) { const values = sources.map(record => record[name]).filter(value => value !== undefined); if (!values.length) continue; if (policy === "error" && values.some(value => JSON.stringify(value) !== JSON.stringify(values[0]))) throw new Error(`Attribute conflict for ${name}`); if (policy === "last") { result[name] = copyValue(values.at(-1)); continue; } if (policy === "first" || typeof values[0] !== "number" && !Array.isArray(values[0]) && !ArrayBuffer.isView(values[0])) { result[name] = copyValue(values[0]); continue; } if (typeof values[0] === "number") result[name] = values.reduce((sum, value) => sum + Number(value || 0), 0) / values.length; else { const size = values[0].length, output = new Array(size).fill(0); for (const value of values) for (let component = 0; component < size; component++) output[component] += Number(value[component] || 0) / values.length; result[name] = output; } }
+    return result;
+}
 
 class TopologyVertex {
     constructor(id, position, attributes = {}) {
@@ -302,10 +307,12 @@ class TopologyMesh {
         }
         if (options.weldTolerance > 0) return mesh.weld(options.weldTolerance); return mesh;
     }
-    weld(tolerance = 1e-6) {
-        tolerance=Math.max(Number.EPSILON,Number(tolerance));const scale=1/tolerance,cells=new Map,remap=new Map,output=new TopologyMesh({userData:this.userData}),limit=tolerance*tolerance;
-        for(const vertex of this.vertices)if(!vertex.deleted){const base=vertex.position.map(value=>Math.floor(value*scale)),candidates=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++)for(const id of cells.get([base[0]+x,base[1]+y,base[2]+z].join(":"))||[]){const point=output.vertices[id].position,distance=(point[0]-vertex.position[0])**2+(point[1]-vertex.position[1])**2+(point[2]-vertex.position[2])**2;if(distance<=limit)candidates.push({id,distance});}candidates.sort((a,b)=>a.distance-b.distance||a.id-b.id);let id=candidates[0]?.id;if(id===undefined){id=output.addVertex(vertex.position,vertex.attributes);const key=base.join(":");if(!cells.has(key))cells.set(key,[]);cells.get(key).push(id);}remap.set(vertex.id,id);}
-        for(const face of this.faces)if(!face.deleted){const loop=this.faceVertices(face.id).map(id=>remap.get(id)),clean=[];for(const id of loop)if(clean.at(-1)!==id)clean.push(id);if(clean.length>1&&clean[0]===clean.at(-1))clean.pop();if(new Set(clean).size===clean.length&&clean.length>=3)output.addFace(clean,{materialIndex:face.materialIndex,attributes:face.attributes});}
+    weld(tolerance = 1e-6, options = {}) {
+        tolerance = Math.max(Number.EPSILON, Number(tolerance)); const scale = 1 / tolerance, cells = new Map(), remap = new Map(), output = new TopologyMesh({ userData: this.userData }), limit = tolerance * tolerance, groups = new Map(), pointPolicy = options.pointPolicy || options.attributePolicy || "average", cornerPolicy = options.cornerPolicy || "average", edgePolicy = options.edgePolicy || options.attributePolicy || "average";
+        for (const vertex of this.vertices) if (!vertex.deleted) { const base = vertex.position.map(value => Math.floor(value * scale)), candidates = []; for (let x=-1;x<=1;x++) for (let y=-1;y<=1;y++) for (let z=-1;z<=1;z++) for (const id of cells.get([base[0]+x,base[1]+y,base[2]+z].join(":")) || []) { const point = output.vertices[id].position, distance = (point[0]-vertex.position[0])**2 + (point[1]-vertex.position[1])**2 + (point[2]-vertex.position[2])**2; if (distance <= limit) candidates.push({ id, distance }); } candidates.sort((a,b)=>a.distance-b.distance||a.id-b.id); let id = candidates[0]?.id; if (id === undefined) { id = output.addVertex(vertex.position, {}); const key = base.join(":"); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(id); groups.set(id, []); } groups.get(id).push(vertex); remap.set(vertex.id, id); }
+        for (const [ id, vertices ] of groups) { output.vertices[id].attributes = mergeTopologyAttributes(vertices.map(vertex => vertex.attributes), pointPolicy); if (options.positionPolicy === "average") output.vertices[id].position = [0,1,2].map(axis => vertices.reduce((sum, vertex) => sum + vertex.position[axis], 0) / vertices.length); }
+        for (const face of this.faces) if (!face.deleted) { const sourceLoop = this.faceVertices(face.id), sourceCorners = this.faceHalfEdges(face.id).map(id => this.halfEdges[id].cornerAttributes), clean = [], corners = []; for (let index=0;index<sourceLoop.length;index++) { const id = remap.get(sourceLoop[index]), corner = sourceCorners[index]; if (clean.at(-1) === id) corners[corners.length-1] = mergeTopologyAttributes([corners.at(-1), corner], cornerPolicy); else { clean.push(id); corners.push(copyValue(corner)); } } if (clean.length>1 && clean[0]===clean.at(-1)) { corners[0] = mergeTopologyAttributes([corners[0], corners.at(-1)], cornerPolicy); clean.pop(); corners.pop(); } if (new Set(clean).size===clean.length && clean.length>=3) output.addFace(clean,{materialIndex:face.materialIndex,attributes:face.attributes,cornerAttributes:corners}); }
+        const edgeSources = new Map(); for (const edge of this.edges) if (!edge.deleted) { const mapped = edge.vertices.map(id => remap.get(id)); if (mapped[0] === mapped[1]) continue; const key = edgeKey(...mapped); if (!edgeSources.has(key)) edgeSources.set(key, []); edgeSources.get(key).push(edge.attributes); } for (const edge of output.edges) edge.attributes = mergeTopologyAttributes(edgeSources.get(edgeKey(...edge.vertices)) || [], edgePolicy);
         return output;
     }
 }

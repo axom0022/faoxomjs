@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
-import { AttributeDomainMesh, TopologyEditor, TopologyMesh } from "../src/modeling/index.js";
+import { AttributeDomainMesh, AttributeTransfer, TopologyEditor, TopologyMesh } from "../src/modeling/index.js";
 
 const mesh = new TopologyMesh({ userData: { fixture: "m2-attribute-domains" } });
 [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[2,0,0],[2,1,0]].forEach((position, id) => mesh.addVertex(position, { weight: id / 5, color: [ id / 5, 0.25, 1 - id / 5 ] }));
@@ -57,6 +57,27 @@ assert.equal(bisected.validate().valid, true); for (const halfEdge of bisected.m
 const loopCut = domain.execute("loopCut", boundaryEdge.id, .5);
 assert.equal(loopCut.validate().valid, true); for (const halfEdge of loopCut.mesh.halfEdges.filter(value => !value.deleted)) assert.equal(loopCut.get("corner", "uv", halfEdge.id).length, 2);
 
+const triangles = new TopologyMesh(); [[0,0,0],[1,0,0],[1,1,0],[0,1,0]].forEach((position,id)=>triangles.addVertex(position,{weight:id/3,color:[id/3,.25,1-id/3]}));
+triangles.addFace([0,1,2],{materialIndex:3,attributes:{materialSlot:3},cornerAttributes:[{uv:[0,0]},{uv:[1,0]},{uv:[1,1]}]}); triangles.addFace([0,2,3],{materialIndex:7,attributes:{materialSlot:7},cornerAttributes:[{uv:[0,0]},{uv:[1,1]},{uv:[0,1]}]});
+let triangleDomain = new AttributeDomainMesh(triangles,{definitions:[...domain.definitions.values()].filter(definition=>definition.domain!=="instance")}), diagonal = triangleDomain.mesh.edges.find(edge=>edge.vertices[0]===0&&edge.vertices[1]===2); triangleDomain.set("edge","crease",diagonal.id,.9);
+const flipped = triangleDomain.execute("flipEdge",diagonal.id), flippedDiagonal = flipped.mesh.edges.find(edge=>edge.vertices[0]===1&&edge.vertices[1]===3);
+assert.equal(flipped.validate().valid,true); assert.equal(flipped.get("edge","crease",flippedDiagonal.id),.9); for(const halfEdge of flipped.mesh.halfEdges.filter(value=>!value.deleted)) assert.equal(flipped.get("corner","uv",halfEdge.id).length,2);
+const dissolved = triangleDomain.execute("dissolveEdge",diagonal.id,{attributePolicy:"average"});
+assert.equal(dissolved.mesh.faces.filter(face=>!face.deleted).length,1); assert.equal(dissolved.get("face","materialSlot",0),5); assert.equal(dissolved.mesh.faceHalfEdges(0).map(id=>dissolved.get("corner","uv",id)).length,4);
+const dissolvedFaces = domain.execute("dissolveFaces",[0,1],{attributePolicy:"average"});
+assert.equal(dissolvedFaces.mesh.faces.filter(face=>!face.deleted).length,1); assert.equal(dissolvedFaces.get("face","materialSlot",0),5); assert.equal(dissolvedFaces.mesh.faceHalfEdges(0).map(id=>dissolvedFaces.get("corner","uv",id)).length,6);
+const filled = triangleDomain.execute("fillHole",[0,3,2,1],{materialIndex:9,attributes:{materialSlot:9}}), filledFace=filled.mesh.faces.find(face=>face.materialIndex===9);
+assert.equal(filled.validate().valid,true); assert.equal(filled.get("face","materialSlot",filledFace.id),9); for(const id of filled.mesh.faceHalfEdges(filledFace.id)) assert.equal(filled.get("corner","uv",id).length,2);
+const bridgeMesh=new TopologyMesh(); [[0,0,0],[1,0,0],[.5,1,0],[0,0,1],[1,0,1],[.5,1,1]].forEach(position=>bridgeMesh.addVertex(position)); bridgeMesh.addFace([0,2,1],{cornerAttributes:[{uv:[0,0]},{uv:[.5,1]},{uv:[1,0]}]});bridgeMesh.addFace([3,4,5],{cornerAttributes:[{uv:[0,0]},{uv:[1,0]},{uv:[.5,1]}]});const bridgeDomain=new AttributeDomainMesh(bridgeMesh,{definitions:[{name:"uv",domain:"corner",itemSize:2},{name:"materialSlot",domain:"face",type:"int"}]});const bridged=bridgeDomain.execute("bridgeLoops",[0,1,2],[3,4,5],{materialIndex:4,attributes:{materialSlot:4}});
+assert.equal(bridged.validate().valid,true); assert.equal(bridged.mesh.faces.filter(face=>!face.deleted).length,5); for(const face of bridged.mesh.faces.filter(face=>face.materialIndex===4)) for(const id of bridged.mesh.faceHalfEdges(face.id)) assert.equal(bridged.get("corner","uv",id).length,2);
+
+const weldMesh = new TopologyMesh(); [[0,0,0],[1,0,0],[1,1,0],[0,0,0],[1,1,0],[0,1,0]].forEach((position,id)=>weldMesh.addVertex(position,{weight:id<3?0:1})); weldMesh.addFace([0,1,2],{cornerAttributes:[{uv:[0,0]},{uv:[1,0]},{uv:[1,1]}]}); weldMesh.addFace([3,4,5],{cornerAttributes:[{uv:[0,0]},{uv:[1,1]},{uv:[0,1]}]}); const firstEdge=weldMesh.edges.find(edge=>edge.vertices[0]===0&&edge.vertices[1]===2),secondEdge=weldMesh.edges.find(edge=>edge.vertices[0]===3&&edge.vertices[1]===4);firstEdge.attributes.crease=.2;secondEdge.attributes.crease=.8;
+const weldedMesh=weldMesh.weld(1e-9,{attributePolicy:"average"}), weldedDomain=new AttributeDomainMesh(weldedMesh,{definitions:[{name:"weight",domain:"point"},{name:"crease",domain:"edge"},{name:"uv",domain:"corner",itemSize:2}]});
+assert.equal(weldedDomain.validate().valid,true); assert.equal(weldedMesh.vertices.length,4); assert.equal(weldedDomain.get("point","weight",0),.5); const weldedDiagonal=weldedMesh.edges.find(edge=>edge.vertices[0]===0&&edge.vertices[1]===2); assert.equal(weldedDomain.get("edge","crease",weldedDiagonal.id),.5); for(const halfEdge of weldedMesh.halfEdges) assert.equal(weldedDomain.get("corner","uv",halfEdge.id).length,2);
+
+const targetMesh=domain.mesh.clone(); for(const vertex of targetMesh.vertices) vertex.position[2]+=.05; const target=new AttributeDomainMesh(targetMesh), transfer=new AttributeTransfer(domain,{maximumDistance:.2}), transferred=transfer.transfer(target);
+assert.equal(transferred.validate().valid,true); assert.equal(transferred.definitions.size,domain.definitions.size); assert.deepEqual(transferred.get("corner","uv",transferred.mesh.faceHalfEdges(0)[0]),[0,0]); assert.equal(transferred.get("face","materialSlot",0),3); assert.equal(transferred.get("edge","crease",sharedEdge.id),.8); assert.equal(transferred.get("instance","visibility",0),false); assert.equal(transfer.report().rejected,0);
+
 const editor = new TopologyEditor(domain.mesh), topologyFingerprint = value => JSON.stringify({ vertices: value.vertices.map(vertex => [vertex.position, vertex.attributes]), faces: value.faces.filter(face => !face.deleted).map(face => [value.faceVertices(face.id), face.materialIndex, face.attributes, value.faceHalfEdges(face.id).map(id => value.halfEdges[id].cornerAttributes)]) });
 editor.splitEdge(boundaryEdge.id, 0.5); const editedFingerprint = topologyFingerprint(editor.result());
 assert.equal(editor.undo(), true); assert.equal(editor.result().vertices.length, 6);
@@ -82,4 +103,4 @@ for (let iteration = 0; iteration < 128; iteration++) {
 }
 const elapsedMs = performance.now() - started;
 assert.ok(elapsedMs < 5000, `attribute-domain fuzz exceeded local gate: ${elapsedMs.toFixed(1)}ms`);
-console.log(JSON.stringify({ milestone: "M2", validator: "attribute-domains", definitions: domain.definitions.size, seamPreserved: true, splitInterpolation: true, undoRedo: true, deterministicSerialization: true, fuzzCases, elapsedMs: +elapsedMs.toFixed(2) }, null, 2));
+console.log(JSON.stringify({ milestone: "M2", validator: "attribute-domains", definitions: domain.definitions.size, seamPreserved: true, splitInterpolation: true, generatedTopologyPolicies: ["fill","bridge","flip","dissolve","weld"], nearestSurfaceDataTransfer: true, undoRedo: true, deterministicSerialization: true, fuzzCases, elapsedMs: +elapsedMs.toFixed(2) }, null, 2));

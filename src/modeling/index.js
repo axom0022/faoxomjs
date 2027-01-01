@@ -1,6 +1,7 @@
 export * from "./TopologyMesh.js";
 export * from "./TopologyEditing.js";
 export * from "./AttributeDomainMesh.js";
+export * from "./AttributeTransfer.js";
 export * from "./Modifiers.js";
 export * from "./SplineModeling.js";
 export * from "./AdvancedCSG.js";

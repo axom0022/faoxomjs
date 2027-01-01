@@ -28,9 +28,15 @@ The rebuild-based topology editor now carries face-loop data through description
 - triangulation and face poke;
 - duplication;
 - plane bisect and knife-plane clipping;
-- loop cut.
+- loop cut;
+- bridge and hole-fill boundary generation;
+- edge flip and edge/face/valence-two-vertex dissolve;
+- edge extrusion;
+- tolerance welding with configurable point, edge, and corner conflict policies.
 
-Exact surviving edge attributes are restored after description rebuilds. Splitting an edge inherits its edge attributes on both child edges. Existing face and point attributes remain attached to their domains. Further work remains before every M2 operator has an explicit policy, especially bridge/fill-generated data, dissolve/flip provenance, welding conflicts, and data transfer.
+Exact surviving edge attributes are restored after description rebuilds. Splitting or extruding an edge inherits its edge attributes on generated continuation edges. Flip moves the old diagonal data to the replacement diagonal. Dissolve supports deterministic `first`, `last`, `average`, and conflict-rejecting policies. Welding preserves face-loop attributes and independently resolves point, edge, and corner conflicts.
+
+`AttributeTransfer` supplies nearest-surface transfer between `AttributeDomainMesh` instances. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum transfer distance and schema-conflict handling are explicit.
 
 ## Permanent validation
 
@@ -47,7 +53,9 @@ The current validator covers:
 - point interpolation and corner interpolation during edge split;
 - edge-crease inheritance;
 - material/face preservation through triangulation;
-- corner preservation through extrusion;
+- corner preservation through extrusion, fill, bridge, flip, dissolve, and loop cut;
+- point/edge/corner conflict handling during weld;
+- nearest-surface transfer across all five domains;
 - topology-editor undo/redo;
 - deterministic serialization and reconstruction;
 - expanded render geometry and material groups;
@@ -58,4 +66,4 @@ This gate is included in `npm test`. It supplements rather than replaces the exi
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes complete per-operator domain policies; non-manifold property suites; quadrangulation and data-transfer certification; million-element edit/undo budgets and traces; migration/interchange contracts; packed-consumer and headless tooling checks; production workloads; and final capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; non-manifold property suites; quadrangulation certification; million-element edit/undo budgets and traces; migration/interchange contracts; packed-consumer and headless tooling checks; production workloads; and final capability/release certification.
