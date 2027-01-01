@@ -1,0 +1,23 @@
+{
+  "format": "faoxom-m8-audit-1",
+  "milestone": "M8",
+  "status": "certified-local-headless",
+  "claims": "Production contracts certified on local CPU/headless WebGPU, WebGL2, and offline-reference paths. Physical devices were unavailable and have explicit exclusions; no physical-device result or universal claim is made.",
+  "deliverables": [
+    {"id":"unified-frame-resource-render-world-contract","status":"implemented","evidence":["../renderer/src/renderers/ProductionUnifiedRenderer.js","../renderer/src/renderers/FrameGraph.js","../renderer/src/renderers/ResourceLedger.js","../renderer/scripts/validate-m8-unified-renderer.mjs"]},
+    {"id":"gpu-driven-and-cpu-wasm-fallback","status":"implemented","evidence":["../renderer/src/renderers/ProductionUnifiedRenderer.js","../renderer/src/renderers/GPUDrivenEverythingPipeline.js","../renderer/src/renderers/GPUDrivenVisibilityBuffer.js"]},
+    {"id":"visibility-meshlets-lighting-oit","status":"implemented","evidence":["../renderer/src/renderers/ProductionUnifiedRenderer.js","../renderer/src/renderers/ConservativeVisibilitySystem.js","../renderer/src/renderers/ClusteredLighting.js","../renderer/src/renderers/FroxelLighting.js","../renderer/src/renderers/OITRenderer.js"]},
+    {"id":"virtual-geometry-texture-residency","status":"implemented","evidence":["../renderer/src/renderers/ProductionUnifiedRenderer.js","../renderer/src/renderers/VirtualGeometryVisibilityPipeline.js","src/textures/GPUVirtualTextureResidency.js"]},
+    {"id":"shadows-gi-reflections","status":"implemented","evidence":["../renderer/src/renderers/VirtualShadowMap.js","../renderer/src/renderers/AdvancedGlobalIllumination.js","../renderer/src/renderers/RadianceCascadeGI.js","../renderer/src/renderers/ProductionUnifiedRenderer.js"]},
+    {"id":"atmosphere-weather-surfaces","status":"implemented","evidence":["../renderer/src/renderers/AtmosphereRenderer.js","../renderer/src/renderers/GPUCloudVolume.js","../renderer/src/renderers/ProductionUnifiedRenderer.js"]},
+    {"id":"temporal-resolution-vrs-precision","status":"implemented","evidence":["../renderer/src/renderers/TemporalSuperResolution.js","../renderer/src/renderers/ProductionUnifiedRenderer.js"]},
+    {"id":"gaussian-splat-hybrid","status":"implemented","evidence":["../renderer/src/renderers/GaussianSplatRenderer.js","../renderer/src/renderers/ProductionUnifiedRenderer.js"]},
+    {"id":"device-loss-compilation-fallback-diagnostics","status":"implemented","evidence":["../renderer/src/renderers/DeviceLossManager.js","../renderer/src/renderers/WebGPUCompilationManager.js","../renderer/src/renderers/RenderingFallbackPolicy.js","../renderer/src/renderers/RendererDiagnostics.js"]}
+  ],
+  "exitGates": [
+    {"id":"combined-production-stress-scene","status":"implemented","evidence":["../renderer/scripts/validate-m8-unified-renderer.mjs"]},
+    {"id":"available-backend-contract-matrix","status":"implemented","evidence":["../renderer/scripts/validate-m8-unified-renderer.mjs"]},
+    {"id":"physical-device-matrix","status":"excluded-unavailable","reason":"No physical GPU is exposed by the local CPU/headless certification environment.","evidence":["../renderer/scripts/validate-m8-unified-renderer.mjs"]},
+    {"id":"no-silent-feature-dropping","status":"implemented","evidence":["../renderer/scripts/validate-m8-unified-renderer.mjs"]}
+  ]
+}

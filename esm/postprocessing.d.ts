@@ -121,3 +121,5 @@ export class VolumetricPass extends Pass {
   samples: number;
   constructor(scene: Scene, camera: Camera, options?: { density?: number; decay?: number; weight?: number; exposure?: number; samples?: number });
 }
+
+export * from "./unified-renderer.js";

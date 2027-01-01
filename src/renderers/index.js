@@ -337,3 +337,4 @@ export * from "./VisibilityEvidenceProviders.js";
 export * from "./BackendFeatureFactory.js";
 export * from "./DynamicWorkloadCoordinator.js";
 export * from "./ProductionMaterialGraph.js";
+export * from "./ProductionUnifiedRenderer.js";
