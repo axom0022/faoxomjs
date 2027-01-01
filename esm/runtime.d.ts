@@ -506,3 +506,7 @@ export class PhysicalCameraProfile { constructor(options?:any); effectiveFocalLe
 export class CameraSafetyRig { constructor(options?:any); update(desired:any,delta:number,context?:any):any; lateLatch(pose:any):any; report():any }
 export class DeterministicSequencer { readonly sampleRate:number; readonly frameRate:number; readonly tracks:Map<string,any>; readonly markers:any[]; constructor(options?:any); tick(seconds:number):number; track(id:string,options?:any):this; key(id:string,time:number,value:any,options?:any):this; marker(time:number,type:string,payload?:any):this; evaluate(time:number,options?:any):any; snapshot():any; restore(value:any):this; report():any }
 export class MediaRenderQueue { constructor(options?:any); add(id:string,options?:any):any; schedule(job:any):any; run(job:any,adapters?:any):Promise<any>; report():any }
+
+export class GLTFRoundTripAuditor { constructor(options?:any); inventory(document?:any):any; audit(source:any,result:any,options?:any):any; report():any }
+export class USDCompositionStage { constructor(options?:any); layer(id:string,spec?:any):this; select(set:string,value:string):this; compose(options?:any):Promise<any>; snapshot():any; restore(value:any):this; report():any }
+export class ProgressiveAssetRepository { constructor(options?:any); register(id:string,descriptor?:any):this; read(id:string,options?:any):Promise<Uint8Array>; applyPatch(patch:any,options?:any):Promise<number>; pinConfig(config?:any):any; snapshot():any; restore(value:any):this; report():any }

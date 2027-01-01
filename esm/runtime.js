@@ -19,3 +19,5 @@ export { MicroSceneCodec, microscenehash } from "../src/extras/MicroSceneCodec.j
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";
 export { CapabilityManifestPolicy, OptInAttestationValidator } from "../src/extras/ProductionOnlineSecurity.js";
 export { CameraSafetyRig, DeterministicSequencer, MediaRenderQueue, PhysicalCameraProfile } from "../src/extras/ProductionCinematics.js";
+
+export { GLTFRoundTripAuditor, ProgressiveAssetRepository, USDCompositionStage } from "../src/extras/ProductionAssetInterop.js";
