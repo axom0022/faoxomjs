@@ -6,9 +6,10 @@
     "requiredProductionEvidence": ["behavior", "composition", "performance", "interchange", "documentation", "packedConsumer"]
   },
   "capabilities": [
-    {"id":"foundation.project-state","owner":"engine","milestone":"M1","maturity":"planned","evidence":{}},
-    {"id":"foundation.deterministic-profile","owner":"engine","milestone":"M1","maturity":"planned","evidence":{}},
-    {"id":"foundation.telemetry","owner":"engine","milestone":"M1","maturity":"experimental","evidence":{"behavior":["scripts/validate-v12-headless-profiling.mjs"],"performance":["benchmarks/v12-performance-workspaces.mjs"]}},
+    {"id":"foundation.project-state","owner":"engine","milestone":"M1","maturity":"candidate","evidence":{"behavior":["scripts/validate-m1-state-foundation.mjs"],"interchange":["src/extras/ProjectStateKernel.js"],"documentation":["docs/MASTER_ARCHITECTURE_ROADMAP.md"]}},
+    {"id":"foundation.deterministic-profile","owner":"engine","milestone":"M1","maturity":"candidate","evidence":{"behavior":["scripts/validate-m1-state-foundation.mjs"],"documentation":["docs/MASTER_ARCHITECTURE_ROADMAP.md"]}},
+    {"id":"foundation.atomic-generation-storage","owner":"engine","milestone":"M1","maturity":"candidate","evidence":{"behavior":["scripts/validate-m1-state-foundation.mjs"],"interchange":["src/extras/ProjectStateKernel.js"]}},
+    {"id":"foundation.telemetry","owner":"engine","milestone":"M1","maturity":"candidate","evidence":{"behavior":["scripts/validate-v12-headless-profiling.mjs","scripts/validate-m1-state-foundation.mjs"],"performance":["benchmarks/v12-performance-workspaces.mjs"]}},
     {"id":"geometry.editable-mesh","owner":"engine","milestone":"M2","maturity":"candidate","evidence":{"behavior":["scripts/validate-v12-topology-editing.mjs","scripts/validate-v12-production-mesh-core.mjs"],"performance":["benchmarks/v12-modeling-production.mjs"]}},
     {"id":"geometry.formal-verification","owner":"engine","milestone":"M2","maturity":"candidate","evidence":{"behavior":["scripts/validate-v12-production-mesh-core.mjs","scripts/fuzz-v12-modeling.mjs"]}},
     {"id":"modifiers.production-stack","owner":"engine","milestone":"M3","maturity":"candidate","evidence":{"behavior":["scripts/validate-v12-modeling.mjs","scripts/validate-v12-production-mesh-core.mjs"]}},
