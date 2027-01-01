@@ -501,3 +501,8 @@ export * from "./project-state-kernel.js";
 export * from "./state-memory-kernel.js";
 export class OptInAttestationValidator { constructor(options?:any); payload(statement:any):Uint8Array; validate(statement:any,context?:any):Promise<any>; report():any }
 export class CapabilityManifestPolicy { constructor(options?:any); validate(manifest:any):any; restrict(manifest:any,implementations?:any):Readonly<any>; report():any }
+
+export class PhysicalCameraProfile { constructor(options?:any); effectiveFocalLength(focusDistance?:number):number; fieldOfView(focusDistance?:number):number; horizontalFieldOfView():number; exposureValue():number; scanlineTime(frameTime:number,scanline:number):number; circleOfConfusion(distance:number):number; apply(camera:any):any; toJSON():any; static fromJSON(value:any):PhysicalCameraProfile }
+export class CameraSafetyRig { constructor(options?:any); update(desired:any,delta:number,context?:any):any; lateLatch(pose:any):any; report():any }
+export class DeterministicSequencer { readonly sampleRate:number; readonly frameRate:number; readonly tracks:Map<string,any>; readonly markers:any[]; constructor(options?:any); tick(seconds:number):number; track(id:string,options?:any):this; key(id:string,time:number,value:any,options?:any):this; marker(time:number,type:string,payload?:any):this; evaluate(time:number,options?:any):any; snapshot():any; restore(value:any):this; report():any }
+export class MediaRenderQueue { constructor(options?:any); add(id:string,options?:any):any; schedule(job:any):any; run(job:any,adapters?:any):Promise<any>; report():any }

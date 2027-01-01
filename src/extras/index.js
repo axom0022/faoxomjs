@@ -344,3 +344,4 @@ export * from "./ProductionMultiphysics.js";
 export * from "./ProductionVFX.js";
 export * from "./ProductionGameplay.js";
 export * from "./ProductionOnlineSecurity.js";
+export * from "./ProductionCinematics.js";
