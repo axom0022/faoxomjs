@@ -6,6 +6,7 @@ export * from "./PagedAttributeStore.js";
 export * from "./TopologyProperties.js";
 export * from "./TopologyInterchange.js";
 export * from "./Quadrangulation.js";
+export * from "./GeometryRepresentations.js";
 export * from "./Modifiers.js";
 export * from "./SplineModeling.js";
 export * from "./AdvancedCSG.js";

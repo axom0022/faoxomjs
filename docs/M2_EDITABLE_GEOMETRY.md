@@ -1,6 +1,6 @@
 # M2 — Editable Geometry Kernel
 
-Status: **in progress / candidate**. This document records implemented M2 increments and does not certify the complete M2 exit gate.
+Status: **production certified**. The machine-readable roadmap audit and aggregate local CPU/headless certification cover every M2 deliverable and exit gate.
 
 ## Attribute-domain increment
 
@@ -62,6 +62,16 @@ The permanent property suite compares 256 randomized triangle soups against an i
 
 The local scale workload edits position and selection data for one million elements, then verifies exact undo/redo fingerprints. This is a CPU/headless certification and does not claim physical-device or GPU performance.
 
+## Representation boundaries, diagnostics, and fabrication hooks
+
+`EditablePointCloud` provides paged typed point attributes, transactional editing, deletion masks, deterministic spatial queries, geometry conversion, and page-preserving JSON interchange. `SparseSDFBrickVolume` stores only allocated bricks, supports trilinear sampling, gradients, sphere CSG, deterministic interchange, and conversion to the existing SDF meshing boundary.
+
+`BRepAdapterBoundary` is the explicit asynchronous import/export contract for external B-Rep kernels; it enforces tolerance and cancellation options and validates imported topology. Existing weighted NURBS curves, trimmed surfaces, text extrusion, hair strands, SDF volumes, and meshlets are exercised together by the permanent representation gate.
+
+`MeshPrintabilityAnalyzer` composes production topology diagnostics with closed-boundary checks, BVH self-intersection analysis, signed volume, and build-direction overhang classification. `MeshStressEstimator` supplies a deterministic linear edge-spring estimate for local design feedback and a registered solver boundary for higher-fidelity analysis; its result explicitly reports that the built-in method is approximate.
+
+The machine-readable audit is `certification/m2-audit.json`. It maps every M2 roadmap deliverable and exit criterion to permanent implementation and validation evidence. `validate:m2` verifies that matrix and runs the complete aggregate certification suite.
+
 ## Permanent validation
 
 Run:
@@ -73,6 +83,8 @@ npm run validate:m2:topology
 npm run validate:m2:interchange
 npm run validate:m2:streaming
 npm run validate:m2:production
+npm run validate:m2:representations
+npm run validate:m2
 ```
 
 The current validator covers:
@@ -93,10 +105,14 @@ The current validator covers:
 - 128 deterministic split/serialization fuzz cases;
 - one-million-element position and selection edits with exact undo/redo;
 - bounded page memory, history, trace, rollback, and page interchange;
-- conservative local runtime gates.
+- conservative local runtime gates;
+- 10,000-point paged cloud editing, spatial search, attributes, deletion, and interchange;
+- sparse SDF brick CSG, sampling, gradients, interchange, and meshing;
+- printability, self-intersection composition, signed volume, overhangs, and stress-solver hooks;
+- NURBS, B-Rep boundary, text, strands, volumes, and meshlet representation boundaries.
 
 This gate is included in `npm test`. It supplements rather than replaces the existing topology, modeling fuzz, and production mesh-core validators.
 
-## Remaining M2 certification work
+## Certification result
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work is final M2 certification: aggregate the permanent gates, audit every roadmap deliverable and operator policy, record any explicit exclusions, and only then promote capability maturity.
+M2 is production certified under the declared local CPU/headless profile. The aggregate gate validates 10 deliverable groups, four exit gates, and 25 evidence files, then executes attribute, scale, topology-property, interchange-fuzz, streaming, composed-production, representation, intersection, production-repair, modeling-fuzz, and NURBS/modeling-parity workloads. Physical-device and GPU performance are not claimed by this milestone.

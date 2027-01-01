@@ -1,0 +1,212 @@
+{
+  "format": "faoxom-m2-audit-1",
+  "milestone": "M2",
+  "status": "certified",
+  "claims": "Local CPU/headless certification only; no physical-device or GPU performance claim.",
+  "deliverables": [
+    {
+      "id": "topology",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/TopologyMesh.js",
+        "src/modeling/TopologyEditing.js",
+        "scripts/validate-m2-topology-properties.mjs"
+      ],
+      "scope": [
+        "attribute-preserving half-edge/indexed hybrid"
+      ]
+    },
+    {
+      "id": "attribute-domains",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/AttributeDomainMesh.js",
+        "scripts/validate-m2-attribute-domains.mjs"
+      ],
+      "scope": [
+        "vertex/point",
+        "edge",
+        "face",
+        "corner",
+        "instance",
+        "arbitrary typed layers",
+        "UV sets",
+        "colors",
+        "normals",
+        "tangents",
+        "creases",
+        "sharp/seam flags",
+        "materials",
+        "weights",
+        "morphs"
+      ]
+    },
+    {
+      "id": "production-operators",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/TopologyMesh.js",
+        "src/modeling/TopologyEditing.js",
+        "scripts/validate-m2-attribute-domains.mjs",
+        "scripts/fuzz-v12-modeling.mjs"
+      ],
+      "scope": [
+        "extrude",
+        "inset",
+        "bevel",
+        "bridge",
+        "loop/ring",
+        "knife",
+        "dissolve",
+        "weld",
+        "fill",
+        "triangulate",
+        "quadrangulate",
+        "subdivide",
+        "bisect",
+        "merge",
+        "split",
+        "duplicate",
+        "detach",
+        "normals",
+        "data transfer"
+      ]
+    },
+    {
+      "id": "attribute-transfer",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/AttributeTransfer.js",
+        "scripts/validate-m2-attribute-domains.mjs",
+        "scripts/validate-m2-production-workload.mjs"
+      ]
+    },
+    {
+      "id": "diagnostics-intersections-watertightness-repair",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/MeshIntersections.js",
+        "src/modeling/ProductionMeshCore.js",
+        "src/modeling/GeometryRepresentations.js",
+        "scripts/validate-v12-mesh-intersections.mjs",
+        "scripts/validate-v12-production-mesh-core.mjs",
+        "scripts/validate-m2-representations.mjs"
+      ],
+      "scope": [
+        "non-manifold diagnostics",
+        "robust predicates",
+        "self-intersection checks",
+        "watertightness",
+        "repair"
+      ]
+    },
+    {
+      "id": "printability-stress-hooks",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/GeometryRepresentations.js",
+        "scripts/validate-m2-representations.mjs"
+      ]
+    },
+    {
+      "id": "curves-nurbs-brep-text",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/NURBSModeling.js",
+        "src/geometries/TextGeometry.js",
+        "src/modeling/GeometryRepresentations.js",
+        "scripts/validate-v12-code-modeling-parity.mjs",
+        "scripts/validate-m2-representations.mjs"
+      ],
+      "scope": [
+        "curves",
+        "NURBS curves/surfaces/trims",
+        "B-Rep adapter boundary",
+        "text extrusion"
+      ]
+    },
+    {
+      "id": "point-clouds-strands-volumes-sparse-sdf-meshlets",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/GeometryRepresentations.js",
+        "src/modeling/HairGroom.js",
+        "src/modeling/AdvancedCSG.js",
+        "src/extras/MeshletSet.js",
+        "scripts/validate-m2-representations.mjs",
+        "scripts/validate-v12-code-modeling-parity.mjs"
+      ],
+      "scope": [
+        "paged point clouds",
+        "hair strands",
+        "dense SDF volume boundary",
+        "sparse SDF bricks",
+        "meshlets"
+      ]
+    },
+    {
+      "id": "transactional-history-invalidation",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/TopologyEditing.js",
+        "src/modeling/PagedAttributeStore.js",
+        "scripts/validate-m2-scale-endurance.mjs",
+        "scripts/validate-m2-production-workload.mjs"
+      ],
+      "scope": [
+        "transactional undo/redo",
+        "revision-based dependency invalidation"
+      ]
+    },
+    {
+      "id": "serialization-migration-streaming",
+      "status": "implemented",
+      "evidence": [
+        "src/modeling/TopologyInterchange.js",
+        "scripts/validate-m2-interchange-fuzz.mjs",
+        "scripts/validate-m2-streaming.mjs"
+      ],
+      "scope": [
+        "canonical JSON",
+        "deterministic binary",
+        "CRC framing",
+        "migration",
+        "resource limits",
+        "arbitrary chunk streaming",
+        "cancellation"
+      ]
+    }
+  ],
+  "exitGates": [
+    {
+      "id": "operator-attribute-policy",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m2-attribute-domains.mjs",
+        "scripts/validate-m2-interchange-fuzz.mjs"
+      ]
+    },
+    {
+      "id": "manifold-nonmanifold-property-fuzz",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m2-topology-properties.mjs",
+        "scripts/fuzz-v12-modeling.mjs"
+      ]
+    },
+    {
+      "id": "million-element-edit-undo-budget-trace",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m2-scale-endurance.mjs"
+      ]
+    },
+    {
+      "id": "composed-production-workload",
+      "status": "implemented",
+      "evidence": [
+        "scripts/validate-m2-production-workload.mjs"
+      ]
+    }
+  ]
+}
