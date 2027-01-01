@@ -8,3 +8,4 @@ export { NavmeshCrowd } from "../src/extras/NavmeshCrowd.js";
 export { PortalSystem, SpatialPortal } from "../src/extras/PortalSystem.js";
 export { CRDTDocument, CRDTPresence, SceneCRDTBridge } from "../src/extras/CRDTDocument.js";
 export { GeometryPageResidency, IndirectCommandStream, VertexPullingStore, VirtualGeometryAsset, VirtualGeometryRuntime, VirtualGeometrySelector } from "../src/extras/VirtualGeometrySystem.js";
+export { AbilityQuestSystem, GameplayRuntime, LocalizationCatalog, SpatialUIModel, SymbolicCrowdStoryDirector } from "../src/extras/ProductionGameplay.js";
