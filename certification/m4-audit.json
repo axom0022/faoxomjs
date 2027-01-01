@@ -1,0 +1,146 @@
+{
+  "format": "faoxom-m4-audit-1",
+  "milestone": "M4",
+  "status": "certified",
+  "claims": "Local CPU/headless certification. GPU and WASM planning assignments are validated contracts, not physical-device throughput claims. SMT is an adapter boundary.",
+  "deliverables": [
+    {
+      "id": "typed-node-field-ir",
+      "status": "implemented",
+      "scope": [
+        "16 value types",
+        "12 domains",
+        "fields",
+        "attributes",
+        "capture",
+        "instances",
+        "groups",
+        "versioned assets"
+      ],
+      "evidence": [
+        "src/modeling/GeometryNodes.js",
+        "src/modeling/ProductionGeometryNodes.js",
+        "scripts/validate-m4-procedural-platform.mjs",
+        "scripts/validate-v12-code-modeling-parity.mjs"
+      ]
+    },
+    {
+      "id": "domain-and-control-zones",
+      "status": "implemented",
+      "scope": [
+        "geometry",
+        "curve",
+        "volume",
+        "point",
+        "strand",
+        "material",
+        "simulation",
+        "repeat",
+        "foreach"
+      ],
+      "evidence": [
+        "src/modeling/GeometryNodes.js",
+        "src/modeling/ProductionGeometryNodes.js",
+        "scripts/validate-m4-procedural-platform.mjs"
+      ]
+    },
+    {
+      "id": "incremental-execution-planning",
+      "status": "implemented",
+      "scope": [
+        "lazy reachable evaluation",
+        "incremental cache",
+        "CPU/WASM/GPU planning",
+        "node/link/time limits",
+        "cancellation by timeout"
+      ],
+      "evidence": [
+        "src/modeling/GeometryNodeWorkbench.js",
+        "src/modeling/ProductionGeometryNodes.js",
+        "scripts/validate-m4-procedural-platform.mjs"
+      ]
+    },
+    {
+      "id": "egraph-optimizer",
+      "status": "implemented",
+      "scope": [
+        "sound rewrite set",
+        "proof log",
+        "node cap",
+        "iteration cap",
+        "time cap",
+        "cost model",
+        "deterministic extraction",
+        "numeric verification"
+      ],
+      "evidence": [
+        "src/modeling/ProductionGeometryNodes.js",
+        "scripts/validate-m4-procedural-platform.mjs"
+      ]
+    },
+    {
+      "id": "debug-migration-diff-patch",
+      "status": "implemented",
+      "scope": [
+        "bounded probes",
+        "intermediate geometry",
+        "version migrations",
+        "deterministic graph diff",
+        "graph patch",
+        "asset round trip"
+      ],
+      "evidence": [
+        "src/modeling/ProductionGeometryNodes.js",
+        "src/modeling/GeometryNodeWorkbench.js",
+        "scripts/validate-m4-procedural-platform.mjs",
+        "scripts/validate-v12-geometry-node-workbench.mjs"
+      ]
+    },
+    {
+      "id": "pcg-wfc-constraints-smt",
+      "status": "implemented",
+      "scope": [
+        "seeded PCG",
+        "bounded deterministic WFC",
+        "constraint relaxation reports",
+        "SMT registration",
+        "timeouts",
+        "relaxation reporting"
+      ],
+      "evidence": [
+        "src/modeling/ProductionGeometryNodes.js",
+        "scripts/validate-m4-procedural-platform.mjs"
+      ]
+    }
+  ],
+  "exitGates": [
+    {
+      "id": "production-scenes",
+      "status": "implemented",
+      "scope": [
+        "20,000-building city scatter",
+        "50,000-instance foliage ecosystem",
+        "4,096-character scatter",
+        "120-step simulation zone"
+      ],
+      "evidence": [
+        "scripts/validate-m4-procedural-platform.mjs"
+      ]
+    },
+    {
+      "id": "optimizer-numeric-equivalence",
+      "status": "implemented",
+      "scope": [
+        "128 randomized expressions",
+        "4,096 randomized samples",
+        "256 focused samples",
+        "zero focused error",
+        "declared tolerance rejection"
+      ],
+      "evidence": [
+        "scripts/validate-m4-procedural-platform.mjs",
+        "src/modeling/ProductionGeometryNodes.js"
+      ]
+    }
+  ]
+}
