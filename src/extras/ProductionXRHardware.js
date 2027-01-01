@@ -1,0 +1,39 @@
+const clamp=(value,minimum,maximum)=>Math.max(minimum,Math.min(maximum,value));
+const clone=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
+function byteArray(value,limit){let source;if(value instanceof DataView)source=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);else if(ArrayBuffer.isView(value))source=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);else if(value instanceof ArrayBuffer)source=new Uint8Array(value);else source=Array.from(value||[]);return Array.from(source,item=>clamp(Math.floor(Number(item)||0),0,255)).slice(0,limit);}
+
+class XRPermissionPolicy {
+ constructor(options={}){this.allowed=new Set(options.allowed||["local-floor"]);this.sensitive=new Set(options.sensitive||["hand-tracking","camera-access","depth-sensing","anchors","mesh-detection","plane-detection","passthrough","hid","midi"]);this.consents=new Set(options.consents||[]);this.stats={requests:0,accepted:0,denied:0,sensitiveGrants:0};}
+ consent(feature,granted=true){feature=String(feature);if(granted)this.consents.add(feature);else this.consents.delete(feature);return this;}
+ negotiate(request={}){const required=[...new Set(request.required||[])],optional=[...new Set(request.optional||[])],granted=[],omitted=[];for(const feature of [...required,...optional]){const accepted=this.allowed.has(feature)&&(!this.sensitive.has(feature)||this.consents.has(feature));if(accepted){granted.push(feature);if(this.sensitive.has(feature))this.stats.sensitiveGrants++;}else if(required.includes(feature)){this.stats.requests++;this.stats.denied++;throw new Error(`XR feature denied: ${feature}`);}else omitted.push(feature);}this.stats.requests++;this.stats.accepted++;return{required:required.filter(feature=>granted.includes(feature)),optional:optional.filter(feature=>granted.includes(feature)),granted,omitted,privacy:{identifiers:"redacted",persistentTracking:false}};}
+ report(){return{allowed:[...this.allowed].sort(),sensitive:[...this.sensitive].sort(),consented:[...this.consents].sort(),stats:{...this.stats}};}
+}
+
+class SpatialInputNormalizer {
+ constructor(options={}){this.deadzone=clamp(Number(options.deadzone)||.12,0,.95);this.maximumDevices=Math.max(1,Math.floor(options.maximumDevices||16));this.devices=new Map;this.events=[];this.stats={connected:0,disconnected:0,samples:0,hidReports:0,midiMessages:0,dropped:0};}
+ id(kind,index){return`${kind}-${Number(index)||0}`;}
+ connect(kind,index,profile={}){if(this.devices.size>=this.maximumDevices)throw new Error("Spatial input device limit reached");const id=this.id(kind,index),device={id,kind:String(kind),profile:String(profile.profile||"standard"),axes:[],buttons:[],connected:true,metadata:{mapping:profile.mapping||"",handedness:profile.handedness||"none"}};this.devices.set(id,device);this.stats.connected++;return clone(device);}
+ disconnect(kind,index){const id=this.id(kind,index),device=this.devices.get(id);if(!device)return false;device.connected=false;this.devices.delete(id);this.stats.disconnected++;return true;}
+ axis(value){value=clamp(Number(value)||0,-1,1);const magnitude=Math.abs(value);return magnitude<=this.deadzone?0:Math.round(Math.sign(value)*(magnitude-this.deadzone)/(1-this.deadzone)*1e12)/1e12;}
+ sampleGamepad(index,gamepad={}){const id=this.id("gamepad",index);if(!this.devices.has(id))this.connect("gamepad",index,{mapping:gamepad.mapping});const device=this.devices.get(id);device.axes=Array.from(gamepad.axes||[],value=>this.axis(value));device.buttons=Array.from(gamepad.buttons||[],button=>({pressed:!!(button&&button.pressed),touched:!!(button&&button.touched),value:clamp(Number(button&&button.value)||0,0,1)}));this.stats.samples++;return clone(device);}
+ hid(index,report={}){const id=this.id("hid",index);if(!this.devices.has(id))this.connect("hid",index,{profile:report.profile});const bytes=byteArray(report.data,1024),event={device:id,type:"hid",reportId:Math.max(0,Math.floor(report.reportId||0)),bytes};this.events.push(event);this.stats.hidReports++;return clone(event);}
+ midi(index,message={}){const id=this.id("midi",index);if(!this.devices.has(id))this.connect("midi",index,{profile:message.profile});const bytes=byteArray(message.data,3),event={device:id,type:"midi",timestamp:Number(message.timestamp)||0,bytes};this.events.push(event);this.stats.midiMessages++;return clone(event);}
+ drain(){const events=this.events.map(clone);this.events.length=0;return events;}
+ report(){return{devices:[...this.devices.values()].map(clone),queuedEvents:this.events.length,stats:{...this.stats},privacy:{vendorProductSerialStored:false}};}
+}
+
+class HandIntentFilter {
+ constructor(options={}){this.smoothing=clamp(Number(options.smoothing) || .5,0,1);this.pinchDistance=Math.max(.001,Number(options.pinchDistance)||.025);this.hands=new Map;this.stats={frames:0,pinches:0,lost:0};}
+ update(hand,joints={}){hand=String(hand);const previous=this.hands.get(hand)||{},filtered={};for(const [name,pose] of Object.entries(joints)){const position=Array.from(pose.position||[0,0,0],Number).slice(0,3),old=previous[name]&&previous[name].position||position;filtered[name]={position:position.map((value,index)=>old[index]+(value-old[index])*this.smoothing),radius:Math.max(0,Number(pose.radius)||0)};}this.hands.set(hand,filtered);const thumb=filtered["thumb-tip"],index=filtered["index-finger-tip"],distance=thumb&&index?Math.hypot(...thumb.position.map((value,i)=>value-index.position[i])):Infinity,pinching=distance<=this.pinchDistance;if(pinching)this.stats.pinches++;this.stats.frames++;return{hand,joints:clone(filtered),intent:{pinch:pinching,pinchDistance:distance,point:!!index}};}
+ lose(hand){if(this.hands.delete(String(hand)))this.stats.lost++;return this;}
+ report(){return{hands:[...this.hands.keys()],stats:{...this.stats}};}
+}
+
+class XRFramePolicy {
+ constructor(options={}){this.refreshRate=Math.max(1,Number(options.refreshRate)||90);this.maximumPredictionMs=Math.max(0,Number(options.maximumPredictionMs)||25);this.spacewarp=options.spacewarp===true;this.foveation=clamp(options.foveation===undefined?.25:Number(options.foveation),0,1);this.samples=[];this.stats={frames:0,lateFrames:0,spacewarpFrames:0};}
+ plan(frame,time={}){const interval=1000/this.refreshRate,now=Number(time.now)||0,predicted=Number(time.predictedDisplayTime)||now+interval,prediction=clamp(predicted-now,0,this.maximumPredictionMs),late=Number(time.completedTime)>predicted;if(late)this.stats.lateFrames++;if(this.spacewarp&&late)this.stats.spacewarpFrames++;this.stats.frames++;return{frame:Number(frame)||0,refreshRate:this.refreshRate,predictedDisplayTime:predicted,predictionMs:prediction,late,foveation:this.foveation,spacewarp:this.spacewarp&&late?"research-reproject":"off",lateLatchDeadline:predicted};}
+ record(sample={}){if(sample.physical===true&&!String(sample.device||"").trim())throw new Error("Physical XR timing samples require a named device");const value={cpuMs:Math.max(0,Number(sample.cpuMs)||0),gpuMs:Math.max(0,Number(sample.gpuMs)||0),motionToPhotonMs:sample.motionToPhotonMs===undefined?null:Math.max(0,Number(sample.motionToPhotonMs)||0),physical:sample.physical===true,device:sample.physical===true?String(sample.device||"unnamed"):null};this.samples.push(value);return value;}
+ report(){const physical=this.samples.filter(sample=>sample.physical&&sample.motionToPhotonMs!==null);return{refreshRate:this.refreshRate,foveation:this.foveation,spacewarpProfile:this.spacewarp?"research":"disabled",samples:this.samples.length,physicalSamples:physical.length,physicalDevices:[...new Set(physical.map(sample=>sample.device))],stats:{...this.stats},limitations:{spacewarp:"Scheduling/reprojection policy only; compositor implementation and quality require a platform adapter.",motionToPhoton:"Reported only for explicitly physical timestamp samples supplied by a device harness."}};}
+}
+
+export { HandIntentFilter, SpatialInputNormalizer, XRFramePolicy, XRPermissionPolicy };

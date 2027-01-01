@@ -128,3 +128,8 @@ export class WebXRAnchorStore {
   report(): any;
   clear(options?: { deletePlatform?: boolean }): this;
 }
+
+export class XRPermissionPolicy { constructor(options?:any); consent(feature:string,granted?:boolean):this; negotiate(request?:any):any; report():any }
+export class SpatialInputNormalizer { constructor(options?:any); connect(kind:string,index:number,profile?:any):any; disconnect(kind:string,index:number):boolean; sampleGamepad(index:number,gamepad?:any):any; hid(index:number,report?:any):any; midi(index:number,message?:any):any; drain():any[]; report():any }
+export class HandIntentFilter { constructor(options?:any); update(hand:string,joints?:any):any; lose(hand:string):this; report():any }
+export class XRFramePolicy { constructor(options?:any); plan(frame:number,time?:any):any; record(sample?:any):any; report():any }
