@@ -1,0 +1,20 @@
+{
+  "format": "faoxom-m7-audit-1",
+  "milestone": "M7",
+  "status": "certified",
+  "claims": "Local CPU/headless certification with deterministic WebGL2, WebGPU, and offline-reference paths; no unavailable physical-device results are claimed.",
+  "deliverables": [
+    {"id":"coherent-typed-material-graph","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"backend-emission-and-actionable-diagnostics","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"layered-pbr-families","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/src/renderers/LayeredPhysicalMaterialTable.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"functions-derivatives-and-texture-addressing","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"bounded-domain-optimizer","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"gltf-materialx-interchange","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"exposure-adaptation-output","status":"implemented","evidence":["../renderer/src/renderers/ProductionMaterialGraph.js","../renderer/scripts/validate-m7-materials.mjs"]}
+  ],
+  "exitGates": [
+    {"id":"material-conformance-spheres","status":"implemented","evidence":["../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"available-backend-and-offline-paths","status":"implemented","evidence":["../renderer/scripts/validate-m7-materials.mjs"]},
+    {"id":"no-silent-feature-dropping","status":"implemented","evidence":["../renderer/scripts/validate-m7-materials.mjs"]}
+  ]
+}

@@ -336,3 +336,4 @@ export * from "./CompiledWorldRuntime.js";
 export * from "./VisibilityEvidenceProviders.js";
 export * from "./BackendFeatureFactory.js";
 export * from "./DynamicWorkloadCoordinator.js";
+export * from "./ProductionMaterialGraph.js";
