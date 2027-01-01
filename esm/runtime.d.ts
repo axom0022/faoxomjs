@@ -517,3 +517,8 @@ export class StateHashWatchdog { constructor(options?:any); record(runtime:strin
 export class FaultInjectionHarness { constructor(options?:any); register(id:string,options?:any):this; run(id:string,context?:any):Promise<any>; report():any }
 export class NumericQuarantine { constructor(options?:any); scan(value:any,path?:string):any; report():any }
 export class BoundedRuntimeTuner { constructor(options?:any); candidate(id:string,configuration?:any):this; sample(id:string,metrics?:any):this; tune(profile?:any,options?:any):any; report():any }
+
+export class NonEuclideanCoordinateProfile { constructor(options?:any); portal(id:string,options?:any):this; traverse(point:ArrayLike<number>,id:string,options?:any):any; logarithmic(value:number):number; linear(value:number):number; slice4D(points:number[][],w?:number,tolerance?:number):number[][]; report():any }
+export class RetardedObservationProfile { constructor(options?:any); observe(options?:any):any; report():any }
+export class GameplaySuperposition { readonly states:Map<string,any>; constructor(options?:any); add(id:string,value:any,weight?:number):this; normalize():this; expectation(project?:Function):number; collapse(sample?:number):any; snapshot():any; restore(value:any):this; report():any }
+export class EcologicalRuleFusion { constructor(options?:any); population(id:string,value:number,options?:any):this; rule(id:string,evaluate:Function):this; step(delta?:number,context?:any):any; state():any; report():any }

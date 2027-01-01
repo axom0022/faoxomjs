@@ -23,3 +23,5 @@ export { CameraSafetyRig, DeterministicSequencer, MediaRenderQueue, PhysicalCame
 export { GLTFRoundTripAuditor, ProgressiveAssetRepository, USDCompositionStage } from "../src/extras/ProductionAssetInterop.js";
 
 export { BoundedRuntimeTuner, FaultInjectionHarness, NumericQuarantine, PerceptualImageComparator, PlatformDeploymentMatrix, StateHashWatchdog } from "../src/extras/ProductionPlatformQA.js";
+
+export { EcologicalRuleFusion, GameplaySuperposition, NonEuclideanCoordinateProfile, RetardedObservationProfile } from "../src/extras/ProductionResearchWorlds.js";
