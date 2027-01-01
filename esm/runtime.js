@@ -25,3 +25,5 @@ export { GLTFRoundTripAuditor, ProgressiveAssetRepository, USDCompositionStage }
 export { BoundedRuntimeTuner, FaultInjectionHarness, NumericQuarantine, PerceptualImageComparator, PlatformDeploymentMatrix, StateHashWatchdog } from "../src/extras/ProductionPlatformQA.js";
 
 export { EcologicalRuleFusion, GameplaySuperposition, NonEuclideanCoordinateProfile, RetardedObservationProfile } from "../src/extras/ProductionResearchWorlds.js";
+
+export { AuthoringSDK, PluginSDK, ReleaseGovernance, SchemaSDK, WorkflowRecipeCatalog } from "../src/extras/EcosystemSDK.js";

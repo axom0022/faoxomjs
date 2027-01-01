@@ -522,3 +522,9 @@ export class NonEuclideanCoordinateProfile { constructor(options?:any); portal(i
 export class RetardedObservationProfile { constructor(options?:any); observe(options?:any):any; report():any }
 export class GameplaySuperposition { readonly states:Map<string,any>; constructor(options?:any); add(id:string,value:any,weight?:number):this; normalize():this; expectation(project?:Function):number; collapse(sample?:number):any; snapshot():any; restore(value:any):this; report():any }
 export class EcologicalRuleFusion { constructor(options?:any); population(id:string,value:number,options?:any):this; rule(id:string,evaluate:Function):this; step(delta?:number,context?:any):any; state():any; report():any }
+
+export class PluginSDK { constructor(options?:any); define(id:string,definition?:any):this; install(id:string,host?:any):Promise<any>; uninstall(id:string):Promise<boolean>; manifest():any; report():any }
+export class SchemaSDK { constructor(options?:any); define(name:string,version:number,fields?:any):this; migrate(name:string,from:number,to:number,apply:Function):this; validate(name:string,version:number,value:any):any; upgrade(name:string,value:any,from:number,to:number):any; report():any }
+export class AuthoringSDK { constructor(options?:any); register(kind:"shader"|"material"|"node",id:string,definition?:any):this; create(kind:string,id:string,parameters?:any):any; catalog():any[]; report():any }
+export class WorkflowRecipeCatalog { constructor(options?:any); register(id:string,options?:any):this; run(id:string,context?:any):Promise<any>; manifest():any; report():any }
+export class ReleaseGovernance { constructor(options?:any); record(id:string,status:string,evidence?:string[]):this; reproducibility(metadata?:any):this; certify():any; report():any }
