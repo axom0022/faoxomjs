@@ -65,3 +65,10 @@ export class NeuralMotionController {
   restore(snapshot?: any): this;
   report(): any;
 }
+export const ARKIT_CHANNELS: readonly string[];
+export class SplineIKSolver { constructor(chain:any[],options?:any); solve(controlPoints:number[][]):any; report():any }
+export class FullBodyContactIK { constructor(options?:any); addEffector(id:string,descriptor?:any):this; solve(pose?:any,context?:any):any; report():any }
+export class MotionSynthesisController { constructor(options?:any); addFrame(frame:any):this; query(features:number[],options?:any):Promise<any>; serialize():any; report():any; static fromJSON(data:any):MotionSynthesisController }
+export class ActiveRagdollController { constructor(joints?:any[],options?:any); setTargets(targets:Record<string,number>):this; step(delta:number,context?:any):any; serialize():any; report():any; static fromJSON(data:any):ActiveRagdollController }
+export class FacialMuscleSystem { constructor(options?:any); set(name:string,value:number):this; addViseme(name:string,weights:Record<string,number>):this; alignAudio(events:any[]):this; update(delta:number,audioTime?:number):any; outputs():any; serialize():any; report():any; static fromJSON(data:any):FacialMuscleSystem }
+export class SecondaryMotionSystem { constructor(options?:any); addChain(id:string,points:number[][],options?:any):this; step(delta:number,colliders?:any[]):any; output():any; serialize():any; report():any; static fromJSON(data:any):SecondaryMotionSystem }

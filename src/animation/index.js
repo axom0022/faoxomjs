@@ -32,3 +32,4 @@ export * from "./AnimationGraph.js";
 
 export * from "./SkeletonRetargeter.js";
 export * from "./ProductionAnimation.js";
+export * from "./ProductionCharacterAnimation.js";

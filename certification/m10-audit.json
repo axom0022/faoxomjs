@@ -1,0 +1,24 @@
+{
+  "format": "faoxom-m10-audit-1",
+  "milestone": "M10",
+  "status": "certified-local-headless",
+  "claims": "Local CPU/headless production certification. Renderer crowd integration is a deterministic packing/upload contract; no unavailable physical-device performance result is claimed.",
+  "deliverables": [
+    {"id":"armatures-constraints-fk-ik-retarget-root-motion","status":"implemented","evidence":["src/animation/ProductionAnimation.js","src/animation/RigRetargeting.js","src/animation/TwoBoneIKSolver.js","src/animation/ProductionCharacterAnimation.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"weighting-skinning-correctives-morphs","status":"implemented","evidence":["src/animation/ProductionAnimation.js","src/modeling/DeformationModeling.js","scripts/validate-v12-deformation-production.mjs"]},
+    {"id":"curves-layers-drivers-state-machines-compression","status":"implemented","evidence":["src/animation/ProductionAnimation.js","src/animation/AnimationStateMachine.js","src/animation/BlendTree.js","src/animation/AnimationCompressor.js","scripts/validate-v12-deformation-production.mjs"]},
+    {"id":"contact-preserving-full-body-ik","status":"implemented","evidence":["src/animation/ProductionCharacterAnimation.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"motion-matching-and-supplied-neural-interface","status":"implemented","evidence":["src/animation/ProductionCharacterAnimation.js","src/extras/NeuralCharacterMotionEngine.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"active-ragdoll-balance-recovery","status":"implemented","evidence":["src/animation/ProductionCharacterAnimation.js","src/extras/Ragdoll.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"facial-viseme-wrinkle-tension","status":"implemented","evidence":["src/animation/ProductionCharacterAnimation.js","src/animation/FacialAnimation.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"hair-gear-secondary-motion","status":"implemented","evidence":["src/animation/ProductionCharacterAnimation.js","src/modeling/HairGroom.js","scripts/validate-m10-character-animation.mjs"]},
+    {"id":"renderer-crowd-gpu-bridge","status":"implemented","evidence":["../renderer/src/renderers/ProductionAnimationGPUBridge.js","../renderer/scripts/validate-m10-animation-bridge.mjs"]}
+  ],
+  "exitGates": [
+    {"id":"cross-proportion-retarget-corpus","status":"implemented","evidence":["scripts/validate-m10-character-animation.mjs"]},
+    {"id":"contact-and-foot-slip-budgets","status":"implemented","evidence":["scripts/validate-m10-character-animation.mjs"]},
+    {"id":"ragdoll-recovery-tests","status":"implemented","evidence":["scripts/validate-m10-character-animation.mjs"]},
+    {"id":"crowd-performance-workload","status":"implemented","evidence":["scripts/validate-m10-character-animation.mjs","../renderer/scripts/validate-m10-animation-bridge.mjs"]},
+    {"id":"physical-device-execution","status":"excluded-unavailable","reason":"No physical GPU is exposed by the local CPU/headless certification environment.","evidence":["../renderer/scripts/validate-m10-animation-bridge.mjs"]}
+  ]
+}
