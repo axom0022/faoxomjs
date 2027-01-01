@@ -21,6 +21,7 @@ export * from "./AsyncModeling.js";
 export * from "./NURBSModeling.js";
 export * from "./UVRetopology.js";
 export * from "./Sculpting.js";
+export * from "./ProductionSculptRetopology.js";
 export * from "./GeometryNodes.js";
 export * from "./HairGroom.js";
 export * from "./ProceduralAssets.js";

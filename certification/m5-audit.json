@@ -1,0 +1,159 @@
+{
+  "format": "faoxom-m5-audit-1",
+  "milestone": "M5",
+  "status": "certified",
+  "claims": "Local CPU/headless certification. Multi-million-element budgets are measured on the local runtime and are not universal device guarantees.",
+  "deliverables": [
+    {
+      "id": "multires-dyntopo-remesh",
+      "status": "implemented",
+      "scope": [
+        "multiresolution hierarchy",
+        "detail grids",
+        "dynamic topology",
+        "batched/worker adaptation",
+        "voxel remesh",
+        "dual contour remesh",
+        "manifold validation"
+      ],
+      "evidence": [
+        "src/modeling/Sculpting.js",
+        "scripts/validate-v12-code-modeling-parity.mjs",
+        "scripts/fuzz-v12-modeling.mjs"
+      ]
+    },
+    {
+      "id": "production-brush-suite",
+      "status": "implemented",
+      "scope": [
+        "push",
+        "pull",
+        "draw",
+        "inflate",
+        "crease",
+        "smooth",
+        "flatten",
+        "scrape",
+        "clay",
+        "grab",
+        "snake",
+        "pose",
+        "cloth",
+        "elastic",
+        "mask",
+        "face-set",
+        "texture"
+      ],
+      "evidence": [
+        "src/modeling/ProductionSculptRetopology.js",
+        "scripts/validate-m5-production-sculpt-retopo.mjs"
+      ]
+    },
+    {
+      "id": "stroke-input-layers",
+      "status": "implemented",
+      "scope": [
+        "pressure",
+        "tilt",
+        "fixed-spacing resampling",
+        "XYZ symmetry",
+        "persistent base",
+        "opacity layers",
+        "undo/redo",
+        "fingerprinted replay"
+      ],
+      "evidence": [
+        "src/modeling/ProductionSculptRetopology.js",
+        "scripts/validate-m5-production-sculpt-retopo.mjs",
+        "src/modeling/Sculpting.js"
+      ]
+    },
+    {
+      "id": "surface-retopology",
+      "status": "implemented",
+      "scope": [
+        "manual topology editing",
+        "quad-dominant hooks",
+        "BVH projection",
+        "relaxation",
+        "patching",
+        "loop completion",
+        "cross fields",
+        "patch layouts",
+        "pole/T-junction templates"
+      ],
+      "evidence": [
+        "src/modeling/ProductionSculptRetopology.js",
+        "src/modeling/UVRetopology.js",
+        "src/modeling/ModelingWorkflows.js",
+        "scripts/validate-v12-code-modeling-parity.mjs",
+        "scripts/validate-m5-production-sculpt-retopo.mjs"
+      ]
+    },
+    {
+      "id": "high-poly-out-of-core",
+      "status": "implemented",
+      "scope": [
+        "high-poly spatial index",
+        "bounded resident tiles",
+        "durable adapters",
+        "integrity checks",
+        "resume",
+        "fault recovery"
+      ],
+      "evidence": [
+        "src/modeling/ProductionSculptRetopology.js",
+        "src/modeling/Sculpting.js",
+        "scripts/validate-v12-code-modeling-parity.mjs",
+        "scripts/validate-m5-production-sculpt-retopo.mjs"
+      ]
+    }
+  ],
+  "exitGates": [
+    {
+      "id": "multi-million-stroke-budget",
+      "status": "implemented",
+      "scope": [
+        "2,000,000 vertices",
+        "bounded spatial visit set",
+        "resident byte budget",
+        "heap budget",
+        "local latency budget",
+        "trace"
+      ],
+      "evidence": [
+        "scripts/validate-m5-production-sculpt-retopo.mjs"
+      ]
+    },
+    {
+      "id": "deterministic-stroke-replay",
+      "status": "implemented",
+      "scope": [
+        "canonical stroke records",
+        "integrity fingerprints",
+        "pressure/tilt replay",
+        "byte-identical positions"
+      ],
+      "evidence": [
+        "scripts/validate-m5-production-sculpt-retopo.mjs",
+        "src/modeling/ProductionSculptRetopology.js"
+      ]
+    },
+    {
+      "id": "retopology-quality-report",
+      "status": "implemented",
+      "scope": [
+        "manifoldness",
+        "closedness",
+        "quad ratio",
+        "edge-length distortion",
+        "aspect distortion",
+        "mean/maximum projection error"
+      ],
+      "evidence": [
+        "scripts/validate-m5-production-sculpt-retopo.mjs",
+        "src/modeling/ProductionSculptRetopology.js"
+      ]
+    }
+  ]
+}
