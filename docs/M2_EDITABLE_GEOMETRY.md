@@ -38,12 +38,19 @@ Exact surviving edge attributes are restored after description rebuilds. Splitti
 
 `AttributeTransfer` supplies nearest-surface transfer between `AttributeDomainMesh` instances. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum transfer distance and schema-conflict handling are explicit.
 
+## Million-element paged editing
+
+`PagedAttributeStore` provides a typed, page-addressed substrate for large editable geometry layers without allocating one JavaScript object per element. It supports lazy pages, bounded copy-on-write transactions, deterministic undo/redo, rollback on failed edits or memory-budget rejection, bounded traces, history eviction, stable fingerprints, and independently serializable pages.
+
+The local scale workload edits position and selection data for one million elements, then verifies exact undo/redo fingerprints. This is a CPU/headless certification and does not claim physical-device or GPU performance.
+
 ## Permanent validation
 
 Run:
 
 ```sh
 npm run validate:m2:attributes
+npm run validate:m2:scale
 ```
 
 The current validator covers:
@@ -60,10 +67,12 @@ The current validator covers:
 - deterministic serialization and reconstruction;
 - expanded render geometry and material groups;
 - 128 deterministic split/serialization fuzz cases;
-- a conservative five-second local runtime gate.
+- one-million-element position and selection edits with exact undo/redo;
+- bounded page memory, history, trace, rollback, and page interchange;
+- conservative local runtime gates.
 
 This gate is included in `npm test`. It supplements rather than replaces the existing topology, modeling fuzz, and production mesh-core validators.
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; non-manifold property suites; quadrangulation certification; million-element edit/undo budgets and traces; migration/interchange contracts; packed-consumer and headless tooling checks; production workloads; and final capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; non-manifold property suites; quadrangulation certification; full mesh/topology migration and interchange contracts beyond page records; packed-consumer headless tooling checks; additional production workloads; and final capability/release certification.
