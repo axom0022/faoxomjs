@@ -38,6 +38,14 @@ Exact surviving edge attributes are restored after description rebuilds. Splitti
 
 `AttributeTransfer` supplies nearest-surface transfer between `AttributeDomainMesh` instances. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum transfer distance and schema-conflict handling are explicit.
 
+## Topology properties and quadrangulation
+
+`TopologyPropertyAnalyzer` independently checks edge-incidence histograms, radial-cycle ownership, disconnected vertex fans and bow ties, orientation conflicts, connected components, and per-component Euler characteristics. Assertions can require manifold, orientable, or closed topology without weakening diagnostic analysis of intentionally non-manifold inputs.
+
+`QuadrangulateModifier` constructs the triangle dual graph, rejects material boundaries, creases/sharp edges, corner seams, excessive normal deviation, and non-convex pairings, then performs deterministic weighted matching. Small connected components use exact dynamic-programming matching; large components use deterministic quality-ordered matching. Generated quads preserve point, face, corner, and surviving edge data and integrate with `ModifierStack`.
+
+The permanent property suite compares 256 randomized triangle soups against an independent edge-incidence reference and checks explicit non-manifold edge fans, bow-tie vertices, orientation conflicts, radial cycles, editor rejection, seam/material/crease constraints, and an 8,192-triangle quadrangulation workload.
+
 ## Million-element paged editing
 
 `PagedAttributeStore` provides a typed, page-addressed substrate for large editable geometry layers without allocating one JavaScript object per element. It supports lazy pages, bounded copy-on-write transactions, deterministic undo/redo, rollback on failed edits or memory-budget rejection, bounded traces, history eviction, stable fingerprints, and independently serializable pages.
@@ -51,6 +59,7 @@ Run:
 ```sh
 npm run validate:m2:attributes
 npm run validate:m2:scale
+npm run validate:m2:topology
 ```
 
 The current validator covers:
@@ -75,4 +84,4 @@ This gate is included in `npm test`. It supplements rather than replaces the exi
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; non-manifold property suites; quadrangulation certification; full mesh/topology migration and interchange contracts beyond page records; packed-consumer headless tooling checks; additional production workloads; and final capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; full mesh/topology migration and interchange contracts beyond page records; broader non-manifold operator fuzzing; packed-consumer headless tooling checks; additional production workloads; and final capability/release certification.
