@@ -154,3 +154,8 @@ export class ProceduralFoley {
   mix(events: Array<{ time?: number; clip: FoleyClip; gain?: number }>, options?: { normalize?: boolean }): FoleyClip;
   report(): any;
 }
+export class SampleAccurateDSPGraph { constructor(options?:any); addNode(id:string,type:string,options?:any):this; schedule(sample:number,node:string,parameter:string,value:number):this; render(frames:number,options?:any):Float32Array; snapshot():any; restore(state:any):this; report():any }
+export class PolyphonicSynthesizer { constructor(options?:any); noteOn(note:number,velocity?:number,options?:any):this; noteOff(note:number):this; render(frames:number):Float32Array; report():any }
+export class MasteringAnalyzer { static analyze(samples:ArrayLike<number>,options?:any):any; static master(samples:ArrayLike<number>,options?:any):any }
+export class GeometryAcousticsModel { constructor(options?:any); addSurface(surface?:any):this; addOccluder(occluder?:any):this; solve(source:number[],listener:number[]):any; impulseResponse(source:number[],listener:number[],options?:any):any; report():any }
+export class SharedAudioRingBuffer { constructor(options?:any); write(values:ArrayLike<number>):number; read(frames:number):Float32Array; layout():any; report():any }

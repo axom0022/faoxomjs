@@ -1,0 +1,18 @@
+{
+  "format":"faoxom-m13-audit-1","milestone":"M13","status":"certified-local-headless",
+  "claims":"Local CPU/headless production certification for deterministic DSP, synthesis, mastering analysis, geometry acoustics, and shared layouts; physical audio-device execution is unavailable and excluded.",
+  "deliverables":[
+    {"id":"sample-accurate-dsp-graph","status":"implemented","evidence":["src/audio/ProductionAudio.js","scripts/validate-m13-production-audio.mjs"]},
+    {"id":"polyphonic-synthesis-and-voice-allocation","status":"implemented","evidence":["src/audio/ProductionAudio.js","scripts/validate-m13-production-audio.mjs"]},
+    {"id":"metering-loudness-and-mastering","status":"implemented","evidence":["src/audio/ProductionAudio.js","scripts/validate-m13-production-audio.mjs"]},
+    {"id":"geometry-occlusion-reflection-diffraction","status":"implemented","evidence":["src/audio/ProductionAudio.js","src/audio/AcousticRayTracer.js","scripts/validate-m13-production-audio.mjs"]},
+    {"id":"browser-spatial-audio-and-worklets","status":"implemented","evidence":["src/audio/AudioEngine.js","src/audio/SpatialAudioSystem.js","src/audio/ProductionAudio.js"]}
+  ],
+  "exitGates":[
+    {"id":"sample-scheduling-frequency-and-state","status":"implemented","evidence":["scripts/validate-m13-production-audio.mjs"]},
+    {"id":"loudness-peak-and-clipping-bounds","status":"implemented","evidence":["scripts/validate-m13-production-audio.mjs"]},
+    {"id":"acoustic-delay-and-impulse-response","status":"implemented","evidence":["scripts/validate-m13-production-audio.mjs"]},
+    {"id":"ring-overrun-underrun-accounting","status":"implemented","evidence":["scripts/validate-m13-production-audio.mjs"]},
+    {"id":"physical-audio-device-execution","status":"excluded-unavailable","reason":"No physical audio output, microphone, or driver timing interface is exposed by the local CPU/headless certification environment.","evidence":["scripts/validate-m13-production-audio.mjs"]}
+  ]
+}

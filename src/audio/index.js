@@ -11,3 +11,4 @@ export * from "./AudioEngine.js";
 export * from "./AcousticRayTracer.js";
 
 export * from "./ProceduralFoley.js";
+export * from "./ProductionAudio.js";
