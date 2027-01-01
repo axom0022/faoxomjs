@@ -10,3 +10,4 @@ export class UnifiedAdvancedRenderer { constructor(options?:any); backend:"webgp
 export class AdvancedRendererStressSuite { static createWorkload(options?:{objects?:number}):any; static run(options?:{objects?:number;frames?:number;backends?:string[]}):any }
 export class ProductionAnimationGPUBridge { constructor(options?:{maximumCharacters?:number;maximumBones?:number}); update(id:string|number,descriptor?:any):this; compile():any; report():any; clear():this }
 export class ProductionMultiphysicsGPUBridge { constructor(options?:{maximumBytes?:number;maximumFrames?:number}); upload(layout:any):any; readback(index?:number):any; report():any; clear():this }
+export class ProductionVFXGPUBridge { constructor(options?:any); compile(descriptor?:any):any; readback():any; report():any; clear():this }

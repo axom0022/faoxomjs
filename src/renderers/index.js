@@ -341,3 +341,4 @@ export * from "./ProductionUnifiedRenderer.js";
 export * from "./ProductionOfflineNeuralPipeline.js";
 export * from "./ProductionAnimationGPUBridge.js";
 export * from "./ProductionMultiphysicsGPUBridge.js";
+export * from "./ProductionVFXGPUBridge.js";

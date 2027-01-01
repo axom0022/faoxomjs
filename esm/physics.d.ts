@@ -478,3 +478,5 @@ export class SparseMPMSolver { constructor(options?:any); addParticle(position:n
 export class CoupledFluidDynamics { constructor(options?:any); addParticle(position:number[],velocity?:number[]):this; sampleVelocity(position:number[]):number[]; step(delta:number,bodies?:any[]):any; snapshot():any; restore(data:any):this; report():any }
 export class DifferentiableDynamicsPolicy { constructor(options?:any); gradient(simulate:(parameters:any,context:any)=>number,parameters:any,names?:string[],context?:any):any; report():any }
 export class SharedPhysicsLayout { constructor(options?:any); setBodies(values:any[]):this; setContacts(values:any[]):this; setStress(values:number[][]):this; pack():any; report():any }
+export class SparseCombustionSolver { constructor(options?:any); injectSphere(position:number[],radius:number,values?:any):number; step(delta:number,context?:any):any; sample(position:number[]):any; packBricks():any; snapshot():any; restore(state:any):this; report():any }
+export class VFXEventTimeline { constructor(options?:any); emit(type:string,descriptor?:any):number; step(delta:number):any; snapshot():any; restore(state:any):this; report():any }

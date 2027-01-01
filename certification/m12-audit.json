@@ -1,0 +1,17 @@
+{
+  "format":"faoxom-m12-audit-1","milestone":"M12","status":"certified-local-headless",
+  "claims":"Local CPU/headless production certification for bounded sparse combustion and stable GPU-facing VFX layouts; physical-device execution is unavailable and excluded.",
+  "deliverables":[
+    {"id":"sparse-reactive-combustion","status":"implemented","evidence":["src/extras/ProductionVFX.js","scripts/validate-m12-production-vfx.mjs"]},
+    {"id":"field-buoyancy-and-volume-integration","status":"implemented","evidence":["src/extras/ProductionVFX.js","src/extras/WorldSimulation.js","scripts/validate-m12-production-vfx.mjs"]},
+    {"id":"deterministic-explosion-shockwave-events","status":"implemented","evidence":["src/extras/ProductionVFX.js","scripts/validate-m12-production-vfx.mjs"]},
+    {"id":"gpu-particles-depth-collision-sorting","status":"implemented","evidence":["../renderer/src/renderers/GPUParticles.js","../renderer/scripts/validate-m12-vfx-bridge.mjs"]},
+    {"id":"ribbons-shockwaves-volume-layout","status":"implemented","evidence":["../renderer/src/renderers/ProductionVFXGPUBridge.js","../renderer/scripts/validate-m12-vfx-bridge.mjs"]}
+  ],
+  "exitGates":[
+    {"id":"combustion-determinism-and-state-roundtrip","status":"implemented","evidence":["scripts/validate-m12-production-vfx.mjs"]},
+    {"id":"oxygen-and-allocation-failure-paths","status":"implemented","evidence":["scripts/validate-m12-production-vfx.mjs"]},
+    {"id":"vfx-scale-and-layout-workload","status":"implemented","evidence":["../renderer/scripts/validate-m12-vfx-bridge.mjs"]},
+    {"id":"physical-device-execution","status":"excluded-unavailable","reason":"No physical GPU is exposed by the local CPU/headless certification environment.","evidence":["../renderer/scripts/validate-m12-vfx-bridge.mjs"]}
+  ]
+}
