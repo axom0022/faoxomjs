@@ -123,3 +123,4 @@ export class VolumetricPass extends Pass {
 }
 
 export * from "./unified-renderer.js";
+export * from "./offline-neural.js";

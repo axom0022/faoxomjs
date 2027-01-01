@@ -338,3 +338,4 @@ export * from "./BackendFeatureFactory.js";
 export * from "./DynamicWorkloadCoordinator.js";
 export * from "./ProductionMaterialGraph.js";
 export * from "./ProductionUnifiedRenderer.js";
+export * from "./ProductionOfflineNeuralPipeline.js";

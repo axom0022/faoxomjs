@@ -1,0 +1,22 @@
+{
+  "format": "faoxom-m9-audit-1",
+  "milestone": "M9",
+  "status": "certified-local-headless",
+  "claims": "Local CPU/headless certification. PNG, EXR, deep output, denoisers, measured optical data, and supplied neural weights use explicit adapter/provenance boundaries. No unavailable physical-device result is claimed.",
+  "deliverables": [
+    {"id":"progressive-wavefront-offline-rendering","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/src/renderers/BrowserPathTracingProvider.js","../renderer/src/renderers/WavefrontPathScheduler.js","../renderer/src/renderers/WebGPUWavefrontPipeline.js","../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"mis-volumes-hair-sss-caustics-aovs-denoiser-adapter","status":"implemented","evidence":["../renderer/src/renderers/BrowserPathTracingProvider.js","../renderer/src/renderers/BidirectionalVCM.js","../renderer/src/renderers/PathGuidingField.js","../renderer/src/renderers/ProductionOfflineNeuralPipeline.js"]},
+    {"id":"checkpoint-tiled-export","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"spectral-optical-profile","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/src/renderers/WebGPUSpectralPathTracingProvider.js","../renderer/src/renderers/PolarizationTransport.js"]},
+    {"id":"differentiable-rendering","status":"implemented","evidence":["../renderer/src/renderers/AnalyticDifferentiableRendering.js","../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"neural-provider-provenance-fallback","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/src/renderers/NeuralRadianceCache.js","../renderer/src/renderers/NeuralMaterialCodec.js"]},
+    {"id":"node-compositing-output-adapters","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"render-queue-distributed-workers","status":"implemented","evidence":["../renderer/src/renderers/ProductionOfflineNeuralPipeline.js","../renderer/src/renderers/OfflineRenderSession.js","../renderer/scripts/validate-m9-offline-neural.mjs"]}
+  ],
+  "exitGates": [
+    {"id":"named-offline-reference-error","status":"implemented","evidence":["../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"gradient-finite-difference-checks","status":"implemented","evidence":["../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"long-accumulation-stability","status":"implemented","evidence":["../renderer/scripts/validate-m9-offline-neural.mjs"]},
+    {"id":"physical-device-execution","status":"excluded-unavailable","reason":"No physical GPU is exposed by the local CPU/headless certification environment.","evidence":["../renderer/scripts/validate-m9-offline-neural.mjs"]}
+  ]
+}

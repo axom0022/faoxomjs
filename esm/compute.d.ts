@@ -1564,3 +1564,4 @@ export class RenderingFallbackPolicy { constructor(options?:any); define(id:stri
 export function createStandardRenderingFallbackPolicy(options?:any):RenderingFallbackPolicy;
 
 export * from "./unified-renderer.js";
+export * from "./offline-neural.js";
