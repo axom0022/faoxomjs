@@ -499,3 +499,5 @@ export class HeadlessProfiler { constructor(options?:any); budget(name:string,mi
 export class UnsupportedDifferenceRegistry { constructor(options?:any); register(id:string,options:any):this; resolve(id:string,version:string,evidence:any):this; reopen(id:string,behavior?:string,impact?:string):this; blockers():any[]; toJSON():any; report():any; static fromJSON(data:any,options?:{repair?:boolean}):UnsupportedDifferenceRegistry; }
 export * from "./project-state-kernel.js";
 export * from "./state-memory-kernel.js";
+export class OptInAttestationValidator { constructor(options?:any); payload(statement:any):Uint8Array; validate(statement:any,context?:any):Promise<any>; report():any }
+export class CapabilityManifestPolicy { constructor(options?:any); validate(manifest:any):any; restrict(manifest:any,implementations?:any):Readonly<any>; report():any }

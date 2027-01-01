@@ -17,3 +17,4 @@ export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "..
 export { CollaborationTransportHub } from "../src/extras/CollaborationTransport.js";
 export { MicroSceneCodec, microscenehash } from "../src/extras/MicroSceneCodec.js";
 export { WorkflowRuntime } from "../src/extras/WorkflowRuntime.js";
+export { CapabilityManifestPolicy, OptInAttestationValidator } from "../src/extras/ProductionOnlineSecurity.js";
