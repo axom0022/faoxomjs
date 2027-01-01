@@ -1,5 +1,20 @@
 # Changelog
 
+## v14.0.0
+
+FaoxomJS 14 completes the M0–M21 architecture and delivery program for the declared local CPU, headless-browser, and clean-consumer profiles.
+
+- Added persistent state, deterministic simulation, atomic browser storage, bounded memory/causality, telemetry, and release-certified foundation contracts.
+- Added production geometry, modifiers, Geometry Nodes, sculpt/retopology, UV/paint/bake/color, materials, rendering, animation, multiphysics, VFX, and audio systems.
+- Added world/gameplay/UI, online security/modding, cinematics, XR policy, asset streaming, platform QA, and isolated research-world profiles.
+- Added bounded plugin, schema, and shader/material/node authoring SDKs plus six executable workflow projects and seven end-to-end production-scenario gates.
+- Promoted all 51 registered capabilities to production under explicit evidence and environment boundaries.
+- Preserved exact synchronization with all 203 canonical implementation bodies from `faoxomjs-renderer 15.1.0`.
+- Added release-governance manifests, SPDX 2.3 SBOM, browser-storage recovery certification, and isolated packed-consumer validation.
+- Physical GPU/headset matrices, public-service deployment, app-store delivery, and npm/GitHub publication remain separate external gates.
+
+See `docs/V14_RELEASE_NOTES.md` and `certification/v14-release-manifest.json` for scope and reproduction commands.
+
 ## v13.1.0
 
 - Updated the exact canonical renderer dependency to `faoxomjs-renderer 15.1.0`.

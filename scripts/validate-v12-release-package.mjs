@@ -5,16 +5,16 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-const root = new URL("../", import.meta.url), manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")), temporary = await mkdtemp(join(tmpdir(), "faoxom-v13-consumer-"));
+const root = new URL("../", import.meta.url), manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")), temporary = await mkdtemp(join(tmpdir(), "faoxom-v14-consumer-"));
 try {
     const packText = execFileSync("npm", [ "pack", "--json", "--pack-destination", temporary ], { cwd: root, encoding: "utf8", stdio: [ "ignore", "pipe", "pipe" ] }), pack = JSON.parse(packText)[0], tarball = join(temporary, pack.filename), consumer = join(temporary, "consumer");
     execFileSync("mkdir", [ "-p", consumer ]);
-    await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "faoxom-v13-clean-consumer", private: true, type: "module" }));
+    await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "faoxom-v14-clean-consumer", private: true, type: "module" }));
     execFileSync("npm", [ "install", "--ignore-scripts", "--no-audit", "--no-fund", tarball, "react@19.2.0" ], { cwd: consumer, stdio: "ignore" });
     const installed = JSON.parse(await readFile(join(consumer, "node_modules/faoxomjs/package.json"), "utf8"));
     const installedRenderer = JSON.parse(await readFile(join(consumer, "node_modules/faoxomjs-renderer/package.json"), "utf8"));
     assert.equal(installed.version, manifest.version);
-    assert.match(installed.version, /^13\./);
+    assert.match(installed.version, /^14\./);
     assert.equal(installed.exports["./namespace"].default,"./esm/namespace.js");
     assert.equal(installed.files.includes("FaoxomJs.js"),false);
     assert.equal(installedRenderer.version, manifest.dependencies["faoxomjs-renderer"], "clean install must resolve the exact certified Renderer release");
@@ -24,5 +24,5 @@ try {
     const counts = JSON.parse(execFileSync(process.execPath, [ pathToFileURL(probe).pathname ], { cwd: consumer, encoding: "utf8" }));
     assert.equal(Object.keys(counts).length, entrypoints.length);
     assert.ok(pack.size < 6 * 1024 * 1024);
-    console.log(JSON.stringify({ format: "faoxom-v13-release-package-validation-1", passed: true, version: installed.version, packedBytes: pack.size, unpackedBytes: pack.unpackedSize, files: pack.entryCount, entrypoints: counts }, null, 2));
+    console.log(JSON.stringify({ format: "faoxom-v14-release-package-validation-1", passed: true, version: installed.version, packedBytes: pack.size, unpackedBytes: pack.unpackedSize, files: pack.entryCount, entrypoints: counts }, null, 2));
 } finally { await rm(temporary, { recursive: true, force: true }); }
