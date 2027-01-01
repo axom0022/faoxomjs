@@ -1,0 +1,49 @@
+name: Public validation evidence
+description: Submit a reproducible FaoxomJS validation bundle
+title: "validation: "
+labels:
+  - validation
+body:
+  - type: dropdown
+    id: relationship
+    attributes:
+      label: Operator relationship
+      options:
+        - Independent operator
+        - Project contributor
+        - Project maintainer
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FaoxomJS version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Runtime and platform
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Clean installation and validation commands
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence bundle link and SHA-256
+    validations:
+      required: true
+  - type: checkboxes
+    id: declaration
+    attributes:
+      label: Declaration
+      options:
+        - label: The evidence was produced without modifying the validation scripts.
+          required: true
+        - label: The submission contains no credentials, secrets, or personal data.
+          required: true

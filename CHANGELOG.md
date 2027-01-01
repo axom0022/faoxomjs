@@ -1,5 +1,13 @@
 # Changelog
 
+## v14.0.1
+
+- Added a product-neutral 180-item capability inventory with explicit production and partial boundaries.
+- Added a public validation harness, evidence digest, submission template, and continuous validation workflow.
+- Added internal-only full benchmarks, visual comparison measurement, and authoritative local service-operation evidence.
+- Removed external library comparison benchmarks and product-comparison language from maintained documentation and benchmarks.
+- Renamed documentation files to PascalCase and expanded tooling, benchmark, inventory, and evidence guidance.
+
 ## v14.0.0
 
 FaoxomJS 14 completes the M0–M21 architecture and delivery program for the declared local CPU, headless-browser, and clean-consumer profiles.
@@ -13,7 +21,7 @@ FaoxomJS 14 completes the M0–M21 architecture and delivery program for the dec
 - Added release-governance manifests, SPDX 2.3 SBOM, browser-storage recovery certification, and isolated packed-consumer validation.
 - Physical GPU/headset matrices, public-service deployment, app-store delivery, and npm/GitHub publication remain separate external gates.
 
-See `docs/V14_RELEASE_NOTES.md` and `certification/v14-release-manifest.json` for scope and reproduction commands.
+See `docs/V14ReleaseNotes.md` and `certification/v14-release-manifest.json` for scope and reproduction commands.
 
 ## v13.1.0
 

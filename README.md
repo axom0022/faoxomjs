@@ -1,6 +1,6 @@
 # FaoxomJS
 
-[![Package Version](https://img.shields.io/badge/version-14.0.0-green.svg)](package.json)
+[![Package Version](https://img.shields.io/badge/version-14.0.1-green.svg)](package.json)
 [![Canonical Renderer](https://img.shields.io/badge/renderer-faoxomjs--renderer%2015-blue.svg)](https://github.com/axom0022/faoxomjs-renderer)
 [![jsDelivr](https://data.jsdelivr.com/v1/package/gh/axom0022/faoxomjs/badge)](https://www.jsdelivr.com/package/gh/axom0022/faoxomjs)
 
@@ -136,7 +136,7 @@ The canonical runtime names are `Geometry` and `BasicMaterial`. The certified br
 
 ### Procedural modeling
 
-The `faoxomjs/modeling` subpath provides radial half-edge topology, cacheable non-destructive modifiers, Catmull-Clark subdivision, weighted bevels and creases, solidify/mirror/array operations, manifold and smooth SDF CSG, variable-profile spline modeling, procedural displacement and triplanar materials, curvature/cavity/AO generation, skeleton-to-mesh skinning, and pose-space muscle deformation. See [`docs/V12-PROCEDURAL-MODELING.md`](docs/V12-PROCEDURAL-MODELING.md).
+The `faoxomjs/modeling` subpath provides radial half-edge topology, cacheable non-destructive modifiers, Catmull-Clark subdivision, weighted bevels and creases, solidify/mirror/array operations, manifold and smooth SDF CSG, variable-profile spline modeling, procedural displacement and triplanar materials, curvature/cavity/AO generation, skeleton-to-mesh skinning, and pose-space muscle deformation. See [`docs/V12ProceduralModeling.md`](docs/V12ProceduralModeling.md).
 
 `WebGLRenderer` exposes its canvas as `renderer.canvas`. When no canvas is supplied, the renderer creates and appends one automatically unless `{ append: false }` is set.
 
