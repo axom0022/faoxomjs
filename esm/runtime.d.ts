@@ -510,3 +510,10 @@ export class MediaRenderQueue { constructor(options?:any); add(id:string,options
 export class GLTFRoundTripAuditor { constructor(options?:any); inventory(document?:any):any; audit(source:any,result:any,options?:any):any; report():any }
 export class USDCompositionStage { constructor(options?:any); layer(id:string,spec?:any):this; select(set:string,value:string):this; compose(options?:any):Promise<any>; snapshot():any; restore(value:any):this; report():any }
 export class ProgressiveAssetRepository { constructor(options?:any); register(id:string,descriptor?:any):this; read(id:string,options?:any):Promise<Uint8Array>; applyPatch(patch:any,options?:any):Promise<number>; pinConfig(config?:any):any; snapshot():any; restore(value:any):this; report():any }
+
+export class PlatformDeploymentMatrix { constructor(options?:any); target(id:string,options?:any):this; validate(id:string):any; record(id:string,result?:any):any; report():any }
+export class PerceptualImageComparator { constructor(options?:any); compare(actual:ArrayLike<number>,expected:ArrayLike<number>,options?:any):any; report():any }
+export class StateHashWatchdog { constructor(options?:any); record(runtime:string,tick:number,state:any):any; assert(tick:number):any; report():any }
+export class FaultInjectionHarness { constructor(options?:any); register(id:string,options?:any):this; run(id:string,context?:any):Promise<any>; report():any }
+export class NumericQuarantine { constructor(options?:any); scan(value:any,path?:string):any; report():any }
+export class BoundedRuntimeTuner { constructor(options?:any); candidate(id:string,configuration?:any):this; sample(id:string,metrics?:any):this; tune(profile?:any,options?:any):any; report():any }

@@ -21,3 +21,5 @@ export { CapabilityManifestPolicy, OptInAttestationValidator } from "../src/extr
 export { CameraSafetyRig, DeterministicSequencer, MediaRenderQueue, PhysicalCameraProfile } from "../src/extras/ProductionCinematics.js";
 
 export { GLTFRoundTripAuditor, ProgressiveAssetRepository, USDCompositionStage } from "../src/extras/ProductionAssetInterop.js";
+
+export { BoundedRuntimeTuner, FaultInjectionHarness, NumericQuarantine, PerceptualImageComparator, PlatformDeploymentMatrix, StateHashWatchdog } from "../src/extras/ProductionPlatformQA.js";

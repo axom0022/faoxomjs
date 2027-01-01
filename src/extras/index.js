@@ -347,3 +347,4 @@ export * from "./ProductionOnlineSecurity.js";
 export * from "./ProductionCinematics.js";
 export * from "./ProductionXRHardware.js";
 export * from "./ProductionAssetInterop.js";
+export * from "./ProductionPlatformQA.js";
