@@ -11,6 +11,7 @@ export { StateArchive } from "../src/extras/StateArchive.js";
 export { DeterministicStateSynchronizer } from "../src/extras/DeterministicStateSynchronizer.js";
 export { BinaryStateArchive, binaryhash } from "../src/extras/BinaryStateArchive.js";
 export { AtomicGenerationStore, DeterministicStateRandom, DeterministicTickRuntime, IndexedDBGenerationBackend, MemoryGenerationBackend, OPFSGenerationBackend, PersistentProjectStore, TraceRing, VersionedSchemaRegistry, canonicalBytes, cloneCanonical, fnv1a64, stableStringify } from "../src/extras/ProjectStateKernel.js";
+export { CausalMutationGraph, CopyOnWritePageArena, DirtyHierarchy, GenerationalHandlePool, MemoryBudgetLedger, MortonSpatialIndex, QualityFallbackController, morton3D } from "../src/extras/StateMemoryKernel.js";
 export { SpatialAccessibilityTree } from "../src/extras/SpatialAccessibilityTree.js";
 export { SpatialContextCompiler, spatialcontexthash, toSpatialContext } from "../src/extras/SpatialContext.js";
 export { CollaborationTransportHub } from "../src/extras/CollaborationTransport.js";

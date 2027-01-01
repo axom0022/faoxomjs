@@ -85,4 +85,51 @@ Object keys and unordered collections are sorted deterministically. Cycles, func
 - Corruption detection and previous-generation recovery
 - Runtime package export availability
 
-This subsystem remains a release candidate until the remaining M1 memory-layout, causal-state, device-storage, and long-duration gates are completed.
+## Advanced memory and causality layer
+
+### `CopyOnWritePageArena`
+
+- Configurable fixed-size pages and explicit physical/virtual budgets
+- Zero-copy branch creation through shared page tables
+- Page-granular copy-on-write
+- Reference-counted reclamation
+- Branch fingerprints and sharing telemetry
+
+### `GenerationalHandlePool`
+
+- Stable external `{ index, generation }` handles
+- Dense internal storage with swap removal
+- Stale-handle rejection
+- Safe slot reuse through generation increments
+- Snapshot and restore
+
+### `DirtyHierarchy`
+
+- Bounded bitset-backed dirty state
+- Deterministic depth order
+- Parent-to-descendant invalidation
+- Cycle detection and explicit consumption
+
+### `MortonSpatialIndex`
+
+- Signed 21-bit-per-axis Morton cells
+- Stable entity identifiers independent of memory order
+- Radius queries with exact final distance checks
+- Explicit query-cell budgets
+- Deterministic Morton-order traversal
+
+### `CausalMutationGraph`
+
+- Actor Lamport clocks
+- Content fingerprints and explicit dependencies
+- Descendant impact discovery
+- Selective deterministic replay
+- Bounded mutation storage and leaf compaction hooks
+
+### Memory budgets and quality fallback
+
+`MemoryBudgetLedger` rejects allocations or resizes that cross declared category budgets and records high-water marks. `QualityFallbackController` selects ordered quality tiers using frame time, memory pressure, dwell periods, and asymmetric downgrade/upgrade hysteresis.
+
+`npm run validate:m1:memory` covers page isolation, physical-page sharing, stale handles, dense compaction, hierarchical invalidation, Morton queries, 10,000 linked causal mutations, selective replay, budget rejection, and quality degradation/recovery.
+
+This subsystem remains a release candidate until browser-backed storage/device execution and extended endurance gates are completed.

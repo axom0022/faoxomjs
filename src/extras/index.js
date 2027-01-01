@@ -327,6 +327,7 @@ export * from "./ExactAdaptiveSimulationScheduler.js";
 export * from "./IncrementalStateArchive.js";
 export * from "./BinaryStateArchive.js";
 export * from "./ProjectStateKernel.js";
+export * from "./StateMemoryKernel.js";
 export * from "./DeterministicStateSynchronizer.js";
 export * from "./SpatialAccessibilityTree.js";
 export * from "./SpatialContext.js";
