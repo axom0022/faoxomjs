@@ -46,6 +46,8 @@ Import applies explicit migration from the legacy topology JSON format, direct a
 
 Rebuild and orphan-removal paths now retain corner layers, edge attributes, creases, and bevel weights. The interchange fuzz gate additionally runs 256 randomized non-manifold operator cases: an edit must either reject atomically or produce a manifold, internally valid result.
 
+`EditableMeshStreamEncoder` and `EditableMeshStreamDecoder` provide framed asynchronous transfer for large documents. Frames carry independent lengths and CRC-32 checksums, sequence offsets, declared element counts, cancellation, and resource limits. Decoding accepts arbitrary byte boundaries and retains at most the caller's incoming chunk plus one incomplete frame rather than buffering the complete encoded document. The endurance workload streams 16,641 vertices, 16,384 quad faces, and 65,536 corners through 132 frames.
+
 ## Topology properties and quadrangulation
 
 `TopologyPropertyAnalyzer` independently checks edge-incidence histograms, radial-cycle ownership, disconnected vertex fans and bow ties, orientation conflicts, connected components, and per-component Euler characteristics. Assertions can require manifold, orientable, or closed topology without weakening diagnostic analysis of intentionally non-manifold inputs.
@@ -69,6 +71,7 @@ npm run validate:m2:attributes
 npm run validate:m2:scale
 npm run validate:m2:topology
 npm run validate:m2:interchange
+npm run validate:m2:streaming
 ```
 
 The current validator covers:
@@ -93,4 +96,4 @@ This gate is included in `npm test`. It supplements rather than replaces the exi
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; interchange streaming and large-file endurance; broader adversarial topology generation; additional production workloads; and final M2 capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for advanced transfer modes and the final generated-topology paths; broader adversarial topology generation; additional composed production workloads; and final M2 capability/release certification.
