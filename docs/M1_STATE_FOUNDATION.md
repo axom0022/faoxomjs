@@ -138,4 +138,4 @@ Object keys and unordered collections are sorted deterministically. Cycles, func
 
 `npm run certify:m1:browser-storage` runs in a real local headless Chromium instance rather than a mocked storage API. It writes 64 generations independently through IndexedDB and OPFS, verifies the latest payload, corrupts it, rejects the corruption, recovers generation 62, and confirms that an incomplete temporary write cannot alter the published generation.
 
-`npm run certify:m1` aggregates all state, memory, endurance, IndexedDB, and OPFS gates. M1 is implementation-complete for its declared local environment. It remains a release candidate until packed-consumer and release certification are performed with the next FaoxomJS release; physical-device and additional-browser results are not claimed.
+`npm run certify:m1` aggregates all state, memory, endurance, IndexedDB, and OPFS gates. M1 is production-certified for its declared local and headless-browser environments. Packed-consumer and program-release certification are recorded in `certification/program-release-audit.json`; physical-device and additional-browser results are not claimed.
