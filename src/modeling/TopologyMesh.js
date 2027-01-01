@@ -310,4 +310,4 @@ class TopologyMesh {
     }
 }
 
-export { TopologyMesh, TopologyVertex, TopologyHalfEdge, TopologyEdge, TopologyFace, edgeKey };
+export { TopologyMesh, TopologyVertex, TopologyHalfEdge, TopologyEdge, TopologyFace, edgeKey, topologyTriangulateLoop };
