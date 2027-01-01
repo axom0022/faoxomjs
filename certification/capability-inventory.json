@@ -1,6 +1,6 @@
 {
   "format": "faoxom-capability-inventory-1",
-  "version": "14.0.1",
+  "version": "14.0.2",
   "policy": {
     "statuses": [
       "production",
@@ -34,234 +34,291 @@
   ],
   "items": [
     {
-      "id": "project-state.versioned-schemas",
-      "domain": "project-state",
-      "name": "versioned schemas",
+      "id": "animation-cinematics.animation-graphs",
+      "domain": "animation-cinematics",
+      "name": "animation graphs",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.immutable-project-snapshots",
-      "domain": "project-state",
-      "name": "immutable project snapshots",
+      "id": "animation-cinematics.blend-shapes",
+      "domain": "animation-cinematics",
+      "name": "blend shapes",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.canonical-serialization",
-      "domain": "project-state",
-      "name": "canonical serialization",
+      "id": "animation-cinematics.camera-safety",
+      "domain": "animation-cinematics",
+      "name": "camera safety",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.state-diff-patch",
-      "domain": "project-state",
-      "name": "state diff and patch",
+      "id": "animation-cinematics.constraints",
+      "domain": "animation-cinematics",
+      "name": "constraints",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.three-way-merge",
-      "domain": "project-state",
-      "name": "three-way merge",
+      "id": "animation-cinematics.inverse-kinematics",
+      "domain": "animation-cinematics",
+      "name": "inverse kinematics",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.deterministic-ticks",
-      "domain": "project-state",
-      "name": "deterministic ticks",
+      "id": "animation-cinematics.media-synchronization",
+      "domain": "animation-cinematics",
+      "name": "media synchronization",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.checkpoint-replay",
-      "domain": "project-state",
-      "name": "checkpoint and replay",
+      "id": "animation-cinematics.physical-cameras",
+      "domain": "animation-cinematics",
+      "name": "physical cameras",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.atomic-generations",
-      "domain": "project-state",
-      "name": "atomic generations",
+      "id": "animation-cinematics.sequencer",
+      "domain": "animation-cinematics",
+      "name": "sequencer",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.browser-storage-recovery",
-      "domain": "project-state",
-      "name": "browser storage recovery",
+      "id": "animation-cinematics.skeletons",
+      "domain": "animation-cinematics",
+      "name": "skeletons",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "project-state.trace-rings",
-      "domain": "project-state",
-      "name": "trace rings",
+      "id": "animation-cinematics.skinning",
+      "domain": "animation-cinematics",
+      "name": "skinning",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M16CamerasCinematicsVideo.md"
       ]
     },
     {
-      "id": "memory-runtime.copy-on-write-pages",
-      "domain": "memory-runtime",
-      "name": "copy-on-write pages",
+      "id": "assets-interchange.content-cooking",
+      "domain": "assets-interchange",
+      "name": "content cooking",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.generational-handles",
-      "domain": "memory-runtime",
-      "name": "generational handles",
+      "id": "assets-interchange.gltf-workflows",
+      "domain": "assets-interchange",
+      "name": "gltf workflows",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.dirty-hierarchies",
-      "domain": "memory-runtime",
-      "name": "dirty hierarchies",
+      "id": "assets-interchange.mesh-codecs",
+      "domain": "assets-interchange",
+      "name": "mesh codecs",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.spatial-indexing",
-      "domain": "memory-runtime",
-      "name": "spatial indexing",
+      "id": "assets-interchange.migration-reports",
+      "domain": "assets-interchange",
+      "name": "migration reports",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.causal-mutations",
-      "domain": "memory-runtime",
-      "name": "causal mutations",
+      "id": "assets-interchange.patch-generations",
+      "domain": "assets-interchange",
+      "name": "patch generations",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.memory-budgets",
-      "domain": "memory-runtime",
-      "name": "memory budgets",
+      "id": "assets-interchange.progressive-loading",
+      "domain": "assets-interchange",
+      "name": "progressive loading",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.quality-fallback",
-      "domain": "memory-runtime",
-      "name": "quality fallback",
+      "id": "assets-interchange.proprietary-format-fidelity",
+      "domain": "assets-interchange",
+      "name": "proprietary format fidelity",
+      "status": "unavailable",
+      "evidence": [
+        "docs/AnalyticSolidConformance.md"
+      ],
+      "boundary": "Licensed specifications, SDKs, and reference fixtures were not provided."
+    },
+    {
+      "id": "assets-interchange.range-loading",
+      "domain": "assets-interchange",
+      "name": "range loading",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.bounded-workspaces",
-      "domain": "memory-runtime",
-      "name": "bounded workspaces",
+      "id": "assets-interchange.round-trip-reports",
+      "domain": "assets-interchange",
+      "name": "round-trip reports",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.allocation-telemetry",
-      "domain": "memory-runtime",
-      "name": "allocation telemetry",
+      "id": "assets-interchange.texture-codecs",
+      "domain": "assets-interchange",
+      "name": "texture codecs",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
     },
     {
-      "id": "memory-runtime.numeric-quarantine",
-      "domain": "memory-runtime",
-      "name": "numeric quarantine",
+      "id": "assets-interchange.usd-composition-subset",
+      "domain": "assets-interchange",
+      "name": "usd composition subset",
       "status": "production",
       "evidence": [
-        "docs/M1StateFoundation.md"
+        "docs/M18AssetInteropStreaming.md"
       ]
+    },
+    {
+      "id": "audio.deterministic-schedules",
+      "domain": "audio",
+      "name": "deterministic schedules",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.foley-adapters",
+      "domain": "audio",
+      "name": "foley adapters",
+      "status": "partial",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ],
+      "boundary": "Procedural scheduling exists; full content-library coverage is not intrinsic."
+    },
+    {
+      "id": "audio.geometry-acoustics",
+      "domain": "audio",
+      "name": "geometry acoustics",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.mastering-analysis",
+      "domain": "audio",
+      "name": "mastering analysis",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.mixing",
+      "domain": "audio",
+      "name": "mixing",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.sample-accurate-graphs",
+      "domain": "audio",
+      "name": "sample-accurate graphs",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.spatial-audio",
+      "domain": "audio",
+      "name": "spatial audio",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.streaming-buffers",
+      "domain": "audio",
+      "name": "streaming buffers",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.synthesis",
+      "domain": "audio",
+      "name": "synthesis",
+      "status": "production",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ]
+    },
+    {
+      "id": "audio.voice-adapters",
+      "domain": "audio",
+      "name": "voice adapters",
+      "status": "partial",
+      "evidence": [
+        "docs/M13ProductionAudio.md"
+      ],
+      "boundary": "Adapter contracts exist; generated voice quality depends on injected services."
     },
     {
       "id": "geometry-topology.attribute-domains",
       "domain": "geometry-topology",
       "name": "attribute domains",
-      "status": "production",
-      "evidence": [
-        "docs/M2EditableGeometry.md"
-      ]
-    },
-    {
-      "id": "geometry-topology.editable-topology",
-      "domain": "geometry-topology",
-      "name": "editable topology",
-      "status": "production",
-      "evidence": [
-        "docs/M2EditableGeometry.md"
-      ]
-    },
-    {
-      "id": "geometry-topology.nonmanifold-diagnostics",
-      "domain": "geometry-topology",
-      "name": "nonmanifold diagnostics",
-      "status": "production",
-      "evidence": [
-        "docs/M2EditableGeometry.md"
-      ]
-    },
-    {
-      "id": "geometry-topology.deterministic-repair",
-      "domain": "geometry-topology",
-      "name": "deterministic repair",
-      "status": "production",
-      "evidence": [
-        "docs/M2EditableGeometry.md"
-      ]
-    },
-    {
-      "id": "geometry-topology.triangulation",
-      "domain": "geometry-topology",
-      "name": "triangulation",
-      "status": "production",
-      "evidence": [
-        "docs/M2EditableGeometry.md"
-      ]
-    },
-    {
-      "id": "geometry-topology.quadrangulation",
-      "domain": "geometry-topology",
-      "name": "quadrangulation",
       "status": "production",
       "evidence": [
         "docs/M2EditableGeometry.md"
@@ -277,18 +334,18 @@
       ]
     },
     {
-      "id": "geometry-topology.weighted-normals",
+      "id": "geometry-topology.deterministic-repair",
       "domain": "geometry-topology",
-      "name": "weighted normals",
+      "name": "deterministic repair",
       "status": "production",
       "evidence": [
         "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "geometry-topology.intersections",
+      "id": "geometry-topology.editable-topology",
       "domain": "geometry-topology",
-      "name": "intersections",
+      "name": "editable topology",
       "status": "production",
       "evidence": [
         "docs/M2EditableGeometry.md"
@@ -304,291 +361,510 @@
       ]
     },
     {
-      "id": "procedural-modeling.modifier-stacks",
-      "domain": "procedural-modeling",
-      "name": "modifier stacks",
+      "id": "geometry-topology.intersections",
+      "domain": "geometry-topology",
+      "name": "intersections",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "procedural-modeling.dependency-graphs",
-      "domain": "procedural-modeling",
-      "name": "dependency graphs",
+      "id": "geometry-topology.nonmanifold-diagnostics",
+      "domain": "geometry-topology",
+      "name": "nonmanifold diagnostics",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "procedural-modeling.geometry-node-plans",
-      "domain": "procedural-modeling",
-      "name": "geometry node plans",
+      "id": "geometry-topology.quadrangulation",
+      "domain": "geometry-topology",
+      "name": "quadrangulation",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "procedural-modeling.typed-sockets",
-      "domain": "procedural-modeling",
-      "name": "typed sockets",
+      "id": "geometry-topology.triangulation",
+      "domain": "geometry-topology",
+      "name": "triangulation",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "procedural-modeling.node-diagnostics",
-      "domain": "procedural-modeling",
-      "name": "node diagnostics",
+      "id": "geometry-topology.weighted-normals",
+      "domain": "geometry-topology",
+      "name": "weighted normals",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M2EditableGeometry.md"
       ]
     },
     {
-      "id": "procedural-modeling.procedural-generators",
-      "domain": "procedural-modeling",
-      "name": "procedural generators",
+      "id": "materials-rendering.global-illumination",
+      "domain": "materials-rendering",
+      "name": "global illumination",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "procedural-modeling.extension-lifecycle",
-      "domain": "procedural-modeling",
-      "name": "extension lifecycle",
+      "id": "materials-rendering.gpu-driven-visibility",
+      "domain": "materials-rendering",
+      "name": "gpu-driven visibility",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "procedural-modeling.cache-invalidation",
-      "domain": "procedural-modeling",
-      "name": "cache invalidation",
+      "id": "materials-rendering.material-graphs",
+      "domain": "materials-rendering",
+      "name": "material graphs",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "procedural-modeling.transactional-editing",
-      "domain": "procedural-modeling",
-      "name": "transactional editing",
+      "id": "materials-rendering.portable-shader-ir",
+      "domain": "materials-rendering",
+      "name": "portable shader ir",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "procedural-modeling.code-first-authoring",
-      "domain": "procedural-modeling",
-      "name": "code-first authoring",
+      "id": "materials-rendering.temporal-reconstruction",
+      "domain": "materials-rendering",
+      "name": "temporal reconstruction",
       "status": "production",
       "evidence": [
-        "docs/M4GeometryNodes.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.brush-strokes",
-      "domain": "sculpt-retopology",
-      "name": "brush strokes",
+      "id": "materials-rendering.virtual-geometry",
+      "domain": "materials-rendering",
+      "name": "virtual geometry",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.symmetry",
-      "domain": "sculpt-retopology",
-      "name": "symmetry",
+      "id": "materials-rendering.virtual-shadows",
+      "domain": "materials-rendering",
+      "name": "virtual shadows",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.dynamic-topology",
-      "domain": "sculpt-retopology",
-      "name": "dynamic topology",
+      "id": "materials-rendering.virtual-textures",
+      "domain": "materials-rendering",
+      "name": "virtual textures",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.voxel-remesh",
-      "domain": "sculpt-retopology",
-      "name": "voxel remesh",
+      "id": "materials-rendering.webgl-rendering",
+      "domain": "materials-rendering",
+      "name": "webgl rendering",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.surface-projection",
-      "domain": "sculpt-retopology",
-      "name": "surface projection",
+      "id": "materials-rendering.webgpu-rendering",
+      "domain": "materials-rendering",
+      "name": "webgpu rendering",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M8UnifiedAdvancedRenderer.md"
       ]
     },
     {
-      "id": "sculpt-retopology.manual-retopology",
-      "domain": "sculpt-retopology",
-      "name": "manual retopology",
+      "id": "memory-runtime.allocation-telemetry",
+      "domain": "memory-runtime",
+      "name": "allocation telemetry",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "sculpt-retopology.relaxation",
-      "domain": "sculpt-retopology",
-      "name": "relaxation",
+      "id": "memory-runtime.bounded-workspaces",
+      "domain": "memory-runtime",
+      "name": "bounded workspaces",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "sculpt-retopology.multiresolution-detail",
-      "domain": "sculpt-retopology",
-      "name": "multiresolution detail",
+      "id": "memory-runtime.causal-mutations",
+      "domain": "memory-runtime",
+      "name": "causal mutations",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "sculpt-retopology.hair-grooming",
-      "domain": "sculpt-retopology",
-      "name": "hair grooming",
+      "id": "memory-runtime.copy-on-write-pages",
+      "domain": "memory-runtime",
+      "name": "copy-on-write pages",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "sculpt-retopology.undo-redo",
-      "domain": "sculpt-retopology",
-      "name": "undo and redo",
+      "id": "memory-runtime.dirty-hierarchies",
+      "domain": "memory-runtime",
+      "name": "dirty hierarchies",
       "status": "production",
       "evidence": [
-        "docs/M5SculptRetopology.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.seams-pins",
-      "domain": "uv-paint-color",
-      "name": "seams and pins",
+      "id": "memory-runtime.generational-handles",
+      "domain": "memory-runtime",
+      "name": "generational handles",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.chart-parameterization",
-      "domain": "uv-paint-color",
-      "name": "chart parameterization",
+      "id": "memory-runtime.memory-budgets",
+      "domain": "memory-runtime",
+      "name": "memory budgets",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.atlas-packing",
-      "domain": "uv-paint-color",
-      "name": "atlas packing",
+      "id": "memory-runtime.numeric-quarantine",
+      "domain": "memory-runtime",
+      "name": "numeric quarantine",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.pixel-snapping",
-      "domain": "uv-paint-color",
-      "name": "pixel snapping",
+      "id": "memory-runtime.quality-fallback",
+      "domain": "memory-runtime",
+      "name": "quality fallback",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.texture-painting",
-      "domain": "uv-paint-color",
-      "name": "texture painting",
+      "id": "memory-runtime.spatial-indexing",
+      "domain": "memory-runtime",
+      "name": "spatial indexing",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M1StateFoundation.md"
       ]
     },
     {
-      "id": "uv-paint-color.baking",
-      "domain": "uv-paint-color",
-      "name": "baking",
+      "id": "network-services.authority-policy",
+      "domain": "network-services",
+      "name": "authority policy",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M15OnlineSecurityModding.md"
       ]
     },
     {
-      "id": "uv-paint-color.tangent-generation",
-      "domain": "uv-paint-color",
-      "name": "tangent generation",
+      "id": "network-services.capability-policy",
+      "domain": "network-services",
+      "name": "capability policy",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M15OnlineSecurityModding.md"
       ]
     },
     {
-      "id": "uv-paint-color.color-transforms",
-      "domain": "uv-paint-color",
-      "name": "color transforms",
+      "id": "network-services.fault-injection",
+      "domain": "network-services",
+      "name": "fault injection",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M15OnlineSecurityModding.md"
       ]
     },
     {
-      "id": "uv-paint-color.procedural-textures",
-      "domain": "uv-paint-color",
-      "name": "procedural textures",
+      "id": "network-services.headless-ticks",
+      "domain": "network-services",
+      "name": "headless ticks",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M15OnlineSecurityModding.md"
       ]
     },
     {
-      "id": "uv-paint-color.channel-diagnostics",
-      "domain": "uv-paint-color",
-      "name": "channel diagnostics",
+      "id": "network-services.interest-management",
+      "domain": "network-services",
+      "name": "interest management",
       "status": "production",
       "evidence": [
-        "docs/M6UvPaintBakeColor.md"
+        "docs/M15OnlineSecurityModding.md"
       ]
     },
     {
-      "id": "precision-cad.unit-systems",
+      "id": "network-services.prediction",
+      "domain": "network-services",
+      "name": "prediction",
+      "status": "production",
+      "evidence": [
+        "docs/M15OnlineSecurityModding.md"
+      ]
+    },
+    {
+      "id": "network-services.reconciliation",
+      "domain": "network-services",
+      "name": "reconciliation",
+      "status": "production",
+      "evidence": [
+        "docs/M15OnlineSecurityModding.md"
+      ]
+    },
+    {
+      "id": "network-services.rollback",
+      "domain": "network-services",
+      "name": "rollback",
+      "status": "production",
+      "evidence": [
+        "docs/M15OnlineSecurityModding.md"
+      ]
+    },
+    {
+      "id": "network-services.save-migration",
+      "domain": "network-services",
+      "name": "save migration",
+      "status": "production",
+      "evidence": [
+        "docs/M15OnlineSecurityModding.md"
+      ]
+    },
+    {
+      "id": "network-services.service-diagnostics",
+      "domain": "network-services",
+      "name": "service diagnostics",
+      "status": "production",
+      "evidence": [
+        "docs/M15OnlineSecurityModding.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.color-managed-export",
+      "domain": "offline-imaging",
+      "name": "color-managed export",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.compositing",
+      "domain": "offline-imaging",
+      "name": "compositing",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.denoising-adapters",
+      "domain": "offline-imaging",
+      "name": "denoising adapters",
+      "status": "partial",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ],
+      "boundary": "Adapter boundaries exist; model quality depends on injected implementations."
+    },
+    {
+      "id": "offline-imaging.deterministic-frame-schedules",
+      "domain": "offline-imaging",
+      "name": "deterministic frame schedules",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.image-comparison",
+      "domain": "offline-imaging",
+      "name": "image comparison",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.offline-sessions",
+      "domain": "offline-imaging",
+      "name": "offline sessions",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.participating-media",
+      "domain": "offline-imaging",
+      "name": "participating media",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.render-queues",
+      "domain": "offline-imaging",
+      "name": "render queues",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.spectral-profiles",
+      "domain": "offline-imaging",
+      "name": "spectral profiles",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "offline-imaging.wavefront-scheduling",
+      "domain": "offline-imaging",
+      "name": "wavefront scheduling",
+      "status": "production",
+      "evidence": [
+        "docs/M9OfflineSpectralNeural.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.articulations",
+      "domain": "physics-vfx",
+      "name": "articulations",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.cloth",
+      "domain": "physics-vfx",
+      "name": "cloth",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.combustion",
+      "domain": "physics-vfx",
+      "name": "combustion",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.event-timelines",
+      "domain": "physics-vfx",
+      "name": "event timelines",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.fluids",
+      "domain": "physics-vfx",
+      "name": "fluids",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.fracture",
+      "domain": "physics-vfx",
+      "name": "fracture",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.multiphysics-coupling",
+      "domain": "physics-vfx",
+      "name": "multiphysics coupling",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.particle-methods",
+      "domain": "physics-vfx",
+      "name": "particle methods",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.rigid-bodies",
+      "domain": "physics-vfx",
+      "name": "rigid bodies",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "physics-vfx.soft-bodies",
+      "domain": "physics-vfx",
+      "name": "soft bodies",
+      "status": "production",
+      "evidence": [
+        "docs/M11ProductionMultiphysics.md"
+      ]
+    },
+    {
+      "id": "precision-cad.analytic-brep-core",
       "domain": "precision-cad",
-      "name": "unit systems",
+      "name": "analytic boundary representation core",
       "status": "production",
       "evidence": [
-        "docs/V12ProceduralModeling.md"
-      ]
-    },
-    {
-      "id": "precision-cad.grid-snapping",
-      "domain": "precision-cad",
-      "name": "grid snapping",
-      "status": "production",
-      "evidence": [
-        "docs/V12ProceduralModeling.md"
+        "src/modeling/AnalyticSolidKernel.js",
+        "scripts/analyticsolidconformance.mjs",
+        "docs/AnalyticSolidConformance.md"
       ]
     },
     {
@@ -601,18 +877,80 @@
       ]
     },
     {
-      "id": "precision-cad.plane-constraints",
+      "id": "precision-cad.engineering-discipline-platform",
       "domain": "precision-cad",
-      "name": "plane constraints",
+      "name": "engineering discipline extension platform",
+      "status": "production",
+      "evidence": [
+        "src/modeling/AnalyticSolidKernel.js",
+        "scripts/analyticsolidconformance.mjs",
+        "docs/AnalyticSolidConformance.md"
+      ]
+    },
+    {
+      "id": "precision-cad.grid-snapping",
+      "domain": "precision-cad",
+      "name": "grid snapping",
       "status": "production",
       "evidence": [
         "docs/V12ProceduralModeling.md"
       ]
     },
     {
+      "id": "precision-cad.internal-tolerance-conformance",
+      "domain": "precision-cad",
+      "name": "internal tolerance conformance",
+      "status": "production",
+      "evidence": [
+        "src/modeling/AnalyticSolidKernel.js",
+        "scripts/analyticsolidconformance.mjs",
+        "docs/AnalyticSolidConformance.md"
+      ]
+    },
+    {
+      "id": "precision-cad.manufacturing-tolerance",
+      "domain": "precision-cad",
+      "name": "manufacturing tolerance",
+      "status": "partial",
+      "evidence": [
+        "docs/V12ProceduralModeling.md"
+      ],
+      "boundary": "Exact predicates and units exist; regulated manufacturing certification is external."
+    },
+    {
       "id": "precision-cad.measurements",
       "domain": "precision-cad",
       "name": "measurements",
+      "status": "production",
+      "evidence": [
+        "docs/V12ProceduralModeling.md"
+      ]
+    },
+    {
+      "id": "precision-cad.parametric-feature-history-core",
+      "domain": "precision-cad",
+      "name": "parametric feature history core",
+      "status": "production",
+      "evidence": [
+        "src/modeling/AnalyticSolidKernel.js",
+        "scripts/analyticsolidconformance.mjs",
+        "docs/AnalyticSolidConformance.md"
+      ]
+    },
+    {
+      "id": "precision-cad.parametric-history",
+      "domain": "precision-cad",
+      "name": "parametric history",
+      "status": "partial",
+      "evidence": [
+        "docs/V12ProceduralModeling.md"
+      ],
+      "boundary": "Transactional modeling history exists; a universal feature-history solver is not certified."
+    },
+    {
+      "id": "precision-cad.plane-constraints",
+      "domain": "precision-cad",
+      "name": "plane constraints",
       "status": "production",
       "evidence": [
         "docs/V12ProceduralModeling.md"
@@ -647,518 +985,582 @@
       "boundary": "Boundary and mesh diagnostics are certified; complete analytic solid modeling is not certified."
     },
     {
-      "id": "precision-cad.parametric-history",
+      "id": "precision-cad.unit-systems",
       "domain": "precision-cad",
-      "name": "parametric history",
-      "status": "partial",
+      "name": "unit systems",
+      "status": "production",
       "evidence": [
         "docs/V12ProceduralModeling.md"
-      ],
-      "boundary": "Transactional modeling history exists; a universal feature-history solver is not certified."
+      ]
     },
     {
-      "id": "precision-cad.manufacturing-tolerance",
-      "domain": "precision-cad",
-      "name": "manufacturing tolerance",
+      "id": "procedural-modeling.cache-invalidation",
+      "domain": "procedural-modeling",
+      "name": "cache invalidation",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.code-first-authoring",
+      "domain": "procedural-modeling",
+      "name": "code-first authoring",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.dependency-graphs",
+      "domain": "procedural-modeling",
+      "name": "dependency graphs",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.extension-lifecycle",
+      "domain": "procedural-modeling",
+      "name": "extension lifecycle",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.geometry-node-plans",
+      "domain": "procedural-modeling",
+      "name": "geometry node plans",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.modifier-stacks",
+      "domain": "procedural-modeling",
+      "name": "modifier stacks",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.node-diagnostics",
+      "domain": "procedural-modeling",
+      "name": "node diagnostics",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.procedural-generators",
+      "domain": "procedural-modeling",
+      "name": "procedural generators",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.transactional-editing",
+      "domain": "procedural-modeling",
+      "name": "transactional editing",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "procedural-modeling.typed-sockets",
+      "domain": "procedural-modeling",
+      "name": "typed sockets",
+      "status": "production",
+      "evidence": [
+        "docs/M4GeometryNodes.md"
+      ]
+    },
+    {
+      "id": "project-state.atomic-generations",
+      "domain": "project-state",
+      "name": "atomic generations",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.browser-storage-recovery",
+      "domain": "project-state",
+      "name": "browser storage recovery",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.canonical-serialization",
+      "domain": "project-state",
+      "name": "canonical serialization",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.checkpoint-replay",
+      "domain": "project-state",
+      "name": "checkpoint and replay",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.deterministic-ticks",
+      "domain": "project-state",
+      "name": "deterministic ticks",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.immutable-project-snapshots",
+      "domain": "project-state",
+      "name": "immutable project snapshots",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.state-diff-patch",
+      "domain": "project-state",
+      "name": "state diff and patch",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.three-way-merge",
+      "domain": "project-state",
+      "name": "three-way merge",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.trace-rings",
+      "domain": "project-state",
+      "name": "trace rings",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "project-state.versioned-schemas",
+      "domain": "project-state",
+      "name": "versioned schemas",
+      "status": "production",
+      "evidence": [
+        "docs/M1StateFoundation.md"
+      ]
+    },
+    {
+      "id": "research-profiles.bounded-isolation",
+      "domain": "research-profiles",
+      "name": "bounded isolation",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.causal-branches",
+      "domain": "research-profiles",
+      "name": "causal branches",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.ecological-fusion",
+      "domain": "research-profiles",
+      "name": "ecological fusion",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.four-dimensional-slicing",
+      "domain": "research-profiles",
+      "name": "four-dimensional slicing",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.gameplay-superposition",
+      "domain": "research-profiles",
+      "name": "gameplay superposition",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.logarithmic-coordinates",
+      "domain": "research-profiles",
+      "name": "logarithmic coordinates",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.non-euclidean-coordinates",
+      "domain": "research-profiles",
+      "name": "non-euclidean coordinates",
+      "status": "production",
+      "evidence": [
+        "docs/M20ResearchWorlds.md"
+      ]
+    },
+    {
+      "id": "research-profiles.residual-streaming",
+      "domain": "research-profiles",
+      "name": "residual streaming",
       "status": "partial",
       "evidence": [
-        "docs/V12ProceduralModeling.md"
+        "docs/M20ResearchWorlds.md"
       ],
-      "boundary": "Exact predicates and units exist; regulated manufacturing certification is external."
+      "boundary": "Bounded adapter profile only."
     },
     {
-      "id": "materials-rendering.material-graphs",
-      "domain": "materials-rendering",
-      "name": "material graphs",
+      "id": "research-profiles.retarded-observation",
+      "domain": "research-profiles",
+      "name": "retarded observation",
       "status": "production",
       "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
+        "docs/M20ResearchWorlds.md"
       ]
     },
     {
-      "id": "materials-rendering.portable-shader-ir",
-      "domain": "materials-rendering",
-      "name": "portable shader ir",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.webgl-rendering",
-      "domain": "materials-rendering",
-      "name": "webgl rendering",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.webgpu-rendering",
-      "domain": "materials-rendering",
-      "name": "webgpu rendering",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.gpu-driven-visibility",
-      "domain": "materials-rendering",
-      "name": "gpu-driven visibility",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.virtual-geometry",
-      "domain": "materials-rendering",
-      "name": "virtual geometry",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.virtual-textures",
-      "domain": "materials-rendering",
-      "name": "virtual textures",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.virtual-shadows",
-      "domain": "materials-rendering",
-      "name": "virtual shadows",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.global-illumination",
-      "domain": "materials-rendering",
-      "name": "global illumination",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "materials-rendering.temporal-reconstruction",
-      "domain": "materials-rendering",
-      "name": "temporal reconstruction",
-      "status": "production",
-      "evidence": [
-        "docs/M8UnifiedAdvancedRenderer.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.offline-sessions",
-      "domain": "offline-imaging",
-      "name": "offline sessions",
-      "status": "production",
-      "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.wavefront-scheduling",
-      "domain": "offline-imaging",
-      "name": "wavefront scheduling",
-      "status": "production",
-      "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.spectral-profiles",
-      "domain": "offline-imaging",
-      "name": "spectral profiles",
-      "status": "production",
-      "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.participating-media",
-      "domain": "offline-imaging",
-      "name": "participating media",
-      "status": "production",
-      "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.compositing",
-      "domain": "offline-imaging",
-      "name": "compositing",
-      "status": "production",
-      "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
-      ]
-    },
-    {
-      "id": "offline-imaging.denoising-adapters",
-      "domain": "offline-imaging",
-      "name": "denoising adapters",
+      "id": "research-profiles.saliency-scheduling",
+      "domain": "research-profiles",
+      "name": "saliency scheduling",
       "status": "partial",
       "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
+        "docs/M20ResearchWorlds.md"
       ],
-      "boundary": "Adapter boundaries exist; model quality depends on injected implementations."
+      "boundary": "Bounded scheduling profile only."
     },
     {
-      "id": "offline-imaging.render-queues",
-      "domain": "offline-imaging",
-      "name": "render queues",
+      "id": "sculpt-retopology.brush-strokes",
+      "domain": "sculpt-retopology",
+      "name": "brush strokes",
       "status": "production",
       "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "offline-imaging.image-comparison",
-      "domain": "offline-imaging",
-      "name": "image comparison",
+      "id": "sculpt-retopology.dynamic-topology",
+      "domain": "sculpt-retopology",
+      "name": "dynamic topology",
       "status": "production",
       "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "offline-imaging.color-managed-export",
-      "domain": "offline-imaging",
-      "name": "color-managed export",
+      "id": "sculpt-retopology.hair-grooming",
+      "domain": "sculpt-retopology",
+      "name": "hair grooming",
       "status": "production",
       "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "offline-imaging.deterministic-frame-schedules",
-      "domain": "offline-imaging",
-      "name": "deterministic frame schedules",
+      "id": "sculpt-retopology.manual-retopology",
+      "domain": "sculpt-retopology",
+      "name": "manual retopology",
       "status": "production",
       "evidence": [
-        "docs/M9OfflineSpectralNeural.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.skeletons",
-      "domain": "animation-cinematics",
-      "name": "skeletons",
+      "id": "sculpt-retopology.multiresolution-detail",
+      "domain": "sculpt-retopology",
+      "name": "multiresolution detail",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.skinning",
-      "domain": "animation-cinematics",
-      "name": "skinning",
+      "id": "sculpt-retopology.relaxation",
+      "domain": "sculpt-retopology",
+      "name": "relaxation",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.blend-shapes",
-      "domain": "animation-cinematics",
-      "name": "blend shapes",
+      "id": "sculpt-retopology.surface-projection",
+      "domain": "sculpt-retopology",
+      "name": "surface projection",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.constraints",
-      "domain": "animation-cinematics",
-      "name": "constraints",
+      "id": "sculpt-retopology.symmetry",
+      "domain": "sculpt-retopology",
+      "name": "symmetry",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.inverse-kinematics",
-      "domain": "animation-cinematics",
-      "name": "inverse kinematics",
+      "id": "sculpt-retopology.undo-redo",
+      "domain": "sculpt-retopology",
+      "name": "undo and redo",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.animation-graphs",
-      "domain": "animation-cinematics",
-      "name": "animation graphs",
+      "id": "sculpt-retopology.voxel-remesh",
+      "domain": "sculpt-retopology",
+      "name": "voxel remesh",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M5SculptRetopology.md"
       ]
     },
     {
-      "id": "animation-cinematics.sequencer",
-      "domain": "animation-cinematics",
-      "name": "sequencer",
+      "id": "sdk-tooling.authoring-sdk",
+      "domain": "sdk-tooling",
+      "name": "authoring sdk",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "animation-cinematics.physical-cameras",
-      "domain": "animation-cinematics",
-      "name": "physical cameras",
+      "id": "sdk-tooling.automation",
+      "domain": "sdk-tooling",
+      "name": "automation",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "animation-cinematics.camera-safety",
-      "domain": "animation-cinematics",
-      "name": "camera safety",
+      "id": "sdk-tooling.capability-registry",
+      "domain": "sdk-tooling",
+      "name": "capability registry",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "animation-cinematics.media-synchronization",
-      "domain": "animation-cinematics",
-      "name": "media synchronization",
+      "id": "sdk-tooling.diagnostics",
+      "domain": "sdk-tooling",
+      "name": "diagnostics",
       "status": "production",
       "evidence": [
-        "docs/M16CamerasCinematicsVideo.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "physics-vfx.rigid-bodies",
-      "domain": "physics-vfx",
-      "name": "rigid bodies",
-      "status": "production",
+      "id": "sdk-tooling.independent-production-validation",
+      "domain": "sdk-tooling",
+      "name": "independent production validation",
+      "status": "external",
       "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.articulations",
-      "domain": "physics-vfx",
-      "name": "articulations",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.cloth",
-      "domain": "physics-vfx",
-      "name": "cloth",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.soft-bodies",
-      "domain": "physics-vfx",
-      "name": "soft bodies",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.fracture",
-      "domain": "physics-vfx",
-      "name": "fracture",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.fluids",
-      "domain": "physics-vfx",
-      "name": "fluids",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.particle-methods",
-      "domain": "physics-vfx",
-      "name": "particle methods",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.combustion",
-      "domain": "physics-vfx",
-      "name": "combustion",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.event-timelines",
-      "domain": "physics-vfx",
-      "name": "event timelines",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "physics-vfx.multiphysics-coupling",
-      "domain": "physics-vfx",
-      "name": "multiphysics coupling",
-      "status": "production",
-      "evidence": [
-        "docs/M11ProductionMultiphysics.md"
-      ]
-    },
-    {
-      "id": "audio.sample-accurate-graphs",
-      "domain": "audio",
-      "name": "sample-accurate graphs",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.synthesis",
-      "domain": "audio",
-      "name": "synthesis",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.spatial-audio",
-      "domain": "audio",
-      "name": "spatial audio",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.geometry-acoustics",
-      "domain": "audio",
-      "name": "geometry acoustics",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.streaming-buffers",
-      "domain": "audio",
-      "name": "streaming buffers",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.mixing",
-      "domain": "audio",
-      "name": "mixing",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.mastering-analysis",
-      "domain": "audio",
-      "name": "mastering analysis",
-      "status": "production",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ]
-    },
-    {
-      "id": "audio.voice-adapters",
-      "domain": "audio",
-      "name": "voice adapters",
-      "status": "partial",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
+        "scripts/publicvalidation.mjs",
+        "docs/PublicValidation.md"
       ],
-      "boundary": "Adapter contracts exist; generated voice quality depends on injected services."
+      "boundary": "An outside operator must publish an unmodified evidence bundle."
     },
     {
-      "id": "audio.foley-adapters",
-      "domain": "audio",
-      "name": "foley adapters",
-      "status": "partial",
-      "evidence": [
-        "docs/M13ProductionAudio.md"
-      ],
-      "boundary": "Procedural scheduling exists; full content-library coverage is not intrinsic."
-    },
-    {
-      "id": "audio.deterministic-schedules",
-      "domain": "audio",
-      "name": "deterministic schedules",
+      "id": "sdk-tooling.plugin-scripting-conformance",
+      "domain": "sdk-tooling",
+      "name": "plugin and scripting conformance",
       "status": "production",
       "evidence": [
-        "docs/M13ProductionAudio.md"
+        "src/extras/EcosystemSDK.js",
+        "scripts/validate-m21-ecosystem.mjs",
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "world-gameplay.large-coordinates",
-      "domain": "world-gameplay",
-      "name": "large coordinates",
+      "id": "sdk-tooling.plugin-sdk",
+      "domain": "sdk-tooling",
+      "name": "plugin sdk",
       "status": "production",
       "evidence": [
-        "docs/M14WorldGameplayUi.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "world-gameplay.origin-rebasing",
-      "domain": "world-gameplay",
-      "name": "origin rebasing",
+      "id": "sdk-tooling.profiling",
+      "domain": "sdk-tooling",
+      "name": "profiling",
       "status": "production",
       "evidence": [
-        "docs/M14WorldGameplayUi.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "world-gameplay.world-partition",
-      "domain": "world-gameplay",
-      "name": "world partition",
+      "id": "sdk-tooling.public-validation",
+      "domain": "sdk-tooling",
+      "name": "public validation",
       "status": "production",
       "evidence": [
-        "docs/M14WorldGameplayUi.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "world-gameplay.terrain",
-      "domain": "world-gameplay",
-      "name": "terrain",
+      "id": "sdk-tooling.release-governance",
+      "domain": "sdk-tooling",
+      "name": "release governance",
       "status": "production",
       "evidence": [
-        "docs/M14WorldGameplayUi.md"
+        "docs/M21EcosystemCompletion.md"
       ]
     },
     {
-      "id": "world-gameplay.navigation",
+      "id": "sdk-tooling.schema-sdk",
+      "domain": "sdk-tooling",
+      "name": "schema sdk",
+      "status": "production",
+      "evidence": [
+        "docs/M21EcosystemCompletion.md"
+      ]
+    },
+    {
+      "id": "sdk-tooling.workflow-recipes",
+      "domain": "sdk-tooling",
+      "name": "workflow recipes",
+      "status": "production",
+      "evidence": [
+        "docs/M21EcosystemCompletion.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.atlas-packing",
+      "domain": "uv-paint-color",
+      "name": "atlas packing",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.baking",
+      "domain": "uv-paint-color",
+      "name": "baking",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.channel-diagnostics",
+      "domain": "uv-paint-color",
+      "name": "channel diagnostics",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.chart-parameterization",
+      "domain": "uv-paint-color",
+      "name": "chart parameterization",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.color-transforms",
+      "domain": "uv-paint-color",
+      "name": "color transforms",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.pixel-snapping",
+      "domain": "uv-paint-color",
+      "name": "pixel snapping",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.procedural-textures",
+      "domain": "uv-paint-color",
+      "name": "procedural textures",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.seams-pins",
+      "domain": "uv-paint-color",
+      "name": "seams and pins",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.tangent-generation",
+      "domain": "uv-paint-color",
+      "name": "tangent generation",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "uv-paint-color.texture-painting",
+      "domain": "uv-paint-color",
+      "name": "texture painting",
+      "status": "production",
+      "evidence": [
+        "docs/M6UvPaintBakeColor.md"
+      ]
+    },
+    {
+      "id": "world-gameplay.ai-planning",
       "domain": "world-gameplay",
-      "name": "navigation",
+      "name": "ai planning",
       "status": "production",
       "evidence": [
         "docs/M14WorldGameplayUi.md"
@@ -1192,9 +1594,27 @@
       ]
     },
     {
-      "id": "world-gameplay.ai-planning",
+      "id": "world-gameplay.large-coordinates",
       "domain": "world-gameplay",
-      "name": "ai planning",
+      "name": "large coordinates",
+      "status": "production",
+      "evidence": [
+        "docs/M14WorldGameplayUi.md"
+      ]
+    },
+    {
+      "id": "world-gameplay.navigation",
+      "domain": "world-gameplay",
+      "name": "navigation",
+      "status": "production",
+      "evidence": [
+        "docs/M14WorldGameplayUi.md"
+      ]
+    },
+    {
+      "id": "world-gameplay.origin-rebasing",
+      "domain": "world-gameplay",
+      "name": "origin rebasing",
       "status": "production",
       "evidence": [
         "docs/M14WorldGameplayUi.md"
@@ -1210,193 +1630,68 @@
       ]
     },
     {
-      "id": "network-services.headless-ticks",
-      "domain": "network-services",
-      "name": "headless ticks",
+      "id": "world-gameplay.terrain",
+      "domain": "world-gameplay",
+      "name": "terrain",
       "status": "production",
       "evidence": [
-        "docs/M15OnlineSecurityModding.md"
+        "docs/M14WorldGameplayUi.md"
       ]
     },
     {
-      "id": "network-services.rollback",
-      "domain": "network-services",
-      "name": "rollback",
+      "id": "world-gameplay.world-partition",
+      "domain": "world-gameplay",
+      "name": "world partition",
       "status": "production",
       "evidence": [
-        "docs/M15OnlineSecurityModding.md"
+        "docs/M14WorldGameplayUi.md"
       ]
     },
     {
-      "id": "network-services.prediction",
-      "domain": "network-services",
-      "name": "prediction",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.reconciliation",
-      "domain": "network-services",
-      "name": "reconciliation",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.interest-management",
-      "domain": "network-services",
-      "name": "interest management",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.authority-policy",
-      "domain": "network-services",
-      "name": "authority policy",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.save-migration",
-      "domain": "network-services",
-      "name": "save migration",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.capability-policy",
-      "domain": "network-services",
-      "name": "capability policy",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.fault-injection",
-      "domain": "network-services",
-      "name": "fault injection",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "network-services.service-diagnostics",
-      "domain": "network-services",
-      "name": "service diagnostics",
-      "status": "production",
-      "evidence": [
-        "docs/M15OnlineSecurityModding.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.gltf-workflows",
-      "domain": "assets-interchange",
-      "name": "gltf workflows",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.usd-composition-subset",
-      "domain": "assets-interchange",
-      "name": "usd composition subset",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.mesh-codecs",
-      "domain": "assets-interchange",
-      "name": "mesh codecs",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.texture-codecs",
-      "domain": "assets-interchange",
-      "name": "texture codecs",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.content-cooking",
-      "domain": "assets-interchange",
-      "name": "content cooking",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.progressive-loading",
-      "domain": "assets-interchange",
-      "name": "progressive loading",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.range-loading",
-      "domain": "assets-interchange",
-      "name": "range loading",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.patch-generations",
-      "domain": "assets-interchange",
-      "name": "patch generations",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.round-trip-reports",
-      "domain": "assets-interchange",
-      "name": "round-trip reports",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "assets-interchange.migration-reports",
-      "domain": "assets-interchange",
-      "name": "migration reports",
-      "status": "production",
-      "evidence": [
-        "docs/M18AssetInteropStreaming.md"
-      ]
-    },
-    {
-      "id": "xr-platform.permission-policy",
+      "id": "xr-platform.accessibility",
       "domain": "xr-platform",
-      "name": "permission policy",
+      "name": "accessibility",
       "status": "production",
       "evidence": [
         "docs/M17XrSpatialHardware.md"
       ]
+    },
+    {
+      "id": "xr-platform.browser-artifacts",
+      "domain": "xr-platform",
+      "name": "browser artifacts",
+      "status": "production",
+      "evidence": [
+        "docs/M17XrSpatialHardware.md"
+      ]
+    },
+    {
+      "id": "xr-platform.deployment-matrices",
+      "domain": "xr-platform",
+      "name": "deployment matrices",
+      "status": "production",
+      "evidence": [
+        "docs/M17XrSpatialHardware.md"
+      ]
+    },
+    {
+      "id": "xr-platform.desktop-boundaries",
+      "domain": "xr-platform",
+      "name": "desktop boundaries",
+      "status": "production",
+      "evidence": [
+        "docs/M17XrSpatialHardware.md"
+      ]
+    },
+    {
+      "id": "xr-platform.foveation-adapters",
+      "domain": "xr-platform",
+      "name": "foveation adapters",
+      "status": "partial",
+      "evidence": [
+        "docs/M17XrSpatialHardware.md"
+      ],
+      "boundary": "Scheduling contracts are certified without physical eye tracking."
     },
     {
       "id": "xr-platform.frame-policy",
@@ -1417,9 +1712,9 @@
       ]
     },
     {
-      "id": "xr-platform.spatial-input",
+      "id": "xr-platform.permission-policy",
       "domain": "xr-platform",
-      "name": "spatial input",
+      "name": "permission policy",
       "status": "production",
       "evidence": [
         "docs/M17XrSpatialHardware.md"
@@ -1436,239 +1731,20 @@
       "boundary": "Contracts are certified without physical room sensing."
     },
     {
-      "id": "xr-platform.foveation-adapters",
+      "id": "xr-platform.spatial-input",
       "domain": "xr-platform",
-      "name": "foveation adapters",
-      "status": "partial",
-      "evidence": [
-        "docs/M17XrSpatialHardware.md"
-      ],
-      "boundary": "Scheduling contracts are certified without physical eye tracking."
-    },
-    {
-      "id": "xr-platform.deployment-matrices",
-      "domain": "xr-platform",
-      "name": "deployment matrices",
+      "name": "spatial input",
       "status": "production",
       "evidence": [
         "docs/M17XrSpatialHardware.md"
-      ]
-    },
-    {
-      "id": "xr-platform.browser-artifacts",
-      "domain": "xr-platform",
-      "name": "browser artifacts",
-      "status": "production",
-      "evidence": [
-        "docs/M17XrSpatialHardware.md"
-      ]
-    },
-    {
-      "id": "xr-platform.desktop-boundaries",
-      "domain": "xr-platform",
-      "name": "desktop boundaries",
-      "status": "production",
-      "evidence": [
-        "docs/M17XrSpatialHardware.md"
-      ]
-    },
-    {
-      "id": "xr-platform.accessibility",
-      "domain": "xr-platform",
-      "name": "accessibility",
-      "status": "production",
-      "evidence": [
-        "docs/M17XrSpatialHardware.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.plugin-sdk",
-      "domain": "sdk-tooling",
-      "name": "plugin sdk",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.schema-sdk",
-      "domain": "sdk-tooling",
-      "name": "schema sdk",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.authoring-sdk",
-      "domain": "sdk-tooling",
-      "name": "authoring sdk",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.workflow-recipes",
-      "domain": "sdk-tooling",
-      "name": "workflow recipes",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.release-governance",
-      "domain": "sdk-tooling",
-      "name": "release governance",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.diagnostics",
-      "domain": "sdk-tooling",
-      "name": "diagnostics",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.profiling",
-      "domain": "sdk-tooling",
-      "name": "profiling",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.automation",
-      "domain": "sdk-tooling",
-      "name": "automation",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.public-validation",
-      "domain": "sdk-tooling",
-      "name": "public validation",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "sdk-tooling.capability-registry",
-      "domain": "sdk-tooling",
-      "name": "capability registry",
-      "status": "production",
-      "evidence": [
-        "docs/M21EcosystemCompletion.md"
-      ]
-    },
-    {
-      "id": "research-profiles.non-euclidean-coordinates",
-      "domain": "research-profiles",
-      "name": "non-euclidean coordinates",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.logarithmic-coordinates",
-      "domain": "research-profiles",
-      "name": "logarithmic coordinates",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.four-dimensional-slicing",
-      "domain": "research-profiles",
-      "name": "four-dimensional slicing",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.retarded-observation",
-      "domain": "research-profiles",
-      "name": "retarded observation",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.gameplay-superposition",
-      "domain": "research-profiles",
-      "name": "gameplay superposition",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.ecological-fusion",
-      "domain": "research-profiles",
-      "name": "ecological fusion",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.causal-branches",
-      "domain": "research-profiles",
-      "name": "causal branches",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ]
-    },
-    {
-      "id": "research-profiles.residual-streaming",
-      "domain": "research-profiles",
-      "name": "residual streaming",
-      "status": "partial",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ],
-      "boundary": "Bounded adapter profile only."
-    },
-    {
-      "id": "research-profiles.saliency-scheduling",
-      "domain": "research-profiles",
-      "name": "saliency scheduling",
-      "status": "partial",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
-      ],
-      "boundary": "Bounded scheduling profile only."
-    },
-    {
-      "id": "research-profiles.bounded-isolation",
-      "domain": "research-profiles",
-      "name": "bounded isolation",
-      "status": "production",
-      "evidence": [
-        "docs/M20ResearchWorlds.md"
       ]
     }
   ],
   "summary": {
-    "total": 180,
-    "production": 170,
+    "total": 187,
+    "production": 175,
     "partial": 10,
-    "external": 0,
-    "unavailable": 0
+    "external": 1,
+    "unavailable": 1
   }
 }

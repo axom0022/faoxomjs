@@ -1,6 +1,6 @@
 # Capability inventory
 
-The machine-readable inventory is `certification/capability-inventory.json`. It contains 180 product-neutral capability requirements across 18 domains. Every item has a stable identifier, status, domain, and evidence path.
+The machine-readable inventory is `certification/capability-inventory.json`. It contains 187 product-neutral capability requirements across 18 domains. Every item has a stable identifier, status, domain, and evidence path.
 
 Statuses are:
 
@@ -9,7 +9,9 @@ Statuses are:
 - `external`: completion requires an outside service, certification, or physical environment.
 - `unavailable`: no supported implementation exists.
 
-The current inventory contains 170 production items and 10 partial items. It does not make absolute replacement or universal parity claims. A broad application category is not evidence that every possible workflow, plugin, file variant, solver, regulation, or user interaction is covered.
+The current inventory contains 175 production items, 10 partial items, 1 external item, and 1 unavailable item. It does not make absolute replacement or universal parity claims. A broad application category is not evidence that every possible workflow, plugin, file variant, solver, regulation, or user interaction is covered.
+
+The analytic solid, history, tolerance, and engineering extension additions are documented in `AnalyticSolidConformance.md`.
 
 Run `npm run validate:capabilityinventory` to validate identifiers, evidence paths, status rules, totals, and boundaries.
 

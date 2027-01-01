@@ -1,5 +1,12 @@
 # Changelog
 
+## v14.0.2
+
+- Added an analytic solid topology core with supported analytic curve and surface descriptors, stable names, shell validation, and tolerance inspection.
+- Added transactional parametric feature history with dependencies, suppression, updates, reordering, snapshots, and deterministic evaluation.
+- Added internal manufacturing tolerance conformance and a bounded engineering discipline extension platform.
+- Expanded the capability inventory to 187 items with explicit external and unavailable boundaries for independent evidence and licensed proprietary formats.
+
 ## v14.0.1
 
 - Added a product-neutral 180-item capability inventory with explicit production and partial boundaries.
