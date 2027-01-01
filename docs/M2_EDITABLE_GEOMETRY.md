@@ -38,6 +38,14 @@ Exact surviving edge attributes are restored after description rebuilds. Splitti
 
 `AttributeTransfer` supplies nearest-surface transfer between `AttributeDomainMesh` instances. Point and corner numeric layers use BVH barycentric sampling, discrete layers use the dominant source corner, face layers follow the nearest source triangle, edge layers use deterministic nearest-midpoint matching, and instance layers use stable index mapping. Maximum transfer distance and schema-conflict handling are explicit.
 
+## Versioned editable-mesh interchange
+
+`EditableMeshInterchange` defines version 2 of the full editable-mesh envelope. It preserves schemas and all five attribute domains, topology, materials, instances, revision metadata, and user data. Canonical JSON and deterministic binary encoding are supported; binary payloads carry a magic header, bounded length, and CRC-32 corruption detection.
+
+Import applies explicit migration from the legacy topology JSON format, direct attribute-domain documents, and version 1 envelopes. Validation runs before allocation and enforces configurable byte, vertex, face, corner, definition, and attribute-key limits. The built-in `ModelingInterchangeRegistry` exposes `editable-mesh` and `editable-mesh-json`, including automatic detection and topology-only import.
+
+Rebuild and orphan-removal paths now retain corner layers, edge attributes, creases, and bevel weights. The interchange fuzz gate additionally runs 256 randomized non-manifold operator cases: an edit must either reject atomically or produce a manifold, internally valid result.
+
 ## Topology properties and quadrangulation
 
 `TopologyPropertyAnalyzer` independently checks edge-incidence histograms, radial-cycle ownership, disconnected vertex fans and bow ties, orientation conflicts, connected components, and per-component Euler characteristics. Assertions can require manifold, orientable, or closed topology without weakening diagnostic analysis of intentionally non-manifold inputs.
@@ -60,6 +68,7 @@ Run:
 npm run validate:m2:attributes
 npm run validate:m2:scale
 npm run validate:m2:topology
+npm run validate:m2:interchange
 ```
 
 The current validator covers:
@@ -84,4 +93,4 @@ This gate is included in `npm test`. It supplements rather than replaces the exi
 
 ## Remaining M2 certification work
 
-M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; full mesh/topology migration and interchange contracts beyond page records; broader non-manifold operator fuzzing; packed-consumer headless tooling checks; additional production workloads; and final capability/release certification.
+M2 remains candidate until all roadmap exit criteria pass. Remaining work includes policies for the remaining generated-topology paths and advanced transfer modes; interchange streaming and large-file endurance; broader adversarial topology generation; additional production workloads; and final M2 capability/release certification.

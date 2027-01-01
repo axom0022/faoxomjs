@@ -64,7 +64,7 @@ function topologyTriangulateLoop(loop, vertices, tolerance = 1e-14) {
     return triangles;
 }
 
-const copyValue = value => Array.isArray(value) ? value.slice() : ArrayBuffer.isView(value) ? Array.from(value) : value && typeof value === "object" ? { ...value } : value;
+const copyValue = value => Array.isArray(value) ? value.map(copyValue) : ArrayBuffer.isView(value) ? Array.from(value) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([ key, item ]) => [ key, copyValue(item) ])) : value;
 function mergeTopologyAttributes(records, policy = "average") {
     const sources = records.filter(Boolean), result = {}, names = new Set(sources.flatMap(record => Object.keys(record)));
     for (const name of names) { const values = sources.map(record => record[name]).filter(value => value !== undefined); if (!values.length) continue; if (policy === "error" && values.some(value => JSON.stringify(value) !== JSON.stringify(values[0]))) throw new Error(`Attribute conflict for ${name}`); if (policy === "last") { result[name] = copyValue(values.at(-1)); continue; } if (policy === "first" || typeof values[0] !== "number" && !Array.isArray(values[0]) && !ArrayBuffer.isView(values[0])) { result[name] = copyValue(values[0]); continue; } if (typeof values[0] === "number") result[name] = values.reduce((sum, value) => sum + Number(value || 0), 0) / values.length; else { const size = values[0].length, output = new Array(size).fill(0); for (const value of values) for (let component = 0; component < size; component++) output[component] += Number(value[component] || 0) / values.length; result[name] = output; } }
@@ -235,9 +235,9 @@ class TopologyMesh {
     rebuild() {
         const vertices = this.vertices.filter(v => !v.deleted).map(v => ({ position: v.position, attributes: v.attributes }));
         const remap = new Map(); let cursor = 0; this.vertices.forEach(v => { if (!v.deleted) remap.set(v.id, cursor++); });
-        const faces = this.faces.filter(f => !f.deleted).map(f => ({ indices: this.faceVertices(f.id).map(v => remap.get(v)), materialIndex: f.materialIndex, attributes: f.attributes }));
+        const faces = this.faces.filter(f => !f.deleted).map(f => ({ indices: this.faceVertices(f.id).map(v => remap.get(v)), materialIndex: f.materialIndex, attributes: f.attributes, cornerAttributes: this.faceHalfEdges(f.id).map(id => copyValue(this.halfEdges[id].cornerAttributes)) })), edges = this.edges.filter(edge => !edge.deleted && remap.has(edge.vertices[0]) && remap.has(edge.vertices[1])).map(edge => ({ vertices: edge.vertices.map(id => remap.get(id)), crease: edge.crease, bevelWeight: edge.bevelWeight, attributes: copyValue(edge.attributes) }));
         const fresh = new TopologyMesh({ userData: this.userData });
-        vertices.forEach(v => fresh.addVertex(v.position, v.attributes)); faces.forEach(f => fresh.addFace(f.indices, f));
+        vertices.forEach(v => fresh.addVertex(v.position, v.attributes)); faces.forEach(f => fresh.addFace(f.indices, f)); for (const edge of edges) { const target = fresh.edges[fresh._edgeMap.get(edgeKey(...edge.vertices))]; if (target) { target.crease = edge.crease; target.bevelWeight = edge.bevelWeight; target.attributes = copyValue(edge.attributes); } }
         Object.assign(this, fresh); this.revision++; return this;
     }
     clone() {

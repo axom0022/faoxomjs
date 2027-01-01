@@ -4,6 +4,7 @@ export * from "./AttributeDomainMesh.js";
 export * from "./AttributeTransfer.js";
 export * from "./PagedAttributeStore.js";
 export * from "./TopologyProperties.js";
+export * from "./TopologyInterchange.js";
 export * from "./Quadrangulation.js";
 export * from "./Modifiers.js";
 export * from "./SplineModeling.js";

@@ -1,4 +1,5 @@
 import { TopologyMesh, edgeKey } from "./TopologyMesh.js";
+import { TopologyPropertyAnalyzer } from "./TopologyProperties.js";
 
 const add = (a, b) => a.map((x, i) => x + b[i]);
 const sub = (a, b) => a.map((x, i) => x - b[i]);
@@ -31,7 +32,7 @@ function fromDescription(data, userData = {}) { const output = new TopologyMesh(
 class TopologyEditor {
     constructor(mesh, options = {}) { if (!(mesh instanceof TopologyMesh)) throw new TypeError("TopologyEditor requires a TopologyMesh"); this.mesh = mesh.clone(); this.history = []; this.future = []; this.maximumHistory = options.maximumHistory || 64; }
     snapshot(label) { this.history.push({ label, mesh: this.mesh.clone() }); if (this.history.length > this.maximumHistory) this.history.shift(); this.future.length = 0; return this; }
-    commit(mesh, label) { const report = mesh.validate({ allowNonManifold: false }); if (!report.valid) throw new Error(`Topology edit ${label} failed: ${report.errors.join("; ")}`); this.mesh = mesh; return this; }
+    commit(mesh, label) { const report = mesh.validate({ allowNonManifold: false }), properties = TopologyPropertyAnalyzer.analyze(mesh); if (!report.valid || !properties.manifold) throw new Error(`Topology edit ${label} failed: ${[...report.errors,...properties.nonManifoldEdges.map(id=>`non-manifold edge ${id}`),...properties.bowTieVertices.map(id=>`bow-tie vertex ${id}`)].join("; ")}`); this.mesh = mesh; return this; }
     transaction(label, operation) { this.snapshot(label); try { const result = operation(this.mesh.clone()) || this.mesh; return this.commit(result, label); } catch (error) { this.mesh = this.history.pop().mesh; throw error; } }
     undo() { const entry = this.history.pop(); if (!entry) return false; this.future.push({ label: entry.label, mesh: this.mesh.clone() }); this.mesh = entry.mesh; return true; }
     redo() { const entry = this.future.pop(); if (!entry) return false; this.history.push({ label: entry.label, mesh: this.mesh.clone() }); this.mesh = entry.mesh; return true; }
@@ -96,7 +97,7 @@ class TopologyEditor {
         return fromDescription(data, mesh.userData);
     }); }
     deleteFaces(faceIds, options = {}) { const selected = new Set(faceIds); return this.transaction("deleteFaces", mesh => {
-        const data = description(mesh, selected); if (options.removeOrphans !== false) { const used = new Set(data.faces.flatMap(face => face.indices)), remap = new Map(), vertices = []; data.vertices.forEach((vertex, id) => { if (used.has(id)) { remap.set(id, vertices.length); vertices.push(vertex); } }); data.vertices = vertices; data.faces.forEach(face => { face.indices = face.indices.map(id => remap.get(id)); }); } return fromDescription(data, mesh.userData);
+        const data = description(mesh, selected); if (options.removeOrphans !== false) compactDescription(data); return fromDescription(data, mesh.userData);
     }); }
     duplicateFaces(faceIds, options = {}) { const selected = new Set(faceIds), offset = options.offset || [ 0, 0, 0 ]; return this.transaction("duplicateFaces", mesh => {
         const data = description(mesh), duplicate = new Map; for (const faceId of selected) { const face = mesh.faces[faceId]; if (!face || face.deleted) continue; const loop = mesh.faceVertices(faceId).map(id => { if (!duplicate.has(id)) { const source = mesh.vertices[id]; duplicate.set(id, data.vertices.length); data.vertices.push({ position: add(source.position, offset), attributes: structuredCloneSafe(source.attributes) }); } return duplicate.get(id); }); data.faces.push({ indices: loop, materialIndex: options.materialIndex ?? face.materialIndex, attributes: structuredCloneSafe(face.attributes), cornerAttributes: mesh.faceHalfEdges(faceId).map(halfEdge => structuredCloneSafe(mesh.halfEdges[halfEdge].cornerAttributes)) }); } return fromDescription(data, mesh.userData);
